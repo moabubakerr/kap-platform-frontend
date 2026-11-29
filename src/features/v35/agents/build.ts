@@ -41,7 +41,8 @@ export interface CaseSeed { q: string; key: string; lang: string; cat: string; r
 
 export interface AgentsActs {
   /** opens the create wizard; `preset` pre-selects collections (live tenant) */
-  create: (preset?: { colls?: string[] }) => void;
+  /** open the creation wizard, optionally with collections, tools and a prompt already set */
+  create: (preset?: { colls?: string[]; tools?: string[]; prompt?: string }) => void;
   createDraft: (key: string, note?: string, thenTab?: string) => void;
   archive: (a: Agent) => void;
   disable: (key: string) => void;

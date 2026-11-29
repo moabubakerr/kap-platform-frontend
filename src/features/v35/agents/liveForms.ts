@@ -122,6 +122,10 @@ export function validateLiveStep(o: { names: string[] }, step: number, v: FormVa
 /** Preset for a new agent, e.g. from a records dataset: its document collection, searched with hybrid_search. */
 export interface AgentPreset {
   colls?: string[];
+  /** allowed tools to start with (e.g. the platform search tools) */
+  tools?: string[];
+  /** system prompt to start with */
+  prompt?: string;
 }
 
 export function liveAgentWizard(o: LiveOpts, names: string[], finish: (v: FormValues) => SaveResult, preset?: AgentPreset): WizardSpec {
@@ -130,9 +134,10 @@ export function liveAgentWizard(o: LiveOpts, names: string[], finish: (v: FormVa
     steps: LIVE_WIZARD_STEPS,
     finishL: 'Create in KAP',
     initial: {
-      type: preset?.colls?.length ? TYPE_L.planner_and_executor : TYPE_L.workflow,
+      type: preset?.colls?.length || preset?.tools?.length ? TYPE_L.planner_and_executor : TYPE_L.workflow,
       colls: preset?.colls ?? [],
-      tools: preset?.colls?.length ? [SEARCH_TOOL] : [],
+      tools: preset?.tools ?? (preset?.colls?.length ? [SEARCH_TOOL] : []),
+      ...(preset?.prompt ? { prompt: preset.prompt } : {}),
       inSchema: NONE,
       outSchema: NONE,
       model: o.models[0] || '',

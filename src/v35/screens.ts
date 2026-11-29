@@ -5,7 +5,7 @@
  */
 import {
   Activity, Award, Bot, FlaskConical, Building2, CalendarClock, Cable, Cpu, Database, FileText, Fingerprint, Gauge, History,
-  Key, KeyRound, LayoutDashboard, ListChecks, LockKeyhole, Plug, ScrollText, Settings, Shapes, Shield, ShieldCheck,
+  Key, KeyRound, LayoutDashboard, ListChecks, LockKeyhole, Plug, ScrollText, Search, Settings, Shapes, Shield, ShieldCheck,
   Table2, ThumbsDown, User, Users, Workflow, type LucideIcon,
 } from 'lucide-react';
 import { can, canPlatform, groupsOf, platformAdmin, type ResType, type TenantKey } from './iam';
@@ -40,6 +40,7 @@ export const TENANT_NAV: NavGroup[] = [
       S('collections', 'Collections', Database, 'collections', [['collection:read', 'collection'], ['data:manage', 'collection']]),
       S('sData', 'Structured Data', Table2, 'structured', [['collection:read', 'collection'], ['data:manage', 'collection']]),
       S('uData', 'Unstructured Data', FileText, 'unstructured', [['collection:read', 'collection'], ['data:manage', 'collection']]),
+      S('sIndexes', 'Search Indexes', Search, 'search-indexes', [['collection:read', 'collection'], ['data:manage', 'collection']]),
       S('entities', 'Business Entities', Shapes, 'entities', [['collection:read', 'collection']]),
     ],
   },

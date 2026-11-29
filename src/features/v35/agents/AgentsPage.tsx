@@ -5,6 +5,7 @@ import { ScreenView } from '@/engine/ScreenView';
 import { agentsScreen, type ListFilters } from './build';
 import { AgentsLiveBanner } from './LiveStrip';
 import { useAgents } from './useAgents';
+import { indexAgentPrompt, SEARCH_INDEX_TOOLS } from '@/features/v35/search/searchView';
 
 /** AI Agent Factory · Agents (route /agents). Create agent opens the creation wizard. On the live tenant the agents come from KAP. */
 export default function AgentsPage() {
@@ -18,8 +19,9 @@ export default function AgentsPage() {
     if (started.current || params.get('create') !== '1') return;
     started.current = true;
     const coll = params.get('collection');
+    const index = params.get('index'); // ?create=1&index=<name>: opened from a search index
     setParams({}, { replace: true });
-    c.a.create(coll ? { colls: [coll] } : undefined);
+    c.a.create(index ? { tools: [...SEARCH_INDEX_TOOLS], prompt: indexAgentPrompt(index, params.get('about') ?? '') } : coll ? { colls: [coll] } : undefined);
   }, [params, setParams, c.a]);
   return (
     <>

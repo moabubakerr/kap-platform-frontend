@@ -96,6 +96,8 @@ export const router = createBrowserRouter([
       { path: 'structured/:datasetId/:tab?', element: V('data/DatasetPage') },
       { path: 'unstructured', element: V('data/DocumentsPage') },
       { path: 'unstructured/:documentId/:tab?', element: V('data/DocumentPage') },
+      { path: 'search-indexes', element: V('search/SearchIndexesPage') },
+      { path: 'search-indexes/:indexId', element: V('search/SearchIndexPage') },
       { path: 'entities', element: V('data/EntitiesPage') },
       { path: 'catalogue', element: L(() => import('@/features/catalogue/CataloguePage')) },
       { path: 'catalogue/publish', element: L(() => import('@/features/catalogue/PublishPage')) },
