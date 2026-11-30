@@ -22,6 +22,7 @@ import { JsonViewer } from '@/components/common/JsonViewer';
 import { Page } from '@/components/common/layout';
 import { useAccess } from '@/v35/access';
 import { runSpans } from '../monitoring/build';
+import { TYPE_SHORT } from '../agents/fromKap';
 import { cn } from '@/lib/utils';
 
 const EXAMPLES = [
@@ -74,10 +75,10 @@ export default function PlaygroundPage() {
       </Page>
     );
   }
-  return <Playground tenantId={project.tenantId} tenantKey={project.key} tenantName={project.name} />;
+  return <Playground tenantId={project.tenantId} tenantKey={project.key} />;
 }
 
-function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; tenantKey: 'sceai' | 'econ' | 'sandbox' | 'default'; tenantName: string }) {
+function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sceai' | 'econ' | 'sandbox' | 'default' }) {
   const base = useBase();
   const nav = useNavigate();
   const access = useAccess(tenantKey);
@@ -140,6 +141,7 @@ function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; ten
       const job = await submitJob(tenantId, agent.id, body);
       setRuns((r) => [{ jobId: job.id, agent: agent.name, prompt: body.user_prompt ?? JSON.stringify(body.payload), at: Date.now() }, ...r].slice(0, 10));
       setCurrent(job.id);
+      setPrompt('');
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -147,117 +149,124 @@ function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; ten
     }
   }
 
-  return (
-    <div className="flex max-w-[1440px] flex-col gap-4 px-8 pb-12 pt-3">
-      <PageHeadView head={{ title: 'Playground', sub: `Ask ${tenantName} agents a question and see the answer and how they got it.` }} />
-      <div className="grid items-start gap-4" style={{ gridTemplateColumns: 'minmax(320px, 440px) minmax(0, 1fr)' }}>
-        {/* ---------------- request */}
-        <div className="card flex flex-col gap-3.5 p-4">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[12.5px] font-medium text-ink-strong">Agent</span>
-            {agents.isLoading ? (
-              <Skeleton className="h-9" />
-            ) : agents.isError ? (
-              <div className="text-[13px] text-danger-fg">Cannot load agents: {errorMessage(agents.error)}</div>
-            ) : (
-              <select value={agent?.id ?? ''} onChange={(e) => choose(e.target.value)} className="h-9 rounded-card border border-line bg-surface px-2.5 font-mono text-[13px]">
-                {list.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </label>
-          {agent && (
-            <div className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1 rounded-card bg-surface-sunken px-3 py-2.5 text-[12.5px]">
-              <span className="text-ink-muted">Type</span>
-              <span className="font-mono">{agent.type}</span>
-              <span className="text-ink-muted">Model</span>
-              <span className="font-mono">{agent.model_ref}</span>
-              <span className="text-ink-muted">Collections</span>
-              <span className="font-mono">{agent.collections.join(', ') || '—'}</span>
-              <span className="text-ink-muted">Tools</span>
-              <span>{agent.allowed_tools.length} allowed</span>
-              <span className="text-ink-muted">Limits</span>
-              <span>
-                {agent.request_limit ?? '—'} requests · {agent.tool_calls_limit ?? '—'} tool calls · {agent.timeout_seconds ?? '—'} s
-              </span>
-              {isWorkflow && (
-                <>
-                  <span className="text-ink-muted">Input schema</span>
-                  <span className="font-mono">{agent.config?.input_schema_ref ?? '—'}</span>
-                </>
-              )}
-            </div>
-          )}
+  // the conversation with the chosen agent, oldest first
+  const thread = runs.filter((r) => !agent || r.agent === agent.name).slice().reverse();
+  const endRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => endRef.current?.scrollIntoView({ block: 'end' }), [thread.length]);
+  const open = (id: string, t?: string) => nav(`${base}/monitoring/runs/${id}${t ? `/${t}` : ''}`);
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[12.5px] font-medium text-ink-strong">{isWorkflow ? 'Prompt (optional, supplements the template)' : 'Prompt'}</span>
-            <textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                  e.preventDefault();
-                  if (mayRun && !submitting) void run();
-                }
-              }}
-              rows={6}
-              placeholder="Ask the agent a question…"
-              className="resize-y rounded-card border border-line bg-surface px-3 py-2 text-[13.5px] leading-relaxed outline-none focus-visible:shadow-focus"
-            />
-            <span className="text-xs text-ink-muted">Ctrl+Enter runs it.</span>
-          </label>
-          {!isWorkflow && examples.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-ink-muted">Examples</span>
-              {examples.map((x) => (
-                <button key={x} type="button" onClick={() => setPrompt(x)} className="rounded-sm px-2 py-1 text-left text-[12.5px] text-brand hover:bg-brand-tint">
-                  {x}
-                </button>
+  return (
+    <div className="flex max-w-[1440px] flex-col gap-4 px-8 pb-8 pt-3">
+      {/* ---------------- agent */}
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="h1 mr-2">Playground</h1>
+        {agents.isLoading ? (
+          <Skeleton className="h-9 w-64" />
+        ) : agents.isError ? (
+          <div className="text-[13px] text-danger-fg">{friendlyError(errorMessage(agents.error)).split('\nDetails:')[0]}</div>
+        ) : (
+          <label className="flex items-center gap-2 text-[13px] text-ink-muted">
+            Agent
+            <select value={agent?.id ?? ''} onChange={(e) => choose(e.target.value)} className="h-9 min-w-[240px] rounded-card border border-line bg-surface px-2.5 text-[13.5px] font-medium text-ink-strong">
+              {list.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
               ))}
-            </div>
-          )}
-          {isWorkflow && (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[12.5px] font-medium text-ink-strong">Payload (JSON, keys of the input schema)</span>
-              <textarea value={payload} onChange={(e) => setPayload(e.target.value)} rows={5} placeholder='{"question": "…"}' className="resize-y rounded-card border border-line bg-surface px-3 py-2 font-mono text-[12.5px] outline-none focus-visible:shadow-focus" />
-            </label>
-          )}
-          {error && (
-            <div role="alert" className="whitespace-pre-line rounded-card bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">
-              {friendlyError(error)}
-            </div>
-          )}
-          <div className="flex items-center gap-2">
-            <Button size="md" onClick={() => void run()} disabled={!agent || submitting || !mayRun}>
-              <Play size={15} />
-              {submitting ? 'Submitting…' : 'Run'}
-            </Button>
-            {!mayRun && agent && <span className="text-xs text-ink-muted">Your account may not run {agent.name}.</span>}
+            </select>
+          </label>
+        )}
+        {agent && (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[12px]">
+            <span className="rounded-sm bg-surface-sunken px-1.5 py-0.5 text-ink-muted">{TYPE_SHORT[agent.type] ?? agent.type}</span>
+            {agent.collections.map((c0) => (
+              <span key={c0} className="rounded-[10px] bg-brand-tint px-2 py-0.5 font-medium text-brand">
+                {c0}
+              </span>
+            ))}
+            <span className="text-ink-muted">· {agent.allowed_tools.length} tools</span>
           </div>
-          <p className="text-xs text-ink-muted">Each run is a real job and appears in Monitoring.</p>
+        )}
+        {agent && (
+          <Button size="sm" variant="quiet" onClick={() => nav(`${base}/agents/${encodeURIComponent(agent.name)}`)}>
+            Open agent
+          </Button>
+        )}
+      </div>
+
+      <div className="grid items-start gap-4" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(320px, 440px)' }}>
+        {/* ---------------- conversation */}
+        <div className="card flex min-h-[560px] flex-col">
+          <div className="flex max-h-[62vh] flex-1 flex-col gap-4 overflow-auto p-5">
+            {!thread.length && (
+              <div className="m-auto flex max-w-md flex-col items-center gap-3 py-10 text-center">
+                <span className="grid h-11 w-11 place-items-center rounded-full bg-brand-tint text-brand">
+                  <FlaskConical size={20} />
+                </span>
+                <div className="text-[15px] font-semibold text-ink-strong">Ask {agent?.name ?? 'an agent'} a question</div>
+                <div className="text-[13px] text-ink-muted">The answer appears here; how the agent got it appears on the right.</div>
+                {!isWorkflow && examples.length > 0 && (
+                  <div className="mt-1 flex flex-col gap-1.5">
+                    {examples.map((x) => (
+                      <button key={x} type="button" onClick={() => setPrompt(x)} className="rounded-card border border-line px-3 py-1.5 text-left text-[12.5px] text-ink-body hover:border-brand hover:text-brand">
+                        {x}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {thread.map((r) => (
+              <Exchange
+                key={r.jobId}
+                r={r}
+                selected={r.jobId === current}
+                onSelect={() => setCurrent(r.jobId)}
+                onOpen={(t) => open(r.jobId, t)}
+                onAddCase={(q, a) => void addCase({ question: q, answer: a, source: 'playground' })}
+              />
+            ))}
+            <div ref={endRef} />
+          </div>
+          {/* composer */}
+          <div className="flex flex-col gap-2 border-t border-line-subtle p-3">
+            {error && (
+              <div role="alert" className="whitespace-pre-line rounded-card bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">
+                {friendlyError(error)}
+              </div>
+            )}
+            {isWorkflow && (
+              <textarea value={payload} onChange={(e) => setPayload(e.target.value)} rows={3} placeholder='Input (JSON), e.g. {"question": "…"}' className="resize-y rounded-card border border-line bg-surface px-3 py-2 font-mono text-[12.5px] outline-none focus-visible:shadow-focus" />
+            )}
+            <div className="flex items-end gap-2">
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    if (mayRun && !submitting) void run();
+                  }
+                }}
+                rows={2}
+                placeholder={mayRun ? 'Ask a question… (Enter to send, Shift+Enter for a new line)' : `Your account may not run ${agent?.name ?? 'this agent'}.`}
+                disabled={!mayRun}
+                className="min-h-[44px] flex-1 resize-y rounded-card border border-line bg-surface px-3 py-2.5 text-[14px] leading-relaxed outline-none focus-visible:shadow-focus disabled:bg-surface-sunken"
+              />
+              <Button size="md" className="h-[44px]" onClick={() => void run()} disabled={!agent || submitting || !mayRun}>
+                <Play size={15} />
+                {submitting ? 'Sending…' : 'Send'}
+              </Button>
+            </div>
+          </div>
         </div>
 
-        {/* ---------------- result */}
-        <div className="flex min-w-0 flex-col gap-4">
+        {/* ---------------- how it answered */}
+        <div className="flex min-w-0 flex-col gap-3">
           {current ? (
-            <RunView key={current} jobId={current} onOpen={(t) => nav(`${base}/monitoring/runs/${current}${t ? `/${t}` : ''}`)} onAddCase={(q, a) => void addCase({ question: q, answer: a, source: 'playground' })} />
+            <TracePanel key={current} jobId={current} onOpen={(t) => open(current, t)} />
           ) : (
-            <EmptyState icon={<FlaskConical size={22} />} title="No run yet" body="Choose an agent, write a prompt and press Run. The answer and the trace appear here." />
-          )}
-          {runs.length > 1 && (
-            <div className="card">
-              <div className="border-b border-line-subtle px-4 py-3 text-[13.5px] font-semibold text-ink-strong">Runs in this session</div>
-              {runs.map((r) => (
-                <button key={r.jobId} type="button" onClick={() => setCurrent(r.jobId)} className={cn('flex w-full items-center gap-3 border-t border-line-subtle px-4 py-2 text-left text-[12.5px] first:border-t-0 hover:bg-surface-hover', r.jobId === current && 'bg-brand-tint')}>
-                  <span className="font-mono">{r.jobId.slice(0, 8)}</span>
-                  <span className="font-mono text-ink-muted">{r.agent}</span>
-                  <span className="ellipsis flex-1 text-ink-body">{r.prompt}</span>
-                </button>
-              ))}
-            </div>
+            <div className="card p-5 text-[13px] text-ink-muted">How the agent answered (its steps, the tools it called and what they returned) appears here.</div>
           )}
         </div>
       </div>
@@ -265,14 +274,12 @@ function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; ten
   );
 }
 
-function RunView({ jobId, onOpen, onAddCase }: { jobId: string; onOpen: (tab?: string) => void; onAddCase: (question: string, answer: string | null) => void }) {
+/** Same polling for a job in every part of the page: until it is final and its trace linked. */
+function useRun(jobId: string) {
   const started = React.useRef(Date.now());
-  const [, tick] = React.useState(0);
-  const [sel, setSel] = React.useState<string | null>(null);
-  const q = useQuery({
+  return useQuery({
     queryKey: ['pg-run', jobId],
     queryFn: () => fetchTrace(jobId),
-    // poll until the job is final and its trace is linked (or given up)
     refetchInterval: (query) => {
       const d = query.state.data;
       if (!d) return 1500;
@@ -281,95 +288,115 @@ function RunView({ jobId, onOpen, onAddCase }: { jobId: string; onOpen: (tab?: s
       return false;
     },
   });
+}
+
+/** One question and its answer, chat style. */
+function Exchange({ r, selected, onSelect, onOpen, onAddCase }: { r: RunRef; selected: boolean; onSelect: () => void; onOpen: (tab?: string) => void; onAddCase: (question: string, answer: string | null) => void }) {
+  const q = useRun(r.jobId);
   const d = q.data;
   const done = !!d && TERMINAL.has(d.job.status);
-  React.useEffect(() => {
-    if (done) return;
-    const t = setInterval(() => tick((n) => n + 1), 500);
-    return () => clearInterval(t);
-  }, [done]);
-
-  if (!d) return <Skeleton className="h-64" />;
-  const t = toTrace(d);
-  const elapsed = done ? t.duration : `${((Date.now() - started.current) / 1000).toFixed(1)} s`;
-  const linked = d.job.trace_status === 'linked';
-  const selected = t.spans.find((s) => s.id === (sel ?? t.defaultSpan));
-
+  const t = d ? toTrace(d) : null;
   return (
-    <>
-      <div className="card flex flex-col gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-mono text-[15px] font-semibold text-ink-strong">Job {jobId.slice(0, 8)}</span>
-          <DsPill p={statusPill(t.statusLabel)} />
-          <span className="font-mono text-[12.5px] text-ink-muted">{elapsed}</span>
-          <span className="ml-auto flex gap-2">
-            {done && d.job.user_prompt && (
-              <Button size="xs" variant="outline" onClick={() => onAddCase(d.job.user_prompt!, d.job.status === 'succeeded' ? (d.job.result ?? null) : null)}>
-                Add to test set
-              </Button>
-            )}
-            <Button size="xs" variant="outline" onClick={() => onOpen()}>
-              Open in Monitoring
-            </Button>
+    <div className="flex flex-col gap-2">
+      <div className="ml-auto max-w-[80%] whitespace-pre-wrap rounded-[14px] rounded-br-[4px] bg-brand px-3.5 py-2 text-[14px] text-white">{r.prompt}</div>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-pressed={selected}
+        onClick={onSelect}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        className={cn('mr-auto flex max-w-[88%] cursor-pointer flex-col gap-2 rounded-[14px] rounded-bl-[4px] border px-3.5 py-2.5 focus-visible:shadow-focus focus-visible:outline-none', selected ? 'border-brand bg-surface' : 'border-line-subtle bg-surface-sunken hover:border-line')}
+      >
+        {!d ? (
+          <span className="text-[13px] text-ink-muted">Sending…</span>
+        ) : !done ? (
+          <span className="inline-flex items-center gap-2 text-[13px] text-ink-muted">
+            <RotateCcw size={13} className="animate-spin" />
+            {d.job.status === 'waiting' ? 'Waiting for a worker…' : 'Thinking: planning and calling tools…'}
           </span>
-        </div>
-        <div className="text-[12.5px] text-ink-muted">{d.job.user_prompt}</div>
-        {d.job.status === 'failed' && <div className="rounded-card bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">{d.job.error}</div>}
-        {d.job.status === 'succeeded' && (
-          <div>
-            <div className="mb-1 text-xs font-semibold text-ink-muted">Answer</div>
-            <div className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink-strong">{d.job.result}</div>
+        ) : d.job.status === 'failed' ? (
+          <span className="whitespace-pre-line text-[13.5px] text-danger-fg">{friendlyError(d.job.error ?? 'The agent could not answer.').split('\nDetails:')[0]}</span>
+        ) : (
+          <span className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink-strong">{d.job.result || '(no answer)'}</span>
+        )}
+        {done && t && (
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
+            <DsPill p={statusPill(t.statusLabel)} />
+            <span>{t.duration}</span>
+            <span className="flex-1" />
+            {d!.job.user_prompt && (
+              <button type="button" onClick={(e) => { e.stopPropagation(); onAddCase(d!.job.user_prompt!, d!.job.status === 'succeeded' ? (d!.job.result ?? null) : null); }} className="font-medium text-brand hover:underline">
+                Add to test set
+              </button>
+            )}
+            <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(); }} className="font-medium text-brand hover:underline">
+              Details
+            </button>
           </div>
         )}
-        {!done && <div className="text-[13px] text-ink-muted">{d.job.status === 'waiting' ? 'Waiting for a worker…' : 'Running — the model is planning and calling tools…'}</div>}
       </div>
-
-      {done && (
-        <div className="card flex flex-col gap-3 p-4">
-          <div className="flex items-center gap-2">
-            <span className="text-[13.5px] font-semibold text-ink-strong">Trace</span>
-            {linked ? (
-              <Badge tone="success">{d.trace.totals.model_calls} model calls · {d.trace.totals.tool_calls} tool calls · {d.trace.totals.prompt_tokens.toLocaleString('en-GB')} tokens in</Badge>
-            ) : d.job.trace_status === 'pending' ? (
-              <Badge tone="info">
-                <RotateCcw size={12} className="animate-spin" /> Linking model calls…
-              </Badge>
-            ) : (
-              <Badge tone="neutral">No trace ({d.job.trace_status})</Badge>
-            )}
-          </div>
-          {linked && (
-            <>
-              <div className="overflow-hidden rounded-card border border-line-subtle">
-                {runSpans(t, selected?.id ?? null, setSel).map((s, i) => (
-                  <div key={i} onClick={s.onClick} className={cn('grid cursor-pointer items-center gap-3 border-t border-line-subtle px-3 py-1.5 text-[12.5px] first:border-t-0 hover:bg-surface-hover', s.selected && 'bg-brand-tint')} style={{ gridTemplateColumns: '220px minmax(0,1fr) 70px' }}>
-                    <div className="min-w-0">
-                      <div className="ellipsis font-semibold text-ink-strong">{s.n}</div>
-                      <div className="ellipsis text-[11px] text-ink-muted">{s.sub}</div>
-                    </div>
-                    <div className="relative h-2.5 rounded-[3px] bg-surface-sunken">
-                      <div className="absolute inset-y-0 rounded-[3px]" style={{ left: s.l, width: s.w, background: s.c }} />
-                    </div>
-                    <div className="text-right font-mono text-xs">{s.d}</div>
-                  </div>
-                ))}
-              </div>
-              {selected && (
-                <div className="grid gap-3 lg:grid-cols-2">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <div className="text-xs font-semibold text-ink-muted">{selected.kind === 'Tool' ? `${selected.rawName} · input` : 'Input'}</div>
-                    <JsonViewer value={selected.input ?? null} maxHeight={280} />
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <div className="text-xs font-semibold text-ink-muted">Output</div>
-                    <JsonViewer value={selected.output ?? null} maxHeight={280} />
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
-    </>
+    </div>
   );
 }
+
+/** How the selected answer was made: the steps, tools and what they returned. */
+function TracePanel({ jobId, onOpen }: { jobId: string; onOpen: (tab?: string) => void }) {
+  const [sel, setSel] = React.useState<string | null>(null);
+  const d = useRun(jobId).data;
+  if (!d) return <Skeleton className="h-64" />;
+  const done = TERMINAL.has(d.job.status);
+  const t = toTrace(d);
+  const linked = d.job.trace_status === 'linked';
+  const selected = t.spans.find((s) => s.id === (sel ?? t.defaultSpan));
+  return (
+    <div className="card flex flex-col gap-3 p-4">
+      <div className="flex items-center gap-2">
+        <span className="text-[14px] font-semibold text-ink-strong">How it answered</span>
+        <span className="flex-1" />
+        <Button size="xs" variant="quiet" onClick={() => onOpen('trace')}>
+          Full trace
+        </Button>
+      </div>
+      {!done ? (
+        <div className="text-[13px] text-ink-muted">The steps appear when the answer is ready.</div>
+      ) : linked ? (
+        <>
+          <div className="text-[12px] text-ink-muted">
+            {d.trace.totals.model_calls} model calls · {d.trace.totals.tool_calls} tool calls · {d.trace.totals.prompt_tokens.toLocaleString('en-GB')} tokens in
+          </div>
+          <div className="overflow-hidden rounded-card border border-line-subtle">
+            {runSpans(t, selected?.id ?? null, setSel).map((s, i) => (
+              <button key={i} type="button" onClick={s.onClick} className={cn('grid w-full items-center gap-2 border-t border-line-subtle px-3 py-1.5 text-left text-[12.5px] first:border-t-0 hover:bg-surface-hover', s.selected && 'bg-brand-tint')} style={{ gridTemplateColumns: 'minmax(0,1fr) 60px' }}>
+                <div className="min-w-0">
+                  <div className="ellipsis font-semibold text-ink-strong">{s.n}</div>
+                  <div className="ellipsis text-[11px] text-ink-muted">{s.sub}</div>
+                </div>
+                <div className="text-right font-mono text-xs">{s.d}</div>
+              </button>
+            ))}
+          </div>
+          {selected && (
+            <div className="flex flex-col gap-2">
+              <div className="text-xs font-semibold text-ink-muted">{selected.kind === 'Tool' ? `${selected.rawName} · input` : 'Input'}</div>
+              <JsonViewer value={selected.input ?? null} maxHeight={200} />
+              <div className="text-xs font-semibold text-ink-muted">Output</div>
+              <JsonViewer value={selected.output ?? null} maxHeight={240} />
+            </div>
+          )}
+        </>
+      ) : d.job.trace_status === 'pending' ? (
+        <Badge tone="info">
+          <RotateCcw size={12} className="animate-spin" /> Linking the steps…
+        </Badge>
+      ) : (
+        <div className="text-[13px] text-ink-muted">No step details were recorded for this answer.</div>
+      )}
+    </div>
+  );
+}
+
