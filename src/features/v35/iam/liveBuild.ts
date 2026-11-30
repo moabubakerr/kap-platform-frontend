@@ -240,7 +240,6 @@ function accountAccess(E: Env, u: LiveUser): Section[] {
       cols: ['Role', 'Code', 'Permissions'],
       mode: 'inline',
       empty: !u.detailed ? 'Effective roles could not be read from KAP.' : u.active ? 'No role. Calls that need a permission are rejected.' : 'Account deactivated.',
-      callout: 'From KAP: the roles this account holds through its groups. KAP checks every call against current group membership.',
       rows: E.rolesOf(u.roles).map((r): Row => ({ key: `er:${r.code}`, cells: [cell(r.n), cell(r.code, { m: true }), cell(r.perms.join(', ') || '—')] })),
     },
     {
@@ -305,7 +304,6 @@ export function liveGroupsScreen(c: LiveCtx): ScreenModel {
         cols: ['Group', 'Description', 'Members', 'Access assignments', 'Status'],
         mode: 'inline',
         empty: c.loading ? 'Loading from KAP…' : 'No groups in KAP for this tenant.',
-        callout: 'KAP does not list the role grants of a group. Access assignments made from this console in this session are shown.',
         rows: L.groups.map((g): Row => {
           const gr = E.grantsOfG(g);
           const open = () => c.go(`groups/${enc(g.n)}`);
@@ -445,7 +443,6 @@ export function liveGroupScreen(c: LiveCtx, gn: string, tab0?: string): ScreenMo
       cols: ['Role', 'Resource scope', 'Permissions', 'Grant'],
       mode: 'inline',
       empty: 'No access assignments made from this console. KAP does not list existing grants.',
-      callout: 'Roles are granted in KAP over a resource type: on all its resources, or on one. Members get them through membership. Access policies (classification, need-to-know) have no KAP equivalent.',
       rows: gr.map((x): Row => {
         const r = L.roles.find((y) => y.id === x.roleId);
         return {
@@ -480,7 +477,6 @@ export function liveRolesScreen(c: LiveCtx, tab0?: string): ScreenModel {
     cols: ['Role', 'Type', 'Permissions', 'Used by'],
     mode: 'panel',
     empty: c.loading ? 'Loading from KAP…' : 'No roles returned by KAP.',
-    callout: 'From KAP. System roles are fixed; KAP custom roles are created in KAP’s admin panel. Used by shows the grants made from this console.',
     rows: L.roles.map((r): Row => {
       const used = usedBy(r.id);
       return {

@@ -70,7 +70,6 @@ export function searchFields(C: KapCache, k: KapCollection | null): FormField[] 
   const models = chatModels(C);
   const noSummary = (C.pipelines ?? []).filter((p) => p.kind === 'document' && !hasSummaryTask(p.stages)).map((p) => p.name);
   return [
-    { type: 'note', tone: 'info', label: 'Search', text: 'Document collections only (ignored for indicator pipelines). Agents search documents with hybrid_search, which finds groups of documents and their summaries. KAP groups the files by folder and summarizes each group with a chat model.' },
     { k: 'search', label: 'Make this collection searchable by agents', type: 'select', opts: YES_NO, val: s.on ? 'Yes' : 'No', hint: 'No: KAP does not group or summarize the files, and hybrid_search fails on this collection.' },
     { k: 'entityType', label: 'Entity type of the document groups', type: 'select', opts: [AUTO_TYPE, ...new Set([...(s.typeRef ? [s.typeRef] : []), ...types])], val: s.typeRef || AUTO_TYPE, hint: `Automatic: ${PREFERRED_TYPE} when it exists, else another generic type, else KAP gets a new type ${FALLBACK_TYPE.name}.` },
     { k: 'depth', label: 'Group by folder · depth', type: 'num', val: String(s.depth), hint: `${DEPTH_MIN}–${DEPTH_MAX}. Depth 1: one group per top folder (samples/report.pdf → group "samples"). Per-file grouping needs a KAP template variable that is not documented yet, so it is not offered.` },
@@ -110,7 +109,7 @@ export function collectionForm(h: Hub, k: KapCollection | null, preset: { connec
       : { k: 'pipeline', label: 'Pipeline', type: 'text', val: k?.pipeline_ref ?? '', hint: 'Name of a KAP pipeline (the pipeline list could not be read).' },
     { k: 'sync', label: 'Files with the same path from two data sources', type: 'select', opts: SYNC_OPTS, val: k?.sync_strategy ?? 'unique_name', labels: { unique_name: 'Keep both', overwrite: 'Keep the latest only' } },
     ...searchFields(C, k),
-    { type: 'note', tone: 'info', text: 'KAP collections have no description or retrieval settings: the pipeline decides how files are processed and indexed. Changing the search settings reprocesses the collection\'s files.' },
+    ...(k ? [{ type: 'note', tone: 'info', text: 'Changing the search settings processes the collection’s files again.' } as FormField] : []),
   ];
   h.ui.form(k ? `Edit collection · ${k.name}` : 'Create collection', fields, k ? 'Save' : 'Create', (v) => {
     const pipeline = String(v.pipeline ?? '').trim();

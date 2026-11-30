@@ -179,7 +179,6 @@ export function kapPipeWizard({ pipe, existing, models, usedBy, finish }: PipeWi
         f = [
           { k: 'name', label: 'Pipeline name', type: 'text', ro: edit, ph: 'e.g. contracts_docs', hint: edit ? 'Collections refer to the pipeline by name.' : '4–64 letters, digits and underscores.' },
           edit ? { type: 'kv', rows: [['Kind', ind ? 'Indicators (CSV packages)' : 'Documents']] } : { k: 'kind', label: 'What the files are', type: 'select', opts: ['document', 'indicators'], labels: { document: 'Documents (PDF, Word, images): made searchable', indicators: 'Indicator packages (CSV): loaded as indicator values' } },
-          { type: 'note', tone: 'info', text: 'A pipeline processes the files of the collections that use it: when their data source finds new files, or when you choose Process files now on a collection.' },
           ...(edit ? [{ type: 'note', tone: 'warn', text: `Changing the stages reprocesses every collection that uses this pipeline: ${usedBy.length ? usedBy.join(', ') : 'none right now'}.` } as FormField] : []),
         ];
       else if (step === 1) {

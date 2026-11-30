@@ -72,20 +72,22 @@ describe('workflows list', () => {
 
 describe('workflow details', () => {
   it('maps older tab keys to the designer', () => {
-    expect([wfTabOf('map'), wfTabOf('config'), wfTabOf('testing'), wfTabOf('eval'), wfTabOf('nope')]).toEqual(['designer', 'designer', 'designer', 'eval', 'overview']);
+    expect([wfTabOf('map'), wfTabOf('config'), wfTabOf('testing'), wfTabOf('eval'), wfTabOf('nope')]).toEqual(['designer', 'designer', 'designer', 'eval', 'designer']);
   });
 
   it('shows the overview with the participating agents and emergency disable', () => {
     const c = ctx(view());
-    const m = workflowScreen(c, 'ask_ai', undefined, noop, () => null);
+    const m = workflowScreen(c, 'ask_ai', 'overview', noop, () => null);
     expect(m.head.title).toBe('Ask AI');
-    expect(m.head.tabs!.map((x) => x.label)).toEqual(['Overview', 'Designer', 'Evaluation', 'Versions', 'Metrics']);
+    expect(m.head.tabs!.map((x) => x.label)).toEqual(['Designer', 'Overview', 'Evaluation', 'Versions', 'Metrics']);
     const rows = m.sections[0].rows!;
     expect(rows.map((r) => r.cells[0].v)).toEqual(['Purpose', 'Lifecycle', 'Entry point', 'Orchestration', 'Operational state', 'Fallback and error handling', 'Execution limits']);
     expect(rows[3].cells[1]).toMatchObject({ v: 'Conditional routing · Parallel · Delegation', sub: '10 steps · 7 agents' });
     expect(labels(rows[4].acts)).toEqual(['Emergency disable']);
     expect(m.sections[1].rows!.find((r) => r.key === 'pa:sceai_indicators_agent')!.cells[3].p).toEqual(['approved', 'Published · draft open']);
-    const ro = workflowScreen(ctx(view(), { canOps: false }), 'ask_ai', undefined, noop, () => null);
+    const ro = workflowScreen(ctx(view(), { canOps: false }), 'ask_ai', 'overview', noop, () => null);
+    // no tab: the designer
+    expect(workflowScreen(c, 'ask_ai', undefined, noop, () => 'canvas').head.tab).toBe('designer');
     expect(ro.sections[0].rows!.some((r) => r.cells[0].v === 'Operational state')).toBe(false);
   });
 

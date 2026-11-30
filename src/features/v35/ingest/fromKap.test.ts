@@ -320,7 +320,7 @@ describe('builders on live records', () => {
     expect(labels(d.sections[0].sacts)).toEqual(['Edit', 'Test connection', 'Deactivate']);
     const f = sourceScreen(ctx(), 'local_fs', 'overview', noop);
     expect(labels(f.sections[0].sacts)).toEqual([]);
-    expect(f.sections[0].callout).toMatch(/S3 connectors only/);
+    expect(f.sections[0].callout).toBeUndefined();
   });
 
   it('pipeline actions say what KAP does', () => {

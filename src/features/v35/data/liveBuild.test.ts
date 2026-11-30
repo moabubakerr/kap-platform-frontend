@@ -72,7 +72,7 @@ describe('live Business Data Hub screens', () => {
     const h = liveHub();
     liveCollectionsScreen(h).head.add!.f();
     const f = h.calls.forms[0];
-    expect(f.fields.map((x) => ('k' in x ? x.k : x.type))).toEqual(['name', 'connectors', 'pipeline', 'sync', 'note', 'search', 'entityType', 'depth', 'root', 'model', 'prompt', 'note', 'note']);
+    expect(f.fields.map((x) => ('k' in x ? x.k : x.type))).toEqual(['name', 'connectors', 'pipeline', 'sync', 'search', 'entityType', 'depth', 'root', 'model', 'prompt', 'note']);
     // search is on by default, with the shared summary prompt; the fixture pipeline has no summary step (warned)
     const val = (k: string) => (f.fields.find((x) => 'k' in x && x.k === k) as { val?: string }).val;
     expect([val('search'), val('entityType'), val('depth'), val('root'), val('model'), val('prompt')]).toEqual(['Yes', AUTO_TYPE, '1', '/', 'chat_default', SUMMARY_PROMPT]);

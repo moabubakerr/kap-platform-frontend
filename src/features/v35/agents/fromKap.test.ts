@@ -244,7 +244,6 @@ describe('live screens', () => {
     const { c, live } = liveCtx();
     const m = agentScreen(c, 'sandbox_indicators_agent', 'config', () => {});
     expect(m.head.status).toEqual(['approved', 'Active in KAP']);
-    expect(m.sections[0].callout).toMatch(/saved to KAP at once/);
     const model = m.sections.flatMap((s) => s.rows || []).find((r) => r.cells?.[0] && (r.cells[0] as { v?: string }).v === 'Model');
     expect(model).toBeTruthy();
     // workflow-only section only for workflow agents

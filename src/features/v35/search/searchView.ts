@@ -180,7 +180,6 @@ export function indexesScreen(c: SearchCtx): ScreenModel {
   return {
     head,
     sections: [
-      { callout: INTRO },
       {
         title: 'Indexes',
         badge: String(list.length),
@@ -218,7 +217,7 @@ export function indexScreen(c: SearchCtx, id: string): ScreenModel {
   const busy = i.status === 'building' || i.status === 'new' || runs.some((r) => r.status === 'queued' || r.status === 'running');
   const sections: Section[] = [];
   if (i.last_error) sections.push({ callout: `Last build: ${i.last_error}` });
-  if (busy) sections.push({ callout: 'Building: the platform reads the table, compares every row with the index and embeds what is new or changed. This page updates by itself.' });
+  if (busy) sections.push({ callout: 'Building…' });
   sections.push({
     form: true,
     title: 'Index',

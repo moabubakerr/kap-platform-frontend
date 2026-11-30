@@ -132,7 +132,6 @@ export function setsScreen(c: EvalCtx): ScreenModel {
   return {
     head,
     sections: [
-      { callout: INTRO },
       {
         title: 'Test sets',
         badge: String(sets.length),
@@ -299,7 +298,7 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null, show:
   const wf = r.target_kind === 'workflow';
   if (r.status === 'failed') sections.push({ callout: `The run stopped: ${r.error ?? 'unknown error'}. Results so far are kept below.` });
   if (r.regressed) sections.push({ callout: `Regressed against the previous run: ${r.regress_reason ?? 'the pass rate fell'}. Use Compare with… to see every question.` });
-  if (active) sections.push({ callout: `Running: ${runOutcome(r)}. Questions go to the ${wf ? 'workflow' : 'agent'} ${o.parallel} at a time; this page updates every few seconds.` });
+  if (active) sections.push({ callout: `Running: ${runOutcome(r)}.` });
   const timedOut = (results ?? []).filter((x) => /time limit|timed? ?out/i.test(`${x.error ?? ''} ${x.reason ?? ''}`)).length;
   if (timedOut)
     sections.push({
@@ -416,7 +415,7 @@ export function agentEvalSections(c: EvalCtx, kapId: string): Section[] {
   const runs = (c.st?.runs ?? []).filter((r) => r.agent_id === kapId);
   const sets = c.st?.sets ?? [];
   const last = runs.find((r) => r.status === 'succeeded');
-  const sections: Section[] = [{ callout: INTRO }];
+  const sections: Section[] = [];
   if (last?.regressed) sections.push({ callout: `The latest evaluation regressed: ${last.regress_reason ?? 'the pass rate fell'}.` });
   if (last?.summary)
     sections.push({
@@ -448,7 +447,7 @@ export function workflowEvalSections(c: EvalCtx, wfId: string, draft: { v: strin
   if (blocked) return blocked;
   const runs = (c.st?.runs ?? []).filter((r) => r.workflow_id === wfId);
   const sets = c.st?.sets ?? [];
-  const sections: Section[] = [{ callout: 'Run a test set against a version of this workflow: every question runs through the whole workflow, and each answer is checked and judged like an agent’s. A draft can be published once an evaluation of exactly that draft reaches the pass rate below.' }];
+  const sections: Section[] = [];
   if (draft) {
     const g = wfGate(runs, wfId, draft.v, draft.cfg);
     sections.push({

@@ -74,11 +74,11 @@ describe('screens', () => {
   it('lists indexes and the KAP setup', () => {
     const m = indexesScreen(ctx());
     expect(m.head.add?.l).toBe('New search index');
-    const row = m.sections[1].rows![0];
+    const row = m.sections[0].rows![0];
     expect(row.cells.map((c) => c.v)).toEqual(['rimal_facilities', 'public.facilities', '6', 'On', '', '']);
     expect(row.cells[5].sub).toBe('6 read · 1 changed · 1 embedded · 1 h ago');
-    expect(m.sections[2].title).toBe('Use in KAP agents');
-    expect(m.sections[2].sacts!.map((a) => a.l)).toEqual(['Register in KAP']);
+    expect(m.sections[1].title).toBe('Use in KAP agents');
+    expect(m.sections[1].sacts!.map((a) => a.l)).toEqual(['Register in KAP']);
     expect(indexesScreen(ctx({ st: { ...st, missing: true } })).sections[0].callout).toMatch(/Search indexes are not available on this environment yet/);
   });
 

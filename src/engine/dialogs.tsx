@@ -223,7 +223,8 @@ const inputCls = 'h-9 w-full rounded-card border border-line bg-surface px-3 tex
 const TONE: Record<string, [string, string]> = { ok: ['var(--success-bg)', 'var(--success-fg)'], bad: ['var(--danger-bg)', 'var(--danger-fg)'], warn: ['var(--warning-bg)', 'var(--warning-fg)'], info: ['var(--info-bg)', 'var(--info)'] };
 
 function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string, val: any) => void }) {
-  const hint = 'hint' in f && f.hint ? <div className="mt-1 text-xs text-ink-muted">{f.hint}</div> : null;
+  // a hint is a short pointer under the field (an example, a format); long explanations are not shown
+  const hint = 'hint' in f && f.hint && f.hint.length <= 120 ? <div className="mt-1 text-xs text-ink-muted">{f.hint}</div> : null;
   switch (f.type) {
     case 'text':
     case 'num':
@@ -295,7 +296,10 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
       );
     }
     case 'note': {
-      const [bg, fg] = TONE[f.tone ?? 'info'];
+      // explanations are not shown: a form says what to fill, not how the platform works.
+      // Results (ok), warnings and errors still are.
+      if (!f.tone || f.tone === 'info') return null;
+      const [bg, fg] = TONE[f.tone];
       return (
         <div className="rounded-sm px-3 py-2.5 text-[13px] leading-[1.45]" style={{ background: bg, color: fg }}>
           {f.label && <div className="mb-0.5 font-semibold">{f.label}</div>}

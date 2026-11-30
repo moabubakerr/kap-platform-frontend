@@ -135,7 +135,7 @@ describe('a run that found nothing', () => {
     expect(runSteps(z, docPipe, [], NOW).map((x) => x.state)).toEqual(['done', 'done', 'skipped', 'skipped', 'skipped', 'done']);
     const e = zeroExplanation([{ name: 'qa_s3', interval: 'PT3M' }]);
     expect(e.title).toBe('Nothing new to process');
-    expect(e.lines[2]).toContain('the next scan of qa_s3 (every 3 minutes)');
+    expect(e.lines[0]).toContain('the next scan of qa_s3 (every 3 minutes)');
   });
 
   it('finds the later runs of the collection and describes them', () => {
@@ -165,7 +165,7 @@ describe('a run that found nothing', () => {
     expect(e.id.slice(0, 8)).toBe('4d37de26');
     const z = zeroExplanation([{ name: 'qa_s3', interval: 'PT3M' }], followUp(e, 'qa_s3', false));
     expect(z.title).toBe('Already processed by an earlier run');
-    expect(z.lines[0]).toContain('processed 3 files, just before this run started');
+    expect(z.lines[0]).toContain('processed 3 files just before this one');
   });
 });
 

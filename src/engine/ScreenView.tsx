@@ -450,7 +450,8 @@ function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }
           <div className="flex items-center gap-2">{s.sacts?.map((a) => <ActButton key={a.l} a={a} />)}</div>
         </div>
       )}
-      {s.note && <div className="-mt-0.5 text-[13px] text-ink-muted">{s.note}</div>}
+      {/* short status lines only; explanations of how things work are not shown */}
+      {s.note && s.note.length <= 90 && <div className="-mt-0.5 text-[13px] text-ink-muted">{s.note}</div>}
       {s.custom}
       {s.dgm && <Diagram spec={s.dgm} />}
       {s.tl && <Timeline spans={s.tl} />}

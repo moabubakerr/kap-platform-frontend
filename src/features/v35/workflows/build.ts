@@ -141,17 +141,18 @@ export function workflowsScreen(c: WfCtx, F: ListFilters, setF: (f: ListFilters)
 }
 
 // ================================================================ WORKFLOW DETAILS
+/** A workflow opens on its designer: that is where it is built, tested and published. */
 export const WF_TABS = [
-  { value: 'overview', label: 'Overview' },
   { value: 'designer', label: 'Designer' },
+  { value: 'overview', label: 'Overview' },
   { value: 'eval', label: 'Evaluation' },
   { value: 'versions', label: 'Versions' },
   { value: 'metrics', label: 'Metrics' },
 ];
-/** Older tab keys of the prototype open the designer. */
+/** Older tab keys of the prototype open the designer; no tab = the designer. */
 export const wfTabOf = (tab?: string) => {
   const t0 = ({ map: 'designer', config: 'designer', testing: 'designer' } as Record<string, string>)[tab || ''] || tab;
-  return WF_TABS.some((x) => x.value === t0) ? t0! : 'overview';
+  return WF_TABS.some((x) => x.value === t0) ? t0! : 'designer';
 };
 
 const killRows = (c: WfCtx, w: Workflow): Row[] => {

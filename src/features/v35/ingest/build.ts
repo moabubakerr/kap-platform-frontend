@@ -177,7 +177,7 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
           fr('Description', s.desc || '—'),
           ...(inKap(s) ? [] : [{ ...fr('Implementation', ''), cells: [cell('Implementation'), cell(implL(s), { sub: implSub(s), p: implP(s) })] }]),
         ],
-        callout: fsKap ? 'File-system connectors are configured by the platform. The KAP API manages S3 connectors only, so this source cannot be edited, checked or deactivated here.' : undefined,
+        callout: undefined,
       },
     ];
   if (tab === 'conn')
@@ -199,7 +199,7 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
       {
         title: 'Discovered objects',
         sacts: c.canData && !fsKap ? [act('Test connection', () => c.a.testSource(s))] : [],
-        callout: K ? 'KAP does not list the objects a connector sees. Files it brings in appear in the collections that use it (Business Data Hub). The connection check reaches the endpoint and bucket, authorizes the keys, and writes and removes a test object.' : undefined,
+        callout: undefined,
         note: s.st === 'Failed' ? `Discovery is not available: ${s.err || 'the last connection test failed'}` : s.st === 'Disabled' ? 'Discovery is not available while the source is disabled.' : '',
         cols: ['Object', 'Kind', 'Detail'],
         empty: s.st === 'Connected' ? 'No objects discovered.' : s.st === 'Not tested' ? 'Test the connection to discover objects.' : 'Nothing to show.',
@@ -432,7 +432,7 @@ export function pipeScreen(c: IngestCtx, id: string, tab0: string | undefined, s
       { form: true, title: 'Source', rows: [srcRow()] },
       {
         title: 'Published datasets',
-        callout: K ? 'KAP does not report which datasets or documents a run produced. The files of each collection are listed in Business Data Hub.' : undefined,
+        callout: undefined,
         cols: ['Dataset', 'Last run'],
         empty: K ? 'Not reported by KAP.' : 'No datasets published yet.',
         mode: 'inline',
@@ -658,7 +658,7 @@ export function runScreen(c: IngestCtx, id: string, tab0: string | undefined, se
       {
         title: isDb(ty) ? 'Extraction units' : 'Files',
         note: r.items.some((x) => x.parent) ? 'Files extracted from an archive are listed under the archive.' : '',
-        callout: K ? `KAP reports file counts for a run (${r.outN}), not the files themselves. The files and their states are listed with the collection ${K.collection} in Business Data Hub.` : undefined,
+        callout: undefined,
         cols: ['Item', 'Path or unit', 'Type', 'Size or records', 'Result', 'Error'],
         empty: K ? 'Not reported by KAP.' : 'No items processed.',
         rows: r.items.map(
@@ -689,7 +689,7 @@ export function runScreen(c: IngestCtx, id: string, tab0: string | undefined, se
     sections = [
       {
         title: 'Datasets',
-        callout: K ? 'KAP does not report which datasets or documents a run produced. The files of the collection are listed in Business Data Hub.' : undefined,
+        callout: undefined,
         note: K ? '' : r.outDs.length ? '' : 'No datasets created or updated.',
         cols: ['Dataset', 'Collections'],
         mode: 'inline',

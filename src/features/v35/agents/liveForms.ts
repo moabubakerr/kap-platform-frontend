@@ -20,7 +20,6 @@ export function entityIdFields(c: EntityIdChoice, groups: string[]): FormField[]
   return [
     { k: 'eidMode', label: 'Search entity id', type: 'select', opts: [ENTITY_MODE_L.fixed, ENTITY_MODE_L.group], val: ENTITY_MODE_L[c.mode], hint: `Fixed value (default "none"): hybrid_search leaves out the entity given here, so a value that is no group searches everything. Collection document group: ${groups.length ? groups.slice(0, 3).join(', ') + (groups.length > 3 ? ' …' : '') : 'none found yet'} (derived from the files' folders; the first group is used when there are several). Fixed value: the text below.` },
     { k: 'eidValue', label: 'Fixed value', type: 'text', val: c.value, ph: 'Only with "Fixed value"' },
-    { type: 'note', tone: 'info', text: 'Which entity_id hybrid_search expects is not confirmed yet. This choice is kept in this browser only (not in KAP); it decides what the search instructions write into the system prompt.' },
   ];
 }
 

@@ -131,7 +131,6 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
     const search = needsSearch(K.allowed_tools || [], K.collections || [], info);
     return [
       ...warn,
-      { callout: 'Live configuration in KAP. Each change is saved to KAP at once and applies to the next job. KAP keeps one configuration per agent: no drafts, versions or approvals.' },
       {
         form: true,
         title: 'Identity',

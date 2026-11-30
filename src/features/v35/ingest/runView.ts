@@ -297,23 +297,8 @@ export interface ScanSource {
 export function zeroExplanation(conns: ScanSource[], earlier?: { label: string; outcome: string } | null): { title: string; lines: string[] } {
   const scans = conns.map((c) => (c.interval ? `${c.name} (${intervalWords(c.interval)})` : c.name));
   const who = scans.length ? `the next scan of ${scans.join(' or ')}` : "the data source's next scan";
-  if (earlier)
-    return {
-      title: 'Already processed by an earlier run',
-      lines: [
-        `${earlier.label} ${earlier.outcome}, just before this run started. So this run found nothing new and finished at once. That is expected, not an error.`,
-        'A run only processes files the data source has found and not yet processed. Data sources find new uploads on their own scans, and each scan starts its own run.',
-        `Files uploaded later are found by ${who}.`,
-      ],
-    };
-  return {
-    title: 'Nothing new to process',
-    lines: [
-      'This run found no new or changed files, so it finished at once without processing anything. That is expected, not an error.',
-      'Every file the data source has found so far is already processed. A run only processes files the data source has already found: it does not look into the bucket itself.',
-      `A file uploaded to the bucket is found by ${who}. That scan starts its own run, which then processes the file.`,
-    ],
-  };
+  if (earlier) return { title: 'Already processed by an earlier run', lines: [`${earlier.label} ${earlier.outcome} just before this one. Nothing was left to process.`] };
+  return { title: 'Nothing new to process', lines: [`New uploads are picked up by ${who}.`] };
 }
 
 // ------------------------------------------------------------------ what happened next

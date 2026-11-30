@@ -335,7 +335,7 @@ export function useMcpCtx(): ((McpCtx & { ok: true }) | (Base & { ok: false })) 
         { type: 'chips', k: 'on', label: 'Allowed tools', opts, val: curNames },
         { type: 'text', k: 'more', label: 'Other tool names', ph: 'comma-separated', hint: 'Each name must be a tool of the tenant configuration; KAP rejects unknown names.' },
         ...(missing.length ? [{ type: 'note', tone: 'warn', text: `Reported missing on their MCP server by the last check: ${missing.map(grantLabel).join(', ')}.` } as FormField] : []),
-        { type: 'note', text: 'Saved to the agent’s allowed_tools in KAP; applies to its next jobs. Tools are listed from KAP’s built-in hybrid_search and every agent’s allowed tools.' },
+        { type: 'note', text: 'Applies to the agent’s next jobs.' },
       ];
       d.form(`Tools · ${a}`, fields, 'Save', (v: FormValues) => {
         const more = String(v.more || '').split(',').map((x) => x.trim()).filter(Boolean);
