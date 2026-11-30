@@ -5,11 +5,12 @@
  * Pure: context in, sections out. `build.ts` calls these when `c.live` is set.
  */
 import { act, cell, fr } from '@/engine/build';
-import type { Action, Filters, Row, ScreenModel, Section } from '@/engine/types';
+import type { Action, CardItem, Filters, Row, ScreenModel, Section } from '@/engine/types';
 import { wfUsing, type Agent } from '@/v35/data/agentFactory';
 import type { AgentsCtx, ListFilters } from './build';
 import { fmtSecs, JOB_ST, KAP_LIMITS, kapOf, relTime, TYPE_L, TYPE_SHORT, type KapEdit, type KapJob, type LiveOpts, type LiveTest } from './fromKap';
 import { stP } from './logic';
+import { friendlyError } from '@/lib/friendlyError';
 import { ENTITY_MODE_L, entityIdFor, needsSearch, SEARCH_TOOL, searchWarnings, type EntityIdChoice } from './searchBlock';
 
 export interface AgentsLiveCtx {
@@ -60,29 +61,28 @@ export function liveAgentsScreen(c: AgentsCtx, F: ListFilters, setF: (f: ListFil
     count: rows.length + ' of ' + all.length + ' agents',
   };
   return {
-    head: { title: 'Agents', acts: [act('Evaluation datasets', c.go.evalsets)], add: c.can('agent:create', 'agent', '*') ? act('Create agent', c.a.create, 'primary') : undefined },
+    head: { title: 'Agents', acts: [act('Evaluations', c.go.evalsets)], add: c.can('agent:create', 'agent', '*') ? act('Create agent', c.a.create, 'primary') : undefined },
     filters,
     sections: [
       {
-        empty: L.loading ? 'Loading agents from KAP…' : all.length ? 'No agents match the filters.' : 'No agents in KAP for this tenant yet.',
-        cols: ['Agent', 'Type', 'Model', 'Collections', 'Tools', 'Jobs (7 days)', 'Last job'],
-        mode: 'inline',
-        rows: rows.map((a) => {
+        empty: L.loading ? 'Loading agents…' : 'No agents yet. Create one to answer questions from your collections.',
+        cards: rows.map((a) => {
           const k = kapOf(a)!;
           const last = k.jobs[0];
-          const ws = wfUsing(c.D, a.id);
+          const tools = k.agent.allowed_tools.length;
           return {
             key: 'a:' + a.id,
-            cells: [
-              cell(a.id, { m: true, sub: a.purpose }),
-              cell(TYPE_SHORT[k.agent.type] ?? k.agent.type),
-              cell(k.agent.model_ref, { m: true }),
-              cell(k.agent.collections.join(', ') || '—'),
-              cell(String(k.agent.allowed_tools.length), { sub: k.agent.allowed_tools.slice(0, 3).join(', ') + (k.agent.allowed_tools.length > 3 ? ' …' : '') }),
-              cell(String(a.m[0]), { sub: a.m[1] ? a.m[1] + '% succeeded' : '' }),
-              last ? cell('', { p: stP(JOB_ST[last.status]), sub: relTime(last.created_at, L.now) }) : cell('—'),
+            title: a.id,
+            sub: a.purpose || 'No description',
+            tag: TYPE_SHORT[k.agent.type] ?? k.agent.type,
+            chips: k.agent.collections,
+            facts: [
+              { k: 'Model', v: k.agent.model_ref },
+              { k: 'Tools', v: tools ? `${tools} · ${k.agent.allowed_tools.slice(0, 2).join(', ')}${tools > 2 ? ' …' : ''}` : 'None' },
+              { k: 'Last 7 days', v: a.m[0] ? `${a.m[0]} questions${a.m[1] ? ` · ${a.m[1]}% answered` : ''}` : 'Not used yet' },
             ],
-            acts: [act('Open', () => c.go.agent(a.id)), act('Try', () => c.go.playground(k.agent.name))].concat(ws.length ? [act('Workflows', () => c.go.workflow(ws[0].id, 'designer'))] : []),
+            status: last ? ([stP(JOB_ST[last.status])[0], `Last run ${relTime(last.created_at, L.now)}`] as CardItem['status']) : undefined,
+            acts: [act('Try', () => c.go.playground(k.agent.name), 'primary')],
             onClick: () => c.go.agent(a.id),
           };
         }),
@@ -106,22 +106,33 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
 
   if (tab === 'overview') {
     const ws = wfUsing(c.D, a.id);
+    const fails = k.jobs.filter((j) => j.status === 'failed').length;
     return [
       ...warn,
+      // how it is doing, at a glance
       {
-        form: true,
-        sacts: (upd ? [act('Edit configuration', () => setTab('config'))] : []).concat(canDel(c, a.id) ? [act('Delete', () => L.a.remove(a), 'ghost')] : []),
-        rows: [
-          fr('Purpose', K.description || '—', '', ed('description')),
-          fr('Type', TYPE_L[K.type] ?? K.type, 'Set when the agent is created'),
-          fr('Status', 'Active in KAP', 'Created ' + relTime(K.created_at, L.now) + ' · updated ' + relTime(K.updated_at, L.now)),
-          fr('Operational state', 'Accepts jobs', 'KAP has no emergency disable. Deleting the agent stops new jobs; its job history is kept.'),
-          fr('Model', K.model_ref, 'Model provider in KAP', ed('model_ref', 'Change')),
-          fr('Last 7 days', a.m[0] + ' jobs', a.m[1] ? a.m[1] + '% of finished jobs succeeded · p95 ' + a.m[2] : 'No finished jobs', [act('Metrics', () => setTab('metrics'))]),
-          fr('Workflows', ws.map((w) => w.n).join(', ') || 'Not used in a workflow', 'Workflows are sample data in this console; KAP has no workflow orchestration', ws.length ? [act('Open', () => c.go.workflow(ws[0].id, 'map'))] : []),
-          fr('KAP identifier', K.id, 'Used by the API to submit jobs'),
+        stats: [
+          { k: 'Questions · 7 days', v: String(a.m[0]), c: 'var(--brand)' },
+          { k: 'Answered', v: a.m[1] ? a.m[1] + '%' : '—', c: 'var(--success)' },
+          { k: 'Answer time (p95)', v: a.m[2] || '—', c: 'var(--info)' },
+          { k: 'Failed recently', v: String(fails), c: fails ? 'var(--danger)' : 'var(--neutral-500)' },
         ],
       },
+      // what it is and what it uses
+      {
+        form: true,
+        title: 'About',
+        sacts: upd ? [act('Edit', () => setTab('config'))] : [],
+        rows: [
+          fr('Kind', TYPE_L[K.type] ?? K.type),
+          fr('Model', K.model_ref),
+          fr('Knowledge', K.collections.join(', ') || 'No collections', '', K.collections.length ? [act('Open', () => c.go.collection(K.collections[0]))] : []),
+          fr('Tools', K.allowed_tools.length ? K.allowed_tools.join(', ') : 'None'),
+          ...(ws.length ? [fr('Used in workflows', ws.map((w) => w.n).join(', '), '', [act('Open', () => c.go.workflow(ws[0].id, 'designer'))])] : []),
+          fr('Last changed', relTime(K.updated_at, L.now)),
+        ],
+      },
+      { ...jobsSec(c, a, 'Latest questions'), rows: jobsSec(c, a, '').rows!.slice(0, 5), sacts: [act('All activity', () => setTab('activity'))] },
     ];
   }
 
@@ -134,6 +145,7 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
       {
         form: true,
         title: 'Identity',
+        sacts: canDel(c, a.id) ? [act('Delete agent', () => L.a.remove(a))] : [],
         rows: [fr('Name', K.name, 'Renaming keeps the job history', ed('name', 'Rename')), fr('Purpose', K.description || '—', '', ed('description')), fr('Type', TYPE_L[K.type] ?? K.type, 'Cannot be changed')],
       },
       {
@@ -181,90 +193,45 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
           fr('Max tasks in flight', K.max_in_flight_tasks != null ? String(K.max_in_flight_tasks) : 'Shared default', 'Not editable here'),
         ]),
       },
+      // knowledge and tools: what the agent can use
       {
-        form: true,
-        title: 'Not in KAP',
-        rows: [fr('Fallback model, multi-model routing, guardrails, governance tier', 'Not configurable', 'KAP agents have none of these settings. They exist only in the sample tenants of this console. Platform policies in the Policy Library still describe the target design.', [act('Policy Library', c.go.policies, 'ghost')])],
-      },
-    ];
-  }
-
-  if (tab === 'knowledge') {
-    const inv = new Map((c.af.mcp.servers || []).flatMap((s) => s.tools.map((t) => [t.n, s.n] as [string, string])));
-    return [
-      ...warn,
-      {
-        title: 'Collections',
+        title: 'Knowledge',
         sacts: ed('collections'),
-        note: 'At most two collections per agent in KAP. Document groups are derived from the files\' folders, not read from KAP.',
-        empty: 'No collections assigned. The agent can still use tools.',
-        cols: ['Collection', 'Kind', 'Searchable by agents', 'Document groups'],
+        empty: 'No collections. The agent can still use tools.',
+        cols: ['Collection', 'Content', 'Ready for search'],
         mode: 'inline',
         rows: K.collections.map((n) => {
           const i = info[n];
           const doc = i?.kind === 'document';
-          return row(
-            'kc:' + n,
-            [
-              cell(n, { m: true }),
-              cell(!i ? '—' : doc ? 'Documents' : 'Indicators'),
-              doc ? cell(i.ok ? '✓ Yes' : '⚠ Not yet', { sub: i.ok ? '' : i.missing.join('; ') }) : cell('—'),
-              doc ? cell(i.groups.length ? i.groups.slice(0, 2).join(', ') + (i.groups.length > 2 ? ' …' : '') : 'None found', { m: true }) : cell('—'),
-            ],
-            [act('Open collection', () => c.go.collection(n))],
-          );
+          return {
+            ...row('kc:' + n, [cell(n), cell(!i ? '—' : doc ? 'Documents' : 'Indicators'), doc ? cell('', { p: i.ok ? ['approved', 'Ready'] : ['review', 'Not yet'], sub: i.ok ? '' : i.missing.join('; ') }) : cell('—')]),
+            onClick: () => c.go.collection(n),
+          };
         }),
       },
       {
-        title: 'Allowed tools',
+        title: 'Tools',
         sacts: ed('allowed_tools'),
-        note: 'Names of tools in the tenant configuration (built-in or MCP). The agent can call only these.',
-        empty: 'No tools allowed.',
-        cols: ['Tool', 'Source'],
+        empty: 'No tools.',
+        cols: ['Tool'],
         mode: 'inline',
-        rows: K.allowed_tools.map((n) => row('kt:' + n, [cell(n, { m: true }), cell(inv.has(n) ? 'MCP · ' + inv.get(n) : 'Tenant configuration')], [act('Tool Catalog', c.go.tools)])),
+        rows: K.allowed_tools.map((n) => row('kt:' + n, [cell(n)])),
       },
-      { form: true, title: 'Business Entities', rows: [fr('Entity context', 'Not in KAP', 'KAP agents have no Business Entities context.')] },
-      { form: true, rows: [fr('How callers get data', "Their own access, not the agent's", 'Assigning a collection or tool to this agent does not give callers access. Manage access on the resource itself.')] },
     ];
   }
 
-  if (tab === 'testing') {
-    const t0 = L.tests[a.id];
-    return [
-      {
-        form: true,
-        title: 'Test run',
-        sacts: [act('Try in Playground', () => c.go.playground(a.id), 'primary')].concat(canExec(c, a.id) ? [act('Run test', () => L.a.test(a))] : []),
-        rows: t0
-          ? [
-              fr('Job', t0.id, 'Submitted ' + relTime(new Date(t0.at).toISOString(), L.now) + ' · runs in KAP with the current configuration', [act('Open trace', () => c.go.run(t0.id))]),
-              fr('Request', t0.q),
-              fr('Result', 'See the trace', 'The job runs asynchronously; Monitoring shows its status, tools and answer.'),
-            ]
-          : [fr('No test run yet', 'Run a real job in KAP', 'Tests here are real KAP jobs and appear in Monitoring.')],
-      },
-      jobsSec(c, a, 'Recent jobs'),
-    ];
-  }
-
-  if (tab === 'metrics') {
+  if (tab === 'activity') {
     const fails = k.jobs.filter((j) => j.status === 'failed');
     return [
       {
-        form: true,
-        title: 'Last 7 days',
-        sacts: [act('Open Monitoring', c.go.monitoring, 'ghost')],
-        rows: [
-          fr('Jobs', String(a.m[0]), k.jobs7d == null ? 'Counted from the newest jobs KAP returned' : 'All jobs created in the last 7 days'),
-          fr('Success rate', a.m[1] ? a.m[1] + '%' : '—', 'Succeeded of finished jobs (newest 100)'),
-          fr('Latency p95', a.m[2], 'From start to finish of each job'),
-          fr('Tool error rate', '—', 'Not in KAP’s job list · see traces in Monitoring'),
-          fr('Model tokens', '—', 'Not in KAP’s job list · see traces in Monitoring'),
-          fr('Recent failures', String(fails.length), [...new Set(fails.map((j) => j.error || 'No error message'))].join('; ')),
+        stats: [
+          { k: 'Questions · 7 days', v: String(a.m[0]), c: 'var(--brand)' },
+          { k: 'Answered', v: a.m[1] ? a.m[1] + '%' : '—', c: 'var(--success)' },
+          { k: 'Answer time (p95)', v: a.m[2] || '—', c: 'var(--info)' },
+          { k: 'Failed recently', v: String(fails.length), c: fails.length ? 'var(--danger)' : 'var(--neutral-500)' },
         ],
       },
-      jobsSec(c, a, 'Recent jobs'),
+      { ...jobsSec(c, a, 'Questions'), sacts: [...(canExec(c, a.id) ? [act('Ask a question', () => c.go.playground(K.name), 'primary')] : []), act('Open Monitoring', c.go.monitoring, 'ghost')] },
     ];
   }
   return null;
@@ -275,11 +242,11 @@ function jobsSec(c: AgentsCtx, a: Agent, title: string): Section {
   const k = kapOf(a)!;
   return {
     title,
-    empty: 'No jobs yet.',
-    cols: ['Job', 'Request', 'Status', 'Created', 'Duration'],
+    empty: 'No questions yet. Try the agent in the Playground.',
+    cols: ['Question', 'Result', 'When', 'Took'],
     mode: 'inline',
     rows: k.jobs.map((j) => ({
-      ...row('rj:' + j.id, [cell(j.id.slice(0, 8), { m: true }), cell(jobQ(j), { sub: j.error || '' }), cell('', { p: stP(JOB_ST[j.status]) }), cell(relTime(j.created_at, L.now)), cell(jobDur(j, L.now))], [act('Open trace', () => c.go.run(j.id))]),
+      ...row('rj:' + j.id, [cell(jobQ(j), { sub: j.error ? friendlyError(j.error).split('\nDetails:')[0] : '' }), cell('', { p: stP(JOB_ST[j.status]) }), cell(relTime(j.created_at, L.now)), cell(jobDur(j, L.now))]),
       onClick: () => c.go.run(j.id),
     })),
   };

@@ -14,7 +14,8 @@ import {
   caseOf, draftTools, fresh, gateL, gateOf, lastRun, lifeP, MET, modelL, modelOk, parityOf, pct, pubTools, runsOf, SETL, stP, stPill, thrOf, toolInv, valL, verP, whyOf,
   type TestResult,
 } from './logic';
-import { LIVE_STATUS, liveAgentSections, liveAgentsScreen, SESSION_EVAL, SESSION_VERSIONS, type AgentsLiveCtx } from './liveBuild';
+import { liveAgentSections, liveAgentsScreen, SESSION_EVAL, type AgentsLiveCtx } from './liveBuild';
+import { kapOf } from './fromKap';
 
 // ---------------------------------------------------------------- context
 export interface AgentsNav {
@@ -93,6 +94,15 @@ export interface AgentsCtx {
 }
 
 export type ListFilters = Record<string, string>;
+
+/** Live tenant: fewer tabs; older tab keys open the tab that now holds their content. */
+export const LIVE_AGENT_TABS = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'config', label: 'Configuration' },
+  { value: 'eval', label: 'Evaluation' },
+  { value: 'activity', label: 'Activity' },
+];
+const LIVE_TAB_OF: Record<string, string> = { knowledge: 'config', testing: 'activity', metrics: 'activity' };
 
 export const AGENT_TABS = [
   { value: 'overview', label: 'Overview' },
@@ -428,10 +438,15 @@ export function agentScreen(c: AgentsCtx, id: string, tabIn: string | undefined,
   const key = keyOf(a);
   const tab = AGENT_TABS.some((x) => x.value === tabIn) ? tabIn! : 'overview';
   if (c.live) {
-    const ls = liveAgentSections(c, a, tab, setTab);
-    const sections = ls ?? ([{ callout: tab === 'versions' ? SESSION_VERSIONS : SESSION_EVAL }] as Section[]).concat(tab === 'versions' ? versionsSec(c, a) : evalSec(c, a));
-    // KAP keeps one configuration per agent: no Versions tab (session-only drafts would look real)
-    return { head: { title: a.id, tabs: AGENT_TABS.filter((t) => t.value !== 'versions'), tab, setTab, status: LIVE_STATUS }, sections };
+    // four tabs: what it is, how it is set up, how well it answers, what it has done
+    const lt = LIVE_TAB_OF[tabIn ?? ''] ?? (LIVE_AGENT_TABS.some((x) => x.value === tabIn) ? tabIn! : 'overview');
+    const ls = liveAgentSections(c, a, lt, setTab);
+    const sections = ls ?? ([{ callout: SESSION_EVAL }] as Section[]).concat(evalSec(c, a));
+    const kn = kapOf(a)?.agent.name ?? a.id;
+    return {
+      head: { title: a.id, sub: a.purpose || undefined, tabs: LIVE_AGENT_TABS, tab: lt, setTab, add: act('Try in Playground', () => c.go.playground(kn), 'primary') },
+      sections,
+    };
   }
   const pv = pubOf(a);
   const dv = draftOf(a);

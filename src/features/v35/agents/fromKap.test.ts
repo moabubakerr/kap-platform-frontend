@@ -230,47 +230,51 @@ describe('live screens', () => {
     return { c, live, go };
   }
 
-  it('lists KAP agents with type, model and job counts', () => {
-    const { c } = liveCtx();
+  it('lists KAP agents as cards with kind, knowledge and use', () => {
+    const { c, go } = liveCtx();
     const m = agentsScreen(c, {}, () => {});
-    expect(m.sections[0].cols).toEqual(['Agent', 'Type', 'Model', 'Collections', 'Tools', 'Jobs (7 days)', 'Last job']);
-    const r = m.sections[0].rows!;
-    expect(r.map((x) => x.key)).toEqual(['a:sandbox_indicators_agent', 'a:intent_agent']);
-    expect(r[0].cells[5]).toMatchObject({ v: '2', sub: '50% succeeded' });
-    expect(agentsScreen(c, { ty: 'Workflow' }, () => {}).sections[0].rows!.map((x) => x.key)).toEqual(['a:intent_agent']);
+    const cards = m.sections[0].cards!;
+    expect(cards.map((x) => x.key)).toEqual(['a:sandbox_indicators_agent', 'a:intent_agent']);
+    expect(cards[0].tag).toBe('Assistant');
+    expect(cards[0].facts!.find((f) => f.k === 'Last 7 days')!.v).toBe('2 questions · 50% answered');
+    cards[0].acts!.find((x) => x.l === 'Try')!.f();
+    expect(go.playground).toHaveBeenCalled();
+    expect(agentsScreen(c, { ty: 'Single call' }, () => {}).sections[0].cards!.map((x) => x.key)).toEqual(['a:intent_agent']);
   });
 
   it('edits the configuration in KAP and deletes with KAP', () => {
     const { c, live } = liveCtx();
     const m = agentScreen(c, 'sandbox_indicators_agent', 'config', () => {});
-    expect(m.head.status).toEqual(['approved', 'Active in KAP']);
+    expect(m.head.tabs!.map((t) => t.label)).toEqual(['Overview', 'Configuration', 'Evaluation', 'Activity']);
+    expect(m.head.add!.l).toBe('Try in Playground');
     const model = m.sections.flatMap((s) => s.rows || []).find((r) => r.cells?.[0] && (r.cells[0] as { v?: string }).v === 'Model');
     expect(model).toBeTruthy();
+    // knowledge and tools are part of the configuration
+    expect(m.sections.map((s) => s.title)).toEqual(expect.arrayContaining(['Knowledge', 'Tools']));
     // workflow-only section only for workflow agents
     expect(m.sections.some((s) => s.title === 'Input and output')).toBe(false);
     expect(agentScreen(c, 'intent_agent', 'config', () => {}).sections.some((s) => s.title === 'Input and output')).toBe(true);
-    const ov = agentScreen(c, 'sandbox_indicators_agent', 'overview', () => {});
-    ov.sections[0].sacts!.find((x) => x.l === 'Delete')!.f();
+    m.sections.find((s) => s.title === 'Identity')!.sacts!.find((x) => x.l === 'Delete agent')!.f();
     expect(live.a.remove).toHaveBeenCalled();
   });
 
-  it('says plainly that versions and evaluation are session-only', () => {
+  it('opens older tab links on the tab that now holds them', () => {
     const { c } = liveCtx();
-    expect(agentScreen(c, 'sandbox_indicators_agent', 'versions', () => {}).sections[0].callout).toMatch(/Session only/);
-    expect(agentScreen(c, 'sandbox_indicators_agent', 'eval', () => {}).sections[0].callout).toMatch(/Session only/);
+    expect(agentScreen(c, 'sandbox_indicators_agent', 'knowledge', () => {}).head.tab).toBe('config');
+    expect(agentScreen(c, 'sandbox_indicators_agent', 'testing', () => {}).head.tab).toBe('activity');
+    expect(agentScreen(c, 'sandbox_indicators_agent', 'metrics', () => {}).head.tab).toBe('activity');
+    expect(agentScreen(c, 'sandbox_indicators_agent', 'versions', () => {}).head.tab).toBe('overview');
   });
 
-  it('tests with real jobs and links to their traces', () => {
-    const { c, live, go } = liveCtx();
-    live.tests['sandbox_indicators_agent'] = { id: 'job-xyz', q: 'hi', at: NOW };
-    const m = agentScreen(c, 'sandbox_indicators_agent', 'testing', () => {});
-    m.sections[0].sacts!.find((x) => x.l === 'Run test')!.f();
-    expect(live.a.test).toHaveBeenCalled();
-    m.sections[0].rows![0].acts![0].f();
-    expect(go.run).toHaveBeenCalledWith('job-xyz');
-    expect(m.sections[1].rows).toHaveLength(2);
-    const read = liveCtx(['agent:read']).c;
-    expect(agentScreen(read, 'sandbox_indicators_agent', 'testing', () => {}).sections[0].sacts!.map((x) => x.l)).toEqual(['Try in Playground']);
+  it('shows the summary and the questions the agent answered', () => {
+    const { c, go } = liveCtx();
+    const ov = agentScreen(c, 'sandbox_indicators_agent', 'overview', () => {});
+    expect(ov.sections.find((s) => s.stats)!.stats!.map((s) => s.k)).toEqual(['Questions · 7 days', 'Answered', 'Answer time (p95)', 'Failed recently']);
+    const act0 = agentScreen(c, 'sandbox_indicators_agent', 'activity', () => {});
+    const q = act0.sections.find((s) => s.title === 'Questions')!;
+    expect(q.rows).toHaveLength(2);
+    q.rows![0].onClick!();
+    expect(go.run).toHaveBeenCalled();
   });
 
   it('shows loading instead of "not available" during the first load', () => {

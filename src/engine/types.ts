@@ -127,6 +127,8 @@ export interface Section {
   dgm?: DiagramSpec;
   /** custom content (designer canvas, bespoke widgets) */
   custom?: React.ReactNode;
+  /** a grid of cards instead of a table */
+  cards?: CardItem[];
   // ---- table / form
   cols?: string[];
   rows?: Row[];
@@ -135,6 +137,23 @@ export interface Section {
   /** open this row's details panel initially (e.g. deep link to one record) */
   openKey?: string;
   pager?: { l: string; size: number; setSize: (n: number) => void; pg: string; prev: () => void; next: () => void; prevOff: boolean; nextOff: boolean };
+}
+
+/** One card of a card grid (agents, workflows): a name, what it is for, a few facts, actions. */
+export interface CardItem {
+  key: string;
+  title: string;
+  /** one line: what it is for */
+  sub?: string;
+  /** small tag at the top right (e.g. the kind) */
+  tag?: string;
+  status?: [DsStatus, string];
+  /** short labelled facts, shown as "label value" lines */
+  facts?: { k: string; v: string }[];
+  /** chips (e.g. collections, tools) */
+  chips?: string[];
+  acts?: Action[];
+  onClick?: () => void;
 }
 
 export interface FilterField {

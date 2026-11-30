@@ -434,9 +434,86 @@ function Timeline({ spans }: { spans: NonNullable<Section['tl']> }) {
   );
 }
 
+function CardGrid({ s, filtered }: { s: Section; filtered: Filtered }) {
+  const items = s.cards ?? [];
+  if (!items.length) {
+    const loading = s.loading || /^loading\b/i.test(s.empty ?? '');
+    return (
+      <div className="card flex flex-col items-center gap-2.5 p-8 text-center text-ink-muted">
+        {loading ? (
+          <div className="grid w-full gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))' }}>
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-[150px]" />
+            ))}
+          </div>
+        ) : filtered ? (
+          <>
+            Nothing matches your search or filters.
+            <Button size="xs" variant="quiet" onClick={filtered.clear}>
+              Clear search and filters
+            </Button>
+          </>
+        ) : (
+          (s.empty ?? 'Nothing here yet.')
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,300px),1fr))' }}>
+      {items.map((it) => (
+        <div
+          key={it.key}
+          onClick={it.onClick}
+          tabIndex={it.onClick ? 0 : undefined}
+          role={it.onClick ? 'link' : undefined}
+          onKeyDown={keyActivate(it.onClick)}
+          className={cn('card flex flex-col gap-3 p-4 transition-colors', it.onClick && 'cursor-pointer hover:border-brand focus-visible:border-brand focus-visible:shadow-focus focus-visible:outline-none')}
+        >
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="ellipsis text-[15px] font-semibold text-ink-strong">{it.title}</div>
+              {it.sub && <div className="mt-0.5 line-clamp-2 text-[12.5px] text-ink-muted">{it.sub}</div>}
+            </div>
+            {it.tag && <span className="whitespace-nowrap rounded-sm bg-surface-sunken px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">{it.tag}</span>}
+          </div>
+          {it.chips && it.chips.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {it.chips.map((ch) => (
+                <span key={ch} className="max-w-full truncate rounded-[10px] bg-brand-tint px-2 py-0.5 text-[11.5px] font-medium text-brand">
+                  {ch}
+                </span>
+              ))}
+            </div>
+          )}
+          {it.facts && it.facts.length > 0 && (
+            <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[12.5px]">
+              {it.facts.map((f) => (
+                <React.Fragment key={f.k}>
+                  <dt className="text-ink-muted">{f.k}</dt>
+                  <dd className="m-0 truncate text-ink-body">{f.v}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+          )}
+          <div className="mt-auto flex items-center gap-2 border-t border-line-subtle pt-3">
+            {it.status ? <DsPill p={it.status} /> : <span />}
+            <span className="flex-1" />
+            {it.acts?.map((a) => (
+              <span key={a.l} onClick={(e) => e.stopPropagation()}>
+                <ActButton a={a} size="xs" />
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }) {
   const hasTitle = !!(s.title || s.badge || (s.sacts && s.sacts.length));
-  const isTable = !s.form && !s.dgm && !s.tl && !s.stats && !s.custom;
+  const isTable = !s.form && !s.dgm && !s.tl && !s.stats && !s.custom && !s.cards;
   return (
     <div className="flex flex-col gap-2">
       {s.group && <h2 className="mb-0.5 mt-3.5 text-lg font-semibold text-ink-strong">{s.group}</h2>}
@@ -457,6 +534,7 @@ function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }
       {s.tl && <Timeline spans={s.tl} />}
       {s.stats && <StatsStrip stats={s.stats} />}
       {s.form && <FormSection s={s} />}
+      {s.cards && <CardGrid s={s} filtered={filtered} />}
       {isTable && <TableSection s={s} filtered={filtered} />}
       {s.pager && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-ink-muted">
@@ -490,6 +568,7 @@ function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }
 
 // ------------------------------------------------------------------ screen
 const isTableSection = (s: Section) => !s.form && !s.dgm && !s.tl && !s.stats && !s.custom;
+// (card grids count as the page's list too: they get the "nothing matches" state)
 
 export function ScreenView({ model }: { model: ScreenModel }) {
   const f = model.filters;

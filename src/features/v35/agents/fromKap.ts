@@ -102,8 +102,9 @@ export interface LiveOpts {
   search?: Record<string, CollSearchInfo>;
 }
 
-export const TYPE_L: Record<KapAgentType, string> = { workflow: 'Workflow (one structured model call)', planner_and_executor: 'Planner and executor (tools loop)' };
-export const TYPE_SHORT: Record<string, string> = { workflow: 'Workflow', planner_and_executor: 'Planner and executor' };
+/** KAP's agent types in plain words: an assistant answers questions with tools; a single call fills a structured output. */
+export const TYPE_L: Record<KapAgentType, string> = { workflow: 'Single call (structured input and output)', planner_and_executor: 'Assistant (answers questions, uses tools)' };
+export const TYPE_SHORT: Record<string, string> = { workflow: 'Single call', planner_and_executor: 'Assistant' };
 
 // ---------------------------------------------------------------- helpers
 export function relTime(iso: string | null | undefined, now = Date.now()): string {
