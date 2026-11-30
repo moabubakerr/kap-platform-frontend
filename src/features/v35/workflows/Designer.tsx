@@ -36,8 +36,9 @@ function Field({ f }: { f: Fld }) {
       {ro ? (
         <span style={{ fontSize: 13, color: 'var(--text-body)', overflowWrap: 'anywhere' }}>{f.val || '—'}</span>
       ) : f.opts ? (
-        <select aria-label={f.label} value={f.opts.includes(f.val) ? f.val : f.opts[0]} onChange={(e) => f.on!(e.target.value)} style={{ ...inp, padding: '0 6px' }}>
-          {f.opts.map((o) => (
+        // a stored value missing from the list is shown as it is, not replaced by the first option
+        <select aria-label={f.label} value={f.val || f.opts[0]} onChange={(e) => f.on!(e.target.value)} style={{ ...inp, padding: '0 6px' }}>
+          {(f.val && !f.opts.includes(f.val) ? [f.val, ...f.opts] : f.opts).map((o) => (
             <option key={o}>{o}</option>
           ))}
         </select>
@@ -69,6 +70,9 @@ function TbBtn({ l, t, f, off, pri, ic }: { l: string; t?: string; f: () => void
 }
 
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+/** Thin divider between toolbar groups. */
+const Sep = () => <span aria-hidden style={{ width: 1, height: 20, background: 'var(--border-subtle)', margin: '0 2px' }} />;
 
 export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: string }) {
   const d = useDialogs();
@@ -140,7 +144,30 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
     if (!sel || !sel.startsWith('n:')) return;
     edit((cc, n) => { const nid = dupNode(cc, sel.slice(2)); if (nid) n.sel = 'n:' + nid; });
   };
-  const add = (k: string, at?: [number, number]) => { if (editable) edit((cc, n) => { n.sel = 'n:' + addNode(cc, k, at); }); };
+  /**
+   * Add a step. Dropped on the canvas: where it was dropped. Picked from the palette
+   * while a step is selected: right after that step, connected to it, taking over
+   * the selected step's next connection (A → B becomes A → new → B).
+   */
+  const add = (k: string, at?: [number, number]) => {
+    if (!editable) return;
+    const sel0 = xRef.current.sel;
+    const after = !at && sel0 && sel0.startsWith('n:') ? sel0.slice(2) : null;
+    const afterNode = after ? xRef.current.cfg.nodes.find((n) => n[0] === after) : null;
+    if (!afterNode || afterNode[1] === 'output') {
+      edit((cc, n) => { n.sel = 'n:' + addNode(cc, k, at); });
+      return;
+    }
+    edit((cc, n) => {
+      const p = cc.pos[after!] || [0, 0];
+      const nid = addNode(cc, k, [p[0] + NW / 2, p[1] + NH + 56]);
+      // the selected step's first plain connection now leaves from the new step
+      const next = cc.edges.find((e) => e[0] === after && (e[2] === 'seq' || e[2] === 'par'));
+      if (next) next[0] = nid;
+      connectNodes(cc, after!, nid);
+      n.sel = 'n:' + nid;
+    });
+  };
 
   // ---------------------------------------------------------------- test and replay overlays
   const T0 = hub.ui.test[key];
@@ -155,7 +182,19 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
   const rI = rr ? Math.min(x.rp && x.rp.run === rr.id ? x.rp.i : rOrder.length, rOrder.length) : 0;
   const rpOv: RunOverlay | null = rr ? { path: rr.path, running: rI < rOrder.length, stepI: rI } : null;
   const ov: RunOverlay | null = testOv ? { path: testOv.path, running: testOv.running, stepI: testOv.stepI } : rpOv;
-  const showIds = new Set(x.showI && mode === 'design' ? iss.map((i) => i.id) : []);
+  // problems are marked on the canvas as soon as they exist, not only after "Validate"
+  const showIds = new Set(mode === 'design' ? iss.map((i) => i.id) : []);
+
+  // leaving the page (reload, close) with unsaved changes asks first
+  React.useEffect(() => {
+    if (!x.dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [x.dirty]);
 
   // ---------------------------------------------------------------- canvas geometry (with a step being dragged)
   const [drag, setDrag] = React.useState<{ id: string; dx: number; dy: number } | null>(null);
@@ -394,7 +433,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
   }
 
   // ---------------------------------------------------------------- right panel (properties, or step results)
-  let pt = 'Workflow', ps = w.n + ' · ' + vsel;
+  let pt = 'Workflow settings', ps = w.n + ' · ' + vsel;
   let pf: Fld[] = [], pkv: KV[] = [], pacts: PAct[] = [], piss: Iss[] = [];
   const stepOf = (id: string): KV[] => {
     if (!ov) return [];
@@ -487,6 +526,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
         piss = iss.filter((i) => i.id === id).map((i) => ({ m: i.m, fg: i.sev === 'error' ? 'var(--danger)' : 'var(--warning-fg)' }));
       }
       pacts = [
+        { l: '← Workflow settings', f: () => put({ ...x, sel: null, conn: null }), v: 'ghost' as const },
         ...(ag ? [{ l: 'Open agent', f: () => hub.go.agent(ag.id) }] : []),
         ...(editable && n[1] !== 'entry' && n[1] !== 'output'
           ? [{ l: 'Connect to…', f: () => put({ ...x, conn: id }) }, { l: 'Duplicate', f: dup }, { l: 'Remove', f: remove, v: 'ghost' as const }]
@@ -524,6 +564,8 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
     pacts = [
       ...(testOv && !testOv.running && testOv.st !== 'Succeeded' ? [{ l: 'Create evaluation test case', f: () => hub.a.caseForm(w, { q: testOv.q, lang: testOv.lang, cat: testOv.err, run: testOv.id }) }] : []),
       ...(rr && rr.at !== 'test' ? [{ l: 'Open execution details', f: () => hub.go.run(rr.id) }] : []),
+      // a live test is a real run: its page has every step's prompt, output and trace
+      ...(testOv && !testOv.running && hub.liveRuns ? [{ l: 'Open run details', f: () => hub.go.wf(w.id, 'runs/' + encodeURIComponent(testOv.id)), v: 'primary' as const }] : []),
     ];
   } else {
     const E = editable;
@@ -533,7 +575,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
       { label: 'Without a fallback handler', val: c.onErr || 'Stop and return an explanation', on: E ? (v) => edit((cc) => { cc.onErr = v; }) : null, opts: ['Stop and return an explanation', 'Stop and notify the owner'] },
     ];
     pkv = [{ k: 'Orchestration', v: c.mode }, { k: 'Steps', v: String(c.nodes.length - 2) }, { k: 'Agents', v: agentsInG(c).join(', ') || 'None' }];
-    piss = (x.showI ? iss : []).map((q) => ({ m: q.m, fg: q.sev === 'error' ? 'var(--danger)' : 'var(--text-muted)', f: () => put({ ...x, sel: q.id.startsWith('e:') ? q.id : 'n:' + q.id }) }));
+    piss = iss.map((q) => ({ m: q.m, fg: q.sev === 'error' ? 'var(--danger)' : 'var(--text-muted)', f: () => put({ ...x, sel: q.id.startsWith('e:') ? q.id : 'n:' + q.id }) }));
   }
 
   // ---------------------------------------------------------------- canvas overlays
@@ -565,23 +607,37 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
           ))}
         </div>
         <span style={{ flex: 1 }} />
-        {editable && <TbBtn l="↶" t="Undo" f={undo} off={!x.hist.length} ic />}
-        {editable && <TbBtn l="↷" t="Redo" f={redo} off={!x.fut.length} ic />}
+        {/* edit · view · workflow · save: separated groups */}
+        {editable && (
+          <>
+            <TbBtn l="↶" t="Undo (Ctrl+Z)" f={undo} off={!x.hist.length} ic />
+            <TbBtn l="↷" t="Redo (Ctrl+Y)" f={redo} off={!x.fut.length} ic />
+            <Sep />
+          </>
+        )}
         <TbBtn l="−" t="Zoom out" f={() => setZoom(zoom - 0.1)} ic />
         <TbBtn l={Math.round(zoom * 100) + '%'} t="Reset zoom" f={() => setZoom(1)} />
         <TbBtn l="+" t="Zoom in" f={() => setZoom(zoom + 0.1)} ic />
         <TbBtn l="Fit" t="Fit to screen" f={fit} />
-        {editable && <TbBtn l="Auto layout" f={() => edit((cc) => { cc.pos = wfLayout(cc); })} />}
-        <TbBtn l={x.tools ? 'Hide tools' : 'Show tools'} f={() => put({ ...x, tools: !x.tools })} />
-        {editable && <TbBtn l="Validate" f={validate} />}
-        {editable && <TbBtn l="Save draft" f={() => hub.saveDesign(w, vsel, c, errs.length)} off={!x.dirty} pri />}
+        {editable && <TbBtn l="Tidy up" t="Arrange the steps automatically" f={() => edit((cc) => { cc.pos = wfLayout(cc); })} />}
+        <TbBtn l={x.tools ? 'Hide tools' : 'Show tools'} t="Show each agent's tools on the canvas" f={() => put({ ...x, tools: !x.tools })} />
+        <Sep />
+        <TbBtn l="Settings" t="Workflow settings: max duration, steps, failure handling" f={() => put({ ...x, sel: null, conn: null, showI: true })} />
+        {editable && <TbBtn l={x.dirty ? 'Save draft' : 'Saved'} t={x.dirty ? 'Save the changes to draft ' + vsel : 'No unsaved changes'} f={() => hub.saveDesign(w, vsel, c, errs.length)} off={!x.dirty} pri />}
         {!isDraft && upd && (dv ? <TbBtn l={'Open draft ' + dv.v} f={() => hub.setVer(w, dv.v)} pri /> : <TbBtn l="Create draft" f={() => hub.a.createDraft(w, '', true)} pri />)}
-        {isDraft && upd && <TbBtn l="Publish" t={x.dirty ? 'Save the draft first' : 'Publish this draft after a passing evaluation'} f={() => hub.a.publish(w)} off={x.dirty} />}
+        {isDraft && upd && <TbBtn l="Publish…" t={x.dirty ? 'Save the draft first' : errs.length ? 'Fix the issues first' : 'Publish this draft after a passing evaluation'} f={() => hub.a.publish(w)} off={x.dirty || errs.length > 0} />}
       </div>
-      {/* status */}
-      <div data-dsg-status="1" style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', padding: '7px 14px', fontSize: 12.5, color: 'var(--text-muted)', borderBottom: '1px solid var(--border-subtle)', background: 'var(--surface-sunken)' }}>
-        <span>{status}</span>
-        <button type="button" data-issues="1" onClick={validate} style={{ border: 0, background: 'none', font: 'inherit', fontSize: 12.5, fontWeight: 600, color: errs.length ? 'var(--danger)' : warns.length ? 'var(--text-muted)' : 'var(--success)', cursor: 'pointer', padding: 0 }}>
+      {/* status: version state · limits · issues (each opens the workflow settings) */}
+      <div data-dsg-status="1" style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '7px 14px', fontSize: 12.5, color: 'var(--text-muted)', borderBottom: '1px solid var(--border-subtle)', background: 'var(--surface-sunken)' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ width: 7, height: 7, borderRadius: 4, background: x.dirty ? 'var(--warning)' : isDraft ? 'var(--success)' : 'var(--text-subtle)' }} />
+          <span style={{ color: x.dirty ? 'var(--warning-fg)' : undefined, fontWeight: x.dirty ? 600 : 400 }}>{status}</span>
+        </span>
+        <span style={{ flex: 1 }} />
+        <button type="button" onClick={() => put({ ...x, sel: null, conn: null })} title="Workflow settings" style={{ border: 0, background: 'none', font: 'inherit', fontSize: 12.5, color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}>
+          Max {c.limits.dur} · {c.limits.steps} steps
+        </button>
+        <button type="button" data-issues="1" onClick={() => { put({ ...x, sel: null, conn: null, showI: true }); if (iss.length) validate(); }} style={{ border: 0, background: 'none', font: 'inherit', fontSize: 12.5, fontWeight: 600, color: errs.length ? 'var(--danger)' : warns.length ? 'var(--warning-fg)' : 'var(--success)', cursor: 'pointer', padding: 0 }}>
           {issL}
         </button>
       </div>

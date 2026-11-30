@@ -78,7 +78,8 @@ export function wfMap(cfg: Pick<WfCfg, 'nodes' | 'edges' | 'pos'>, o: MapOpts = 
       i, a: 'n:' + a, b: 'n:' + b, ortho, bend: ortho ? 0 : 30,
       l: k === 'cond' ? '' : l || (k === 'par' ? 'parallel' : k === 'delegate' ? 'delegates' : ''),
       dash: k === 'par' ? '6 3' : k === 'delegate' ? '2 3' : k === 'fallback' ? '5 4' : '',
-      tone: o.sel === 'e:' + i ? 'brand' : on ? (sb === 'bad' ? 'bad' : 'ok') : iss.has('e:' + i) ? 'bad' : k === 'fallback' ? 'bad' : undefined,
+      // a failure path is dashed and neutral until something actually fails on it (red means a problem)
+      tone: o.sel === 'e:' + i ? 'brand' : on ? (sb === 'bad' ? 'bad' : 'ok') : iss.has('e:' + i) ? 'bad' : undefined,
     };
   });
   if (o.tools) {
