@@ -27,7 +27,7 @@ function liveHub(uid = 'r.haddad', cache: KapCache = fixtureCache()): Hub & { ca
     setFilesAt: (c, v) => { pages[`f:${c}`] = v; },
     obsAt: (d) => (pages[`o:${d}`] as { offset: number; size: number; status: string }) ?? { offset: 0, size: 25, status: '' },
     setObsAt: (d, v) => { pages[`o:${d}`] = v; },
-    createCollection: w('createCollection'), updateCollection: w('updateCollection'), deleteCollection: w('deleteCollection'), fixSearch: w('fixSearch'),
+    createCollection: w('createCollection'), updateCollection: w('updateCollection'), deleteCollection: w('deleteCollection'), fixSearch: w('fixSearch'), runCollection: w('runCollection'),
     reprocessFile: w('reprocessFile'), deleteFile: w('deleteFile'), download: (id) => { calls.writes.push(['download', id]); },
     correctObservation: w('correctObservation'), createEntityType: w('createEntityType'), updateEntityType: w('updateEntityType'), deleteEntityType: w('deleteEntityType'),
   };
@@ -72,7 +72,7 @@ describe('live Business Data Hub screens', () => {
     const h = liveHub();
     liveCollectionsScreen(h).head.add!.f();
     const f = h.calls.forms[0];
-    expect(f.fields.map((x) => ('k' in x ? x.k : x.type))).toEqual(['name', 'pipeline', 'connectors', 'sync', 'note', 'search', 'entityType', 'depth', 'root', 'model', 'prompt', 'note', 'note']);
+    expect(f.fields.map((x) => ('k' in x ? x.k : x.type))).toEqual(['name', 'connectors', 'pipeline', 'sync', 'note', 'search', 'entityType', 'depth', 'root', 'model', 'prompt', 'note', 'note']);
     // search is on by default, with the shared summary prompt; the fixture pipeline has no summary step (warned)
     const val = (k: string) => (f.fields.find((x) => 'k' in x && x.k === k) as { val?: string }).val;
     expect([val('search'), val('entityType'), val('depth'), val('root'), val('model'), val('prompt')]).toEqual(['Yes', AUTO_TYPE, '1', '/', 'chat_default', SUMMARY_PROMPT]);
@@ -109,10 +109,15 @@ describe('live Business Data Hub screens', () => {
     expect(formVal(ov, 'Pipeline')?.v).toBe('docs_pipeline');
     expect(formVal(ov, 'Entity extraction')?.v).toBe('On · Customer');
     expect(formVal(ov, 'Description')?.v).toBe('—');
-    expect(ov.head.acts!.map((a) => a.l)).toEqual(['Edit settings', 'Delete']);
-    ov.head.acts![1].f();
-    expect(await h.calls.confirms[0].fn()).toBe('');
-    expect(h.calls.writes[0]).toEqual(['deleteCollection', 'sandbox_docs']);
+    expect(ov.head.acts!.map((a) => a.l)).toEqual(['Create agent', 'Edit settings', 'Delete']);
+    expect(ov.head.add!.l).toBe('Process files now');
+    ov.head.add!.f();
+    expect(h.calls.confirms[0].title).toBe('Process sandbox_docs now?');
+    await h.calls.confirms[0].fn();
+    expect(h.calls.writes[0]).toEqual(['runCollection', 'sandbox_docs', expect.any(Function)]);
+    ov.head.acts!.find((a) => a.l === 'Delete')!.f();
+    expect(await h.calls.confirms[1].fn()).toBe('');
+    expect(h.calls.writes[1]).toEqual(['deleteCollection', 'sandbox_docs']);
     expect(h.calls.go).toContain('collections');
 
     // a page of files that has not loaded yet, then a loaded one

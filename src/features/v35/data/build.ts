@@ -72,6 +72,8 @@ export interface LiveHub {
   /** make a document collection searchable by agents (`searchFix`): entity type, pipeline summarize stage, entity block */
   fixSearch: (name: string) => Promise<string>;
   deleteCollection: (name: string) => Promise<string>;
+  /** process the collection's files now (a run of its pipeline); `onRun` gets the run id to open */
+  runCollection: (name: string, onRun: (runId: string) => void) => Promise<string>;
   reprocessFile: (docId: string) => Promise<string>;
   deleteFile: (docId: string) => Promise<string>;
   /** the file's content through the platform (a link to `kapUrl`) */

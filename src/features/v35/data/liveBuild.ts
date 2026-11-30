@@ -95,17 +95,19 @@ export function searchOfValues(v: FormValues): SearchSettings {
   };
 }
 
-export function collectionForm(h: Hub, k: KapCollection | null) {
+/** `preset.connector`: opened from a data source ("Create collection from this source"). */
+export function collectionForm(h: Hub, k: KapCollection | null, preset: { connector?: string } = {}) {
   const lv = h.live!;
   const C = lv.cache;
+  const conns0 = k?.connectors ?? (preset.connector ? [preset.connector] : C.connectors?.length === 1 ? [C.connectors[0].name] : []);
   const fields: FormField[] = [
     ...(k ? [] : [{ k: 'name', label: 'Name', type: 'text', ph: 'e.g. supplier_contracts', hint: '4–32 letters, digits and underscores. Agents refer to collections by name.' } as FormField]),
-    C.pipelines
-      ? { k: 'pipeline', label: 'Pipeline', type: 'select', opts: C.pipelines.map((p) => p.name), val: k?.pipeline_ref ?? C.pipelines[0]?.name, hint: 'A document pipeline indexes files; an indicator metrics pipeline loads observations.' }
-      : { k: 'pipeline', label: 'Pipeline', type: 'text', val: k?.pipeline_ref ?? '', hint: 'Name of a KAP pipeline (the pipeline list could not be read).' },
     C.connectors
-      ? { k: 'connectors', label: 'Connectors', type: 'chips', opts: C.connectors.map((c) => c.name), val: k?.connectors ?? [] }
-      : { k: 'connectors', label: 'Connectors', type: 'text', val: (k?.connectors ?? []).join(', '), hint: 'Connector names, separated by commas (the connector list could not be read).' },
+      ? { k: 'connectors', label: 'Data sources', type: 'chips', opts: C.connectors.map((c) => c.name), val: conns0, hint: 'Where the files come from.' }
+      : { k: 'connectors', label: 'Data sources', type: 'text', val: conns0.join(', '), hint: 'Data source names, separated by commas (the list could not be read).' },
+    C.pipelines
+      ? { k: 'pipeline', label: 'Pipeline', type: 'select', opts: C.pipelines.map((p) => p.name), val: k?.pipeline_ref ?? C.pipelines[0]?.name, hint: 'How the files are processed: a document pipeline indexes files; an indicator pipeline loads indicator values.' }
+      : { k: 'pipeline', label: 'Pipeline', type: 'text', val: k?.pipeline_ref ?? '', hint: 'Name of a KAP pipeline (the pipeline list could not be read).' },
     { k: 'sync', label: 'Sync strategy', type: 'select', opts: SYNC_OPTS, val: k?.sync_strategy ?? 'unique_name', hint: 'When files from different connectors have the same path: unique_name keeps both, overwrite keeps one.' },
     ...searchFields(C, k),
     { type: 'note', tone: 'info', text: 'KAP collections have no description or retrieval settings: the pipeline decides how files are processed and indexed. Changing the search settings reprocesses the collection\'s files.' },
@@ -123,7 +125,12 @@ export function collectionForm(h: Hub, k: KapCollection | null) {
     };
     const err = checkCollection(f, !k, C.collections.map((c) => c.name)) || (f.search ? checkSearchSettings(f.search) : '');
     if (err) return err;
-    return k ? lv.updateCollection(k.name, f) : lv.createCollection(f);
+    if (k) return lv.updateCollection(k.name, f);
+    // a new collection: open it, where "Process files now" and "Create agent" are the next steps
+    return lv.createCollection(f).then((e) => {
+      if (!e) setTimeout(() => h.ui.go(`collections/${enc(f.name ?? '')}`), 0);
+      return e;
+    });
   });
 }
 
@@ -286,7 +293,18 @@ export function liveCollectionScreen(h: Hub, id: string, tab0: string | undefine
     tab,
     setTab: (v) => ui.go(v === 'overview' ? base : `${base}/${v}`),
     status: collectionStatus(lv, k),
-    acts: acc.canData ? [act('Edit settings', () => collectionForm(h, k)), act('Delete', del, 'ghost')] : [],
+    acts: [act('Create agent', () => ui.go(`agents?create=1&collection=${enc(c.id)}`)), ...(acc.canData ? [act('Edit settings', () => collectionForm(h, k)), act('Delete', del, 'ghost')] : [])],
+    add: acc.canData
+      ? act('Process files now', () =>
+          ui.confirm(
+            `Process ${c.id} now?`,
+            'Files that are new or changed since the last run are processed now; unchanged files are skipped. A file uploaded to the bucket a moment ago is found on the data source’s next scan (within a few minutes), which processes it on its own.',
+            [],
+            'Process now',
+            () => lv.runCollection(c.id, (run) => ui.go(`runs/${enc(run)}`)),
+          ),
+        )
+      : undefined,
   };
   const o = C.obsTotal[k.id];
   const st = C.fileStates[k.id];

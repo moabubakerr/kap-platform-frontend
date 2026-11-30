@@ -20,6 +20,8 @@ import { liveSave, liveTenantId, useLiveLoad, type Live } from '@/v35/live';
 import { recordAudit } from '@/v35/data/audit';
 import { businessStore, type DataTenant } from '@/v35/data/businessData';
 import type { LiveHub } from './build';
+import { runId, toKapRun } from '@/features/v35/ingest/fromKap';
+import { markConsoleRun } from '@/features/v35/ingest/consoleRuns';
 import {
   BUSY_STATES, FAILED_STATES, GROUP_FILES, MAX_DOCS, PAGE, agentCollections, collectionOfDataset, docIds, emptyCache, kindOf, obsKey, pageKey, parseDocId, searchFix, toKapCollectionCreate, toKapCollectionPatch, toKapEntityTypeCreate, toKapObservationPatch, toTenantData,
   type CollectionForm, type KapAgent, type KapCache, type KapCollection, type KapConnector, type KapEntityType, type KapFile, type KapFileVersion, type KapModelProvider, type KapObservation, type KapPipeline,
@@ -309,6 +311,24 @@ export function useLiveHub(t: DataTenant | null, uid: string, toast: (m: string)
         const c = coll(name);
         if (!c) return missing(name);
         return save(() => kap(tid, 'DELETE', `collections/${c.id}`), 'Deleted collection', name, `${name} deleted in KAP.`);
+      },
+      runCollection: (name, onRun) => {
+        const c = coll(name);
+        if (!c) return missing(name);
+        const p = (cacheOf(T).pipelines ?? []).find((x) => x.name === c.pipeline_ref);
+        if (!p) return Promise.resolve(`The pipeline ${c.pipeline_ref} of ${name} could not be read. Refresh and try again.`);
+        let job = '';
+        return save(
+          async () => {
+            const r = await kap<{ id: string }>(tid, 'POST', `pipelines/${p.id}/run`, toKapRun(c.id));
+            job = r?.id ?? '';
+            markConsoleRun(job);
+          },
+          'Ran pipeline',
+          `${p.name} · collection ${name}`,
+          `Processing ${name}: files that are new or changed since the last run are processed now.`,
+          () => job && window.setTimeout(() => onRun(runId(job)), 0),
+        );
       },
       reprocessFile: (docId) => {
         const f = fileOf(docId);

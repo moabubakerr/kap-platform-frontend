@@ -27,6 +27,8 @@ export interface IngestNav {
   security: () => void;
   /** Agents (Agent Factory); `collection`: a hint for a new agent that searches it */
   agents?: (collection?: string) => void;
+  /** the create-collection form, with this data source chosen */
+  newCollection?: (source: string) => void;
 }
 
 export interface IngestActs {
@@ -144,7 +146,15 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
   if (!s) return notFound(id, `No data source ${id} in this tenant. It may have been removed, or the name is wrong.`, act('Back to data sources', c.go.sources));
   const tab = SOURCE_TABS.some((x) => x.value === tab0) ? tab0! : 'overview';
   const K = kapOfSource(s);
-  const head: PageHead = { title: s.id, status: K ? IMPL(s.impl) : implP(s), tabs: SOURCE_TABS, tab, setTab };
+  const head: PageHead = {
+    title: s.id,
+    status: K ? srcP(s.st) : implP(s),
+    tabs: SOURCE_TABS,
+    tab,
+    setTab,
+    // next step after a data source: a collection that processes its files
+    add: K?.type === 's3' && c.canData && c.go.newCollection && s.st !== 'Disabled' ? act('Create collection', () => c.go.newCollection!(s.id), 'primary') : undefined,
+  };
   const used = c.H.pipelines.filter((p) => usesSource(p, s.id));
   const fsKap = !!K && K.type !== 's3';
   const SA = c.canData && !fsKap
