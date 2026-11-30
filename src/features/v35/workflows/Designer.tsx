@@ -649,8 +649,22 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
                     key={n.id}
                     data-node={n.id}
                     title={n.l1 + (n.l2 ? ' · ' + n.l2 : '')}
+                    // keyboard: Tab to a step, Enter to select it (or to connect to it), arrows to move it
+                    role={isTool ? undefined : 'button'}
+                    tabIndex={isTool ? undefined : 0}
+                    aria-label={isTool ? undefined : `${n.l1}${n.l2 ? ', ' + n.l2 : ''}${x.conn ? '. Press Enter to connect to this step' : ''}`}
+                    aria-pressed={isTool ? undefined : isSel}
+                    onKeyDown={isTool ? undefined : (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); click(n.id); return; }
+                      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+                      if (!d || !editable || !n.id.startsWith('n:')) return;
+                      e.preventDefault();
+                      const id = n.id.slice(2), step = e.shiftKey ? 40 : 8;
+                      edit((cc, nn) => { const p = cc.pos[id] || [0, 0]; cc.pos[id] = [snap(p[0] + d[0] * step), snap(p[1] + d[1] * step)]; nn.sel = n.id; }, true);
+                    }}
                     onPointerDown={(e) => onNodeDown(e, n)}
                     onClick={(e) => { e.stopPropagation(); if (!isTool) click(n.id); }}
+                    className={isTool ? undefined : 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]'}
                     style={{
                       position: 'absolute', boxSizing: 'border-box', left: n.x, top: n.y, width: n.w, height: n.h, background: t[0],
                       border: (isSel ? 2.5 : 1.25) + 'px ' + (t[4] && !isSel ? 'dashed' : 'solid') + ' ' + (isSel ? 'var(--brand)' : t[1]), borderRadius: 8,
@@ -672,8 +686,14 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
                     key={'p' + id}
                     data-port={id}
                     title={lbl}
-                    aria-label={lbl}
+                    aria-label={lbl + ': press Enter, then Tab to a step and press Enter'}
                     role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault();
+                      if (editable) put({ ...xRef.current, sel: 'n:' + id, conn: id });
+                    }}
                     onPointerDown={(e) => onPortDown(e, id)}
                     style={{ position: 'absolute', left: n.x + n.w, top: n.y + n.h / 2, transform: 'translate(-50%,-50%)', width: 14, height: 14, borderRadius: 7, boxSizing: 'border-box', background: x.conn === id ? 'var(--brand)' : 'var(--surface-card)', border: '2px solid var(--brand)', cursor: 'crosshair', zIndex: 3, touchAction: 'none' }}
                   />
