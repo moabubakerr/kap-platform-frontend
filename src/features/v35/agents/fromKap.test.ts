@@ -266,7 +266,7 @@ describe('live screens', () => {
     expect(go.run).toHaveBeenCalledWith('job-xyz');
     expect(m.sections[1].rows).toHaveLength(2);
     const read = liveCtx(['agent:read']).c;
-    expect(agentScreen(read, 'sandbox_indicators_agent', 'testing', () => {}).sections[0].sacts!.map((x) => x.l)).toEqual(['Open Playground']);
+    expect(agentScreen(read, 'sandbox_indicators_agent', 'testing', () => {}).sections[0].sacts!.map((x) => x.l)).toEqual(['Try in Playground']);
   });
 
   it('shows loading instead of "not available" during the first load', () => {

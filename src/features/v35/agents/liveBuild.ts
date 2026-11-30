@@ -82,7 +82,7 @@ export function liveAgentsScreen(c: AgentsCtx, F: ListFilters, setF: (f: ListFil
               cell(String(a.m[0]), { sub: a.m[1] ? a.m[1] + '% succeeded' : '' }),
               last ? cell('', { p: stP(JOB_ST[last.status]), sub: relTime(last.created_at, L.now) }) : cell('—'),
             ],
-            acts: [act('Open', () => c.go.agent(a.id))].concat(ws.length ? [act('Workflows', () => c.go.workflow(ws[0].id, 'designer'))] : []),
+            acts: [act('Open', () => c.go.agent(a.id)), act('Try', () => c.go.playground(k.agent.name))].concat(ws.length ? [act('Workflows', () => c.go.workflow(ws[0].id, 'designer'))] : []),
             onClick: () => c.go.agent(a.id),
           };
         }),
@@ -236,7 +236,7 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
       {
         form: true,
         title: 'Test run',
-        sacts: (canExec(c, a.id) ? [act('Run test', () => L.a.test(a))] : []).concat([act('Open Playground', c.go.playground, 'ghost')]),
+        sacts: [act('Try in Playground', () => c.go.playground(a.id), 'primary')].concat(canExec(c, a.id) ? [act('Run test', () => L.a.test(a))] : []),
         rows: t0
           ? [
               fr('Job', t0.id, 'Submitted ' + relTime(new Date(t0.at).toISOString(), L.now) + ' · runs in KAP with the current configuration', [act('Open trace', () => c.go.run(t0.id))]),

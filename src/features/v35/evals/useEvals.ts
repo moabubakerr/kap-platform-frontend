@@ -125,6 +125,7 @@ export function useEvals(c: AgentsC, pageReload?: () => Promise<void>): EvalCtx 
       trace: (jobId) => nav(`${base}/monitoring/runs/${enc(jobId)}/trace`),
       workflow: (id) => nav(`${base}/workflows/${enc(id)}/eval`),
       wfRun: (wf, id) => nav(`${base}/workflows/${enc(wf)}/runs/${enc(id)}`),
+      playground: (agent, q) => nav(`${base}/playground?${new URLSearchParams({ agent, ...(q ? { q } : {}) })}`),
     };
     const setFields = (s?: EvalSet): FormField[] => [
       { type: 'text', k: 'name', label: 'Name', val: s?.name ?? '', ph: 'Indicators QA' },

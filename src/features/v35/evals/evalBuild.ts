@@ -9,6 +9,7 @@ import type { Action, KV, Row, ScreenModel, Section } from '@/engine/types';
 import type { EvalCase, EvalResult, EvalRun, EvalSchedule, EvalSet } from '@/api/platformEval';
 import { EVAL_FEATURE_MISSING } from '@/api/platformEval';
 import { relTime } from '@/features/v35/agents/fromKap';
+import { friendlyError } from '@/lib/friendlyError';
 import {
   agentChanges, CHANGE_PILL, compareHeadline, compareRuns, fmtMs, fmtTokens, isActiveRun, judgeLine, passTrend, pct, resultPill, runLabelOf, runOutcome, runPill, scheduleText, score5,
   summaryStats, targetLabel, TRIGGER_L, WF_GATE_MIN, wfGate,
@@ -26,6 +27,8 @@ export interface EvalNav {
   workflow: (id: string) => void;
   /** one workflow run */
   wfRun: (workflowId: string, runId: string) => void;
+  /** the Playground on an agent, with a question */
+  playground?: (agent: string, q?: string) => void;
 }
 
 /** What a run or schedule targets: an agent (KAP id) or a workflow (and version). */
@@ -319,7 +322,7 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null): Scre
       key: 'rr:' + x.id,
       cells: [
         cell(String(x.position + 1)),
-        cell(trunc(x.question), { sub: x.passed === false && x.reason ? trunc(x.reason, 100) : undefined }),
+        cell(trunc(x.question), { sub: x.passed === false && x.reason ? trunc(x.reason, 100) : x.error ? trunc(friendlyError(x.error).split('\nDetails:')[0], 100) : undefined }),
         cell('', { p: resultPill(x) }),
         factsCell(x),
         ...(o.judge ? [cell(x.judge?.correctness != null ? `${x.judge.correctness} / 5` : x.judge?.error ? 'Unavailable' : '—', { sub: x.judge?.grounding != null ? `grounded ${x.judge.grounding}` : undefined })] : []),
@@ -330,6 +333,7 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null): Scre
       acts: [
         ...(x.job_id ? [act('Open trace', () => c.go.trace(x.job_id!))] : []),
         ...(x.wf_run_id && r.workflow_id ? [act('Open workflow run', () => c.go.wfRun(r.workflow_id!, x.wf_run_id!))] : []),
+        ...(r.agent_name && c.go.playground ? [act('Try in Playground', () => c.go.playground!(r.agent_name!, x.question))] : []),
         ...(c.canEdit && x.case_id && x.answer && x.status === 'scored' && !x.passed ? [act('Use as expected answer', () => c.a.useAnswer(r, x))] : []),
       ],
     })),

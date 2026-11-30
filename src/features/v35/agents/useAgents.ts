@@ -84,7 +84,12 @@ export function useAgents(): AgentsCtx & { tenant: AfTenantKey | null; liveState
       audit: () => nav(`${base}/audit`),
       run: (id) => nav(`${base}/monitoring/runs/${enc(id)}`),
       monitoring: () => nav(`${base}/monitoring`),
-      playground: () => nav(`${base}/playground`),
+      playground: (agent?: string, q?: string) => {
+        const p = new URLSearchParams();
+        if (agent) p.set('agent', agent);
+        if (q) p.set('q', q);
+        nav(`${base}/playground${p.size ? `?${p}` : ''}`);
+      },
     };
     const goKey = (key: string, tab: string) => (kindL(key) === 'agent' ? go.agent(idOfKey(key), tab) : go.workflow(idOfKey(key), tab));
 

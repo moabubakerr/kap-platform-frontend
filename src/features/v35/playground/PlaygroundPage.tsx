@@ -5,7 +5,8 @@
  * when the job finishes), so they appear in Monitoring like any other job.
  */
 import * as React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { friendlyError } from '@/lib/friendlyError';
 import { useQuery } from '@tanstack/react-query';
 import { FlaskConical, Play, RotateCcw } from 'lucide-react';
 import { useBase, useScope } from '@/app/shell/AppShell';
@@ -30,6 +31,25 @@ const EXAMPLES = [
 ];
 
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled']);
+
+/** Browser storage may be blocked (private windows): the playground works without it. */
+const store = {
+  read<T>(s: Storage, k: string): T | null {
+    try {
+      const v = s.getItem(k);
+      return v ? (JSON.parse(v) as T) : null;
+    } catch {
+      return null;
+    }
+  },
+  write(s: Storage, k: string, v: unknown) {
+    try {
+      s.setItem(k, JSON.stringify(v));
+    } catch {
+      /* not stored */
+    }
+  },
+};
 
 interface RunRef {
   jobId: string;
@@ -63,19 +83,38 @@ function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; ten
   const access = useAccess(tenantKey);
   const addCase = useAddToTestSet(tenantId);
   const agents = useQuery({ queryKey: ['pg-agents', tenantId], queryFn: () => fetchAgents(tenantId), staleTime: 60_000 });
+  // ?agent=<name or id> opens the playground on that agent (from Agents, evaluation results…); ?q= fills the prompt.
+  const [params, setParams] = useSearchParams();
+  const lastKey = `kap-console:playground:${tenantId}`;
   const [agentId, setAgentId] = React.useState('');
-  const [prompt, setPrompt] = React.useState(EXAMPLES[0]);
+  const [prompt, setPrompt] = React.useState(() => params.get('q') ?? '');
   const [payload, setPayload] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [runs, setRuns] = React.useState<RunRef[]>([]);
-  const [current, setCurrent] = React.useState<string | null>(null);
+  const [runs, setRuns] = React.useState<RunRef[]>(() => store.read<RunRef[]>(sessionStorage, `${lastKey}:runs`) ?? []);
+  const [current, setCurrent] = React.useState<string | null>(() => runs[0]?.jobId ?? null);
+  React.useEffect(() => store.write(sessionStorage, `${lastKey}:runs`, runs), [runs, lastKey]);
 
   const list = agents.data?.items ?? [];
   const agent: PlatformAgentSummary | undefined = list.find((a) => a.id === agentId) ?? list[0];
   React.useEffect(() => {
-    if (!agentId && list[0]) setAgentId(list[0].id);
-  }, [agentId, list]);
+    if (agentId || !list.length) return;
+    const want = params.get('agent') ?? store.read<string>(localStorage, `${lastKey}:agent`);
+    setAgentId((want && list.find((a) => a.id === want || a.name === want)?.id) || list[0].id);
+  }, [agentId, list, params, lastKey]);
+  const choose = (id: string) => {
+    setAgentId(id);
+    const a = list.find((x) => x.id === id);
+    if (!a) return;
+    store.write(localStorage, `${lastKey}:agent`, a.name);
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      n.set('agent', a.name);
+      n.delete('q');
+      return n;
+    }, { replace: true });
+  };
+  const examples = agent && /indicator/i.test([agent.name, ...agent.collections].join(' ')) ? EXAMPLES : [];
   const isWorkflow = agent?.type === 'workflow';
   const mayRun = agent ? access.can('agent:execute', 'agent', agent.name) : false;
 
@@ -121,7 +160,7 @@ function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; ten
             ) : agents.isError ? (
               <div className="text-[13px] text-danger-fg">Cannot load agents: {errorMessage(agents.error)}</div>
             ) : (
-              <select value={agent?.id ?? ''} onChange={(e) => setAgentId(e.target.value)} className="h-9 rounded-card border border-line bg-surface px-2.5 font-mono text-[13px]">
+              <select value={agent?.id ?? ''} onChange={(e) => choose(e.target.value)} className="h-9 rounded-card border border-line bg-surface px-2.5 font-mono text-[13px]">
                 {list.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -155,12 +194,25 @@ function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; ten
 
           <label className="flex flex-col gap-1.5">
             <span className="text-[12.5px] font-medium text-ink-strong">{isWorkflow ? 'Prompt (optional, supplements the template)' : 'Prompt'}</span>
-            <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={6} className="resize-y rounded-card border border-line bg-surface px-3 py-2 text-[13.5px] leading-relaxed outline-none focus-visible:shadow-focus" />
+            <textarea
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  if (mayRun && !submitting) void run();
+                }
+              }}
+              rows={6}
+              placeholder="Ask the agent a question…"
+              className="resize-y rounded-card border border-line bg-surface px-3 py-2 text-[13.5px] leading-relaxed outline-none focus-visible:shadow-focus"
+            />
+            <span className="text-xs text-ink-muted">Ctrl+Enter runs it.</span>
           </label>
-          {!isWorkflow && (
+          {!isWorkflow && examples.length > 0 && (
             <div className="flex flex-col gap-1">
               <span className="text-xs text-ink-muted">Examples</span>
-              {EXAMPLES.map((x) => (
+              {examples.map((x) => (
                 <button key={x} type="button" onClick={() => setPrompt(x)} className="rounded-sm px-2 py-1 text-left text-[12.5px] text-brand hover:bg-brand-tint">
                   {x}
                 </button>
@@ -173,7 +225,11 @@ function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; ten
               <textarea value={payload} onChange={(e) => setPayload(e.target.value)} rows={5} placeholder='{"question": "…"}' className="resize-y rounded-card border border-line bg-surface px-3 py-2 font-mono text-[12.5px] outline-none focus-visible:shadow-focus" />
             </label>
           )}
-          {error && <div className="rounded-card bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">{error}</div>}
+          {error && (
+            <div role="alert" className="whitespace-pre-line rounded-card bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">
+              {friendlyError(error)}
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <Button size="md" onClick={() => void run()} disabled={!agent || submitting || !mayRun}>
               <Play size={15} />
@@ -181,7 +237,7 @@ function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; ten
             </Button>
             {!mayRun && agent && <span className="text-xs text-ink-muted">Your account may not run {agent.name}.</span>}
           </div>
-          <p className="text-xs text-ink-muted">Runs as the platform layer's KAP account for this tenant, not as {access.name}. Each run is a real job on the test stand and appears in Monitoring & Insights.</p>
+          <p className="text-xs text-ink-muted">Each run is a real job and appears in Monitoring.</p>
         </div>
 
         {/* ---------------- result */}

@@ -33,7 +33,8 @@ export interface AgentsNav {
   audit: () => void;
   run: (id: string) => void;
   monitoring: () => void;
-  playground: () => void;
+  /** open the Playground, on this agent when given (and with this question) */
+  playground: (agent?: string, q?: string) => void;
 }
 
 /** Input for "Create evaluation test case" from an execution. */
@@ -366,7 +367,7 @@ export function testSec(c: AgentsCtx, a: Agent): Section[] {
     {
       form: true,
       title: 'Test run',
-      sacts: (exec ? [act('Run test', () => c.a.runTest(key))] : []).concat([act('Open Playground', c.go.playground, 'ghost')]),
+      sacts: (exec ? [act('Run test', () => c.a.runTest(key))] : []).concat([act('Open Playground', () => c.go.playground(), 'ghost')]),
       rows: t0
         ? [
             fr('Version', t0.ver, t0.ver === dv?.v ? 'Draft configuration' : 'Published configuration'),
