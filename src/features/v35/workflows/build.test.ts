@@ -42,26 +42,25 @@ describe('workflow data view', () => {
 });
 
 describe('workflows list', () => {
-  it('shows the design columns and actions', () => {
+  it('shows the workflows as cards with their actions', () => {
     const c = ctx(view());
     const m = workflowsScreen(c, {}, noop);
     expect(m.head.title).toBe('Agent Workflows');
-    expect(labels(m.head.acts)).toEqual(['Tenant agents map', 'Evaluation datasets']);
+    expect(labels(m.head.acts)).toEqual(['Agents map', 'Evaluations']);
     expect(m.head.add?.l).toBe('Create workflow');
-    const s = m.sections[0];
-    expect(s.cols).toEqual(['Workflow', 'Status', 'Version', 'Orchestration', 'Entry point', 'Agents', 'Recent runs']);
-    const r = s.rows![0];
-    expect(r.cells.map((x) => x.v)).toEqual(['Ask AI', '', 'v9', 'Conditional routing · Parallel · Delegation', 'Chat and API', 'Intent Agent, sceai_indicators_agent, Indicator Picker, sceai_indicators_oxford, Article Agent, Composer Agent, Follow-up Agent', 'Succeeded · 12 min ago']);
-    expect(r.cells[1].p).toEqual(['approved', 'Published']);
-    expect(labels(r.acts)).toEqual(['Open', 'Designer']);
-    r.acts![1].f();
-    expect(c.go.wf).toHaveBeenCalledWith('ask_ai', 'designer');
+    const card = m.sections[0].cards![0];
+    expect(card.title).toBe('Ask AI');
+    expect(card.status).toEqual(['approved', 'Published']);
+    expect(card.chips).toEqual(['Intent Agent', 'sceai_indicators_agent', 'Indicator Picker', 'sceai_indicators_oxford', 'Article Agent', 'Composer Agent', 'Follow-up Agent']);
+    expect(card.facts!.find((f) => f.k === 'Last run')!.v).toBe('Succeeded · 12 min ago');
+    card.onClick!();
+    expect(c.go.wf).toHaveBeenCalledWith('ask_ai');
     expect(m.filters?.count).toBe('2 of 2 workflows');
   });
 
   it('filters by search and gates create', () => {
     const m = workflowsScreen(ctx(view(), { canCreate: false }), { q: 'Reader' }, noop);
-    expect(m.sections[0].rows!.map((r) => r.cells[0].v)).toEqual(['Weekly briefing']);
+    expect(m.sections[0].cards!.map((r) => r.title)).toEqual(['Weekly briefing']);
     expect(m.head.add).toBeUndefined();
   });
 

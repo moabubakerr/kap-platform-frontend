@@ -8,7 +8,7 @@
  */
 import type * as React from 'react';
 import { act, cell, fr } from '@/engine/build';
-import type { Action, DiagramSpec, DsStatus, Filters, Row, ScreenModel, Section } from '@/engine/types';
+import type { Action, CardItem, DiagramSpec, DsStatus, Filters, Row, ScreenModel, Section } from '@/engine/types';
 import type { WfTenant, WfTenantKey, Workflow } from './types';
 import { agentsInG, KL, nodeL, runOrder } from './model';
 import {
@@ -108,31 +108,31 @@ export function workflowsScreen(c: WfCtx, F: ListFilters, setF: (f: ListFilters)
   return {
     head: {
       title: 'Agent Workflows',
-      acts: [act('Tenant agents map', c.go.map), act('Evaluation datasets', c.go.evalsets)],
+      acts: [act('Agents map', c.go.map), act('Evaluations', c.go.evalsets)],
       add: c.canCreate ? act('Create workflow', c.a.create, 'primary') : undefined,
     },
     filters,
     sections: [{
-      cols: ['Workflow', 'Status', 'Version', 'Orchestration', 'Entry point', 'Agents', 'Recent runs'],
-      empty: D.workflows.length ? 'No workflows match the filters.' : 'No workflows yet. Create the first workflow.',
-      mode: 'inline',
-      rows: vis.map((w): Row => {
+      empty: 'No workflows yet. A workflow combines agents: route a question, check the answer, fall back when needed.',
+      cards: vis.map((w): CardItem => {
         const pv = pubOf(w) || w.vers[0];
         const cfg = cfgOf(w);
         const runs = D.wfruns.filter((r) => r.wf === w.id);
         const dv = draftOf(w);
+        const steps = cfg.nodes.length - 2;
         return {
           key: 'w:' + w.id,
-          cells: [
-            cell(w.n, { sub: w.purpose }),
-            cell('', { p: wfLifeP(w) }),
-            cell(pv.v, { sub: dv ? 'Draft ' + dv.v : '' }),
-            cell(cfg.mode),
-            cell(w.entry),
-            cell(agentsInG(cfg).join(', ') || '—'),
-            cell(runs.length ? runs[0].st + ' · ' + runs[0].at : 'No runs', { sub: runs.length ? runs.length + ' recent' : '' }),
+          title: w.n,
+          sub: w.purpose || 'No description',
+          tag: cfg.mode || undefined,
+          chips: agentsInG(cfg),
+          facts: [
+            { k: 'Version', v: pv.v + (dv && dv.v !== pv.v ? ` · draft ${dv.v}` : '') },
+            { k: 'Steps', v: String(Math.max(0, steps)) },
+            { k: 'Last run', v: runs.length ? `${runs[0].st} · ${runs[0].at}` : 'Not run yet' },
           ],
-          acts: [act('Open', () => c.go.wf(w.id)), act('Designer', () => c.go.wf(w.id, 'designer'))],
+          status: wfLifeP(w),
+          acts: [act('Open', () => c.go.wf(w.id), 'primary')],
           onClick: () => c.go.wf(w.id),
         };
       }),
