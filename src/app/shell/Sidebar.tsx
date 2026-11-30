@@ -23,7 +23,9 @@ export function Sidebar({
   const { pathname } = useLocation();
   const nav = useNavigate();
   const rel = pathname.startsWith(base) ? pathname.slice(base.length).replace(/^\//, '') : '';
-  const section = rel.split('/')[0] ?? '';
+  // the open item: the longest item path the URL starts with (agents/evaluation before agents)
+  const paths = groups.flatMap((g) => g.items.map((i) => i.path)).filter((p) => p && (rel === p || rel.startsWith(p + '/'))).sort((a, b) => b.length - a.length);
+  const section = paths[0] ?? (rel ? '\u0000' : '');
   const to = (path: string) => (path ? `${base}/${path}` : base);
   const visible = groups.filter((g) => g.items.length > 0);
 

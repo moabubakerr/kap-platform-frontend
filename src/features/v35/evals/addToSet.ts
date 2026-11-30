@@ -1,10 +1,10 @@
 /**
  * "Add to test set": turn a real question (from Monitoring, the Playground or a
- * workflow run) into a test question in one step. The agent's answer is offered
- * as the expected answer to check and correct before saving.
+ * workflow run) into a test question in one step. The agent's answer is shown,
+ * and copied into the reference answer only on request (it may be wrong).
  */
 import * as React from 'react';
-import { useDialogs } from '@/engine/dialogs';
+import { useDialogs, type FormField } from '@/engine/dialogs';
 import { addEvalCases, createEvalSet, listEvalSets } from '@/api/platformEval';
 import { caseProblem, parseTerms, numbersOf } from './evalView';
 
@@ -30,22 +30,29 @@ export function useAddToTestSet(tenantId: string | null | undefined) {
         d.info('Add to test set', `Could not load the test sets from the platform API: ${e instanceof Error ? e.message : String(e)}`);
         return;
       }
-      const facts = numbersOf(seed.answer ?? '').slice(0, 4);
-      d.form(
-        'Add to test set',
-        [
-          { type: 'select', k: 'set', label: 'Test set', val: names[0]?.name ?? NEW_SET, opts: [...names.map((s) => s.name), NEW_SET] },
-          { type: 'text', k: 'newName', label: 'Name of the new test set (when creating one)', val: '', ph: 'Indicators QA' },
-          { type: 'textarea', k: 'question', label: 'Question', val: seed.question, rows: 3 },
-          {
-            type: 'textarea', k: 'expected', label: 'Expected answer', val: seed.answer ?? '', rows: 4,
-            hint: 'This is the answer the agent gave. Correct it if it was wrong: the test checks future answers against it.',
-          },
-          { type: 'textarea', k: 'must_include', label: 'Must include', val: facts.join('\n'), rows: 3, hint: 'Short facts, one per line: the numbers or names a correct answer must contain.' },
-          { type: 'textarea', k: 'must_not_include', label: 'Must not include (optional)', val: '', rows: 2 },
+      // suggestions only: the agent's answer may be wrong, so it is never taken as the reference by itself
+      const facts = numbersOf(seed.answer ?? '').slice(0, 2);
+      d.wizard({
+        title: 'Add to test set',
+        steps: ['Question'],
+        finishL: 'Add',
+        initial: { set: names[0]?.name ?? NEW_SET, newName: '', question: seed.question, expected: '', must_include: facts.join('\n'), must_not_include: '' },
+        fields: (_step, v, set): FormField[] => [
+          { type: 'select', k: 'set', label: 'Test set', opts: [...names.map((s) => s.name), NEW_SET] },
+          ...(v.set === NEW_SET ? [{ type: 'text', k: 'newName', label: 'Name of the new test set', ph: 'Indicators QA' } as FormField] : []),
+          { type: 'textarea', k: 'question', label: 'Question', rows: 3 },
+          ...(seed.answer
+            ? ([
+                { type: 'kv', label: 'The agent’s answer (check it before using it)', rows: [['Answer', seed.answer.length > 600 ? seed.answer.slice(0, 600) + '…' : seed.answer]] },
+                { type: 'button', label: 'Copy into reference answer', hint: 'Then correct it if it was wrong: future answers are judged against it.', click: () => set('expected', seed.answer ?? '') },
+              ] as FormField[])
+            : []),
+          { type: 'textarea', k: 'expected', label: 'Reference answer (read by the AI judge)', rows: 4, ph: 'A full correct answer, as a sentence.' },
+          { type: 'textarea', k: 'must_include', label: 'Key facts (checked word for word)', rows: 3, hint: 'One per line: the numbers or names a correct answer must contain. Suggested from the answer: keep only the right ones.' },
+          { type: 'textarea', k: 'must_not_include', label: 'Must not include (optional)', rows: 2 },
         ],
-        'Add',
-        async (v) => {
+        validate: () => '',
+        finish: async (v) => {
           const c = {
             question: String(v.question ?? '').trim(),
             expected: String(v.expected ?? '').trim(),
@@ -72,7 +79,7 @@ export function useAddToTestSet(tenantId: string | null | undefined) {
           }
           return '';
         },
-      );
+      });
     },
     [tenantId, d],
   );

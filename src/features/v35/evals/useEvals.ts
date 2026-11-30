@@ -14,7 +14,10 @@ import { kapOf } from '@/features/v35/agents/fromKap';
 import type { useAgents } from '@/features/v35/agents/useAgents';
 import type { EvalCtx } from './evalBuild';
 import { forgetRun, forgetSet, loadEvalRun, loadEvalSet, putRun, useEvalLists } from './evalLive';
-import { caseProblem, CSV_EXAMPLE, everyL, EVERY_OPTS, parseCasesCsv, parseTerms, runLabelOf, termsText } from './evalView';
+import { caseProblem, CSV_EXAMPLE, everyL, EVERY_OPTS, importPreview, parseCasesCsv, parseTerms, runLabelOf, termsText } from './evalView';
+
+const KEEP = 'Keep them and add these';
+const REPLACE = 'Replace them with these';
 
 type AgentsC = ReturnType<typeof useAgents>;
 
@@ -73,8 +76,9 @@ export const whenOf = (v: FormValues) => ({
 export function caseFields(x?: EvalCase | null): FormField[] {
   return [
     { type: 'textarea', k: 'question', label: 'Question', val: x?.question ?? '', rows: 3, ph: 'What is the latest inflation rate?' },
-    { type: 'textarea', k: 'expected', label: 'Expected answer', val: x?.expected ?? '', rows: 3, ph: '2.62% in April 2026', hint: 'What a correct answer says, in your own words. The AI judge compares the agent’s answer with it.' },
-    { type: 'textarea', k: 'must_include', label: 'Must include', val: termsText(x?.must_include), rows: 3, ph: '2.62\nApril 2026', hint: 'Short facts the answer must contain, one per line: a number or a name, not a sentence. Numbers match at the precision you write. "Kuwait | الكويت" accepts either.' },
+    { type: 'note', tone: 'info', text: 'Two ways to check an answer: key facts are looked for word for word in every answer; the reference answer is read by the AI judge, when you turn it on for a run.' },
+    { type: 'textarea', k: 'expected', label: 'Reference answer (read by the AI judge)', val: x?.expected ?? '', rows: 3, ph: 'The latest inflation rate is 2.62%, for April 2026.', hint: 'A full correct answer, as a sentence.' },
+    { type: 'textarea', k: 'must_include', label: 'Key facts (checked word for word)', val: termsText(x?.must_include), rows: 3, ph: '2.62\nApril 2026', hint: 'One per line: a number or a name, not a sentence. Numbers match at the precision you write (2.6 accepts 2.62). "Kuwait | الكويت" accepts either.' },
     { type: 'textarea', k: 'must_not_include', label: 'Must not include (optional)', val: termsText(x?.must_not_include), rows: 2, hint: 'One per line, e.g. a wrong figure or "I don’t know".' },
     { type: 'text', k: 'tags', label: 'Tags (optional)', val: (x?.tags ?? []).join('; '), hint: 'Separated by ;' },
   ];
@@ -163,26 +167,37 @@ export function useEvals(c: AgentsC, pageReload?: () => Promise<void>): EvalCtx 
         }),
       deleteCase: (s, x0) => d.confirm('Delete question', x0.question, [], 'Delete', async () => (await save(() => deleteEvalCase(tid!, s.id, x0.id))) || undefined),
       importCsv: (s) =>
-        d.form(
-          `Import questions · ${s.name}`,
-          [
-            { type: 'note', tone: 'info', text: 'Choose a CSV file (or paste its text below). The first row names the columns: question (required), expected, must_include, must_not_include, tags. Separate several facts with ";". Tab-separated text copied from a spreadsheet works too.' },
-            { type: 'file', k: 'file', label: 'CSV file', into: 'csv', accept: '.csv,.tsv,.txt,text/csv,text/plain' },
-            { type: 'textarea', k: 'csv', label: 'Content', val: '', rows: 10, ph: CSV_EXAMPLE, hint: 'Filled from the file; you can check or edit it before importing.' },
-            { type: 'select', k: 'mode', label: 'Existing questions', val: 'Keep them and add these', opts: ['Keep them and add these', 'Replace them with these'] },
-          ],
-          'Import',
-          (v) => {
+        d.wizard({
+          title: `Import questions · ${s.name}`,
+          steps: ['File', 'Check and import'],
+          finishL: 'Import',
+          initial: { csv: '', mode: KEEP },
+          fields: (step, v) => {
+            if (step === 0)
+              return [
+                { type: 'note', tone: 'info', text: 'The first row names the columns: question (required), reference answer, key facts, must not include, tags. Separate several facts with ";". Tab-separated text copied from a spreadsheet works too.' },
+                { type: 'file', k: 'file', label: 'CSV file', into: 'csv', accept: '.csv,.tsv,.txt,text/csv,text/plain' },
+                { type: 'textarea', k: 'csv', label: 'Content', rows: 10, ph: CSV_EXAMPLE, hint: 'Filled from the file; you can check or edit it before importing.' },
+                { type: 'select', k: 'mode', label: 'Existing questions', opts: [KEEP, REPLACE] },
+              ];
+            const p = importPreview(String(v.csv ?? ''));
+            return [
+              { type: 'note', tone: p.ok ? 'ok' : 'bad', label: p.ok ? 'Ready to import' : 'Fix these first (Back)', text: p.lines.join('\n') },
+              ...(p.ok && v.mode === REPLACE && s.case_count
+                ? [{ type: 'note', tone: 'warn', text: `The ${s.case_count} questions already in ${s.name} are deleted and replaced by these. Past runs keep their results.` } as FormField]
+                : []),
+              ...(p.cases.length ? [{ type: 'kv', label: 'First questions', rows: p.cases.slice(0, 5).map((x) => [x.question, x.must_include?.join(' · ') || 'No key facts']) } as FormField] : []),
+            ];
+          },
+          validate: (step, v) => (step === 1 && !importPreview(String(v.csv ?? '')).ok ? 'Go back and fix the file first.' : step === 0 && !String(v.csv ?? '').trim() ? 'Choose a file or paste its text.' : ''),
+          finish: (v) => {
             const { cases, errors } = parseCasesCsv(String(v.csv ?? ''));
-            if (!cases.length) return errors.join(' ') || 'No questions found.';
-            const bad = cases.map((x, i) => [i, caseProblem(x)] as const).find(([, p]) => p);
-            if (bad) return `Row ${bad[0] + 2}: ${bad[1]}`;
             return save(
-              () => addEvalCases(tid!, s.id, cases, v.mode === 'Replace them with these'),
+              () => addEvalCases(tid!, s.id, cases, v.mode === REPLACE),
               () => d.toast(`Imported ${cases.length} ${cases.length === 1 ? 'question' : 'questions'}${errors.length ? ` · ${errors.join(' ')}` : ''}`),
             );
           },
-        ),
+        }),
       run: (p) => {
         const usable = sets.filter((s) => s.case_count > 0);
         if (!usable.length) return d.info('Run evaluation', 'Create a test set with at least one question first.');
@@ -295,8 +310,8 @@ export function useEvals(c: AgentsC, pageReload?: () => Promise<void>): EvalCtx 
           'Use this answer as the expected answer',
           [
             { type: 'note', tone: 'warn', text: 'Only do this after checking that the agent’s answer is right (for example the test question was wrong or out of date).' },
-            { type: 'textarea', k: 'expected', label: 'Expected answer', val: x.answer ?? '', rows: 5 },
-            { type: 'textarea', k: 'must_include', label: 'Must include', val: termsText(x.must_include), rows: 3, hint: 'One fact per line' },
+            { type: 'textarea', k: 'expected', label: 'Reference answer (read by the AI judge)', val: x.answer ?? '', rows: 5 },
+            { type: 'textarea', k: 'must_include', label: 'Key facts (checked word for word)', val: termsText(x.must_include), rows: 3, hint: 'One fact per line' },
           ],
           'Save to test set',
           (v) => save(() => patchEvalCase(tid!, s.id, x.case_id!, { expected: String(v.expected ?? '').trim(), must_include: parseTerms(v.must_include) }), () => d.toast('Saved. Run the test set again to check.')),

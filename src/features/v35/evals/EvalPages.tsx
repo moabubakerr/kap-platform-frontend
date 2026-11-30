@@ -8,7 +8,7 @@ import { ScreenView } from '@/engine/ScreenView';
 import { useLiveLoad } from '@/v35/live';
 import { AgentsLiveBanner } from '@/features/v35/agents/LiveStrip';
 import type { useAgents } from '@/features/v35/agents/useAgents';
-import { runScreen, setScreen, setsScreen } from './evalBuild';
+import { runScreen, setScreen, setsScreen, type ResultFilter } from './evalBuild';
 import { EVAL_ACTIVE_REFRESH_MS, evalStore, loadEvalRun, loadEvalSet } from './evalLive';
 import { isActiveRun } from './evalView';
 import { useEvals } from './useEvals';
@@ -61,11 +61,12 @@ export function EvalRunLive({ c, runId, vsId }: { c: AgentsC; runId: string; vsI
   }, [one, other, vsId]);
   const e = useEvals(c, reload);
   const r = e.st?.run[runId];
+  const [show, setShow] = React.useState<ResultFilter>('all');
   useCrumbs(['Evaluation', r ? `${r.set_name} · ${r.agent_name ?? 'run'}` : 'Run']);
   return (
     <>
       <Banner e={e} />
-      <ScreenView model={runScreen(e, runId, vsId)} />
+      <ScreenView model={runScreen(e, runId, vsId, show, setShow)} />
     </>
   );
 }

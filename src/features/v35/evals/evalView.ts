@@ -91,7 +91,9 @@ export function summaryStats(s: EvalSummary | null, judged: boolean): { k: strin
   return [
     { k: 'Pass rate', v: pct(s.pass_rate), c: s.pass_rate == null ? '#8C8487' : s.pass_rate >= 0.8 ? 'var(--success)' : s.pass_rate >= 0.5 ? 'var(--warning)' : 'var(--danger)' },
     { k: 'Passed', v: `${s.passed} / ${s.total}`, c: 'var(--success)' },
-    { k: 'Failed', v: String(s.failed + s.errors), c: 'var(--danger)' },
+    // a wrong answer is the agent's; an error (time limit, KAP failure) is the run's
+    { k: 'Wrong answers', v: String(s.failed), c: 'var(--danger)' },
+    { k: 'Errors', v: String(s.errors), c: 'var(--warning)' },
     { k: 'Facts found', v: s.checks_total ? `${s.checks_passed} / ${s.checks_total}` : '—', c: 'var(--brand)' },
     ...(judged ? [{ k: 'Correctness', v: score5(s.correctness), c: 'var(--info)' }, { k: 'Grounding', v: score5(s.grounding), c: 'var(--info)' }] : []),
     { k: 'Latency p95', v: fmtMs(s.latency_ms_p95), c: '#8C8487' },
@@ -118,7 +120,7 @@ export function caseProblem(x: EvalCaseIn): string {
     return w.length > 5 || (w.length >= 3 && /\d/.test(alt));
   };
   const long = [...(x.must_include ?? []), ...(x.must_not_include ?? [])].find((t) => t.split('|').some(sentence));
-  if (long) return `"${long}" is a sentence. Facts are found word for word, so keep each one short (a number or a name, e.g. 2.62 and April 2026) and put the full answer in Expected answer.`;
+  if (long) return `"${long}" is a sentence. Facts are found word for word, so keep each one short (a number or a name, e.g. 2.62 and April 2026) and put the full answer in Reference answer.`;
   return '';
 }
 
@@ -137,7 +139,7 @@ export const termsText = (terms: string[] | null | undefined) => (terms ?? []).j
 
 // ------------------------------------------------------------------ CSV import
 export const CSV_COLUMNS = ['question', 'expected', 'must_include', 'must_not_include', 'tags'] as const;
-export const CSV_EXAMPLE = 'question,expected,must_include,must_not_include,tags\n"What is the latest inflation rate?","2.62% in April 2026","2.62;April 2026",,inflation';
+export const CSV_EXAMPLE = 'question,reference answer,key facts,must not include,tags\n"What is the latest inflation rate?","The latest inflation rate is 2.62%, for April 2026.","2.62;April 2026",,inflation';
 
 /** RFC 4180-ish: quotes, doubled quotes, commas/newlines inside quotes. Tab-separated when the header has tabs. */
 export function parseCsv(text: string): string[][] {
@@ -178,11 +180,24 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((c) => c.trim() !== ''));
 }
 
+/**
+ * Header names accepted for each column: the API's names, the console's labels
+ * ("Reference answer", "Key facts") and the usual spreadsheet words.
+ */
+const CSV_ALIASES: Record<string, (typeof CSV_COLUMNS)[number]> = {
+  question: 'question', questions: 'question', q: 'question',
+  expected: 'expected', expected_answer: 'expected', reference: 'expected', reference_answer: 'expected', answer: 'expected', correct_answer: 'expected',
+  must_include: 'must_include', key_facts: 'must_include', facts: 'must_include', must_contain: 'must_include', required: 'must_include',
+  must_not_include: 'must_not_include', must_not: 'must_not_include', must_not_contain: 'must_not_include', forbidden: 'must_not_include',
+  tags: 'tags', tag: 'tags',
+};
+
 /** Questions from a CSV with a header row (question required; must_include etc. separated by ";"). */
 export function parseCasesCsv(text: string): { cases: EvalCaseIn[]; errors: string[] } {
   const rows = parseCsv(text);
   if (!rows.length) return { cases: [], errors: ['The file is empty.'] };
-  const head = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
+  const raw = rows[0].map((h) => h.trim().toLowerCase().replace(/\(.*?\)/g, '').trim().replace(/[\s-]+/g, '_'));
+  const head: string[] = raw.map((h) => CSV_ALIASES[h] ?? h);
   const col = (name: string) => head.indexOf(name);
   if (col('question') < 0) return { cases: [], errors: [`The first row must name the columns; "question" is required. Columns: ${CSV_COLUMNS.join(', ')}.`] };
   const unknown = head.filter((h) => h && !(CSV_COLUMNS as readonly string[]).includes(h));
@@ -199,6 +214,22 @@ export function parseCasesCsv(text: string): { cases: EvalCaseIn[]; errors: stri
   });
   if (!cases.length && !errors.length) errors.push('The file has a header but no questions.');
   return { cases, errors };
+}
+
+/** What an import would do, shown before it runs. */
+export function importPreview(text: string): { ok: boolean; lines: string[]; cases: EvalCaseIn[] } {
+  if (!text.trim()) return { ok: false, lines: ['Choose a file or paste its text first.'], cases: [] };
+  const { cases, errors } = parseCasesCsv(text);
+  const problems = cases.map((x, i) => [i, caseProblem(x)] as const).filter(([, p]) => p);
+  const noFacts = cases.filter((x) => !x.must_include?.length).length;
+  const lines = [
+    `${cases.length} ${cases.length === 1 ? 'question' : 'questions'} found.`,
+    ...(noFacts ? [`${noFacts} without key facts: only the AI judge can check them (turn it on when you run).`] : []),
+    ...errors,
+    ...problems.slice(0, 3).map(([i, p]) => `Row ${i + 2}: ${p}`),
+    ...(problems.length > 3 ? [`…and ${problems.length - 3} more rows to fix.`] : []),
+  ];
+  return { ok: cases.length > 0 && !problems.length, lines, cases };
 }
 
 // ------------------------------------------------------------------ comparing runs

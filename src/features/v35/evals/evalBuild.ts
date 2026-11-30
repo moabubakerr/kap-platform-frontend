@@ -162,8 +162,8 @@ export function setsScreen(c: EvalCtx): ScreenModel {
 function caseKv(x: EvalCase): KV[] {
   return [
     { k: 'Question', v: x.question },
-    { k: 'Expected answer', v: x.expected || '— (the judge checks against the evidence only)' },
-    { k: 'Must include', v: x.must_include.join('\n') || '—' },
+    { k: 'Reference answer', v: x.expected || '— (the judge checks against the evidence only)' },
+    { k: 'Key facts', v: x.must_include.join('\n') || '—' },
     { k: 'Must not include', v: x.must_not_include.join('\n') || '—' },
     { k: 'Tags', v: x.tags.join(', ') || '—' },
   ];
@@ -187,11 +187,11 @@ export function setScreen(c: EvalCtx, setId: string): ScreenModel {
       {
         title: 'Questions',
         badge: String(cases?.length ?? s.case_count),
-        note: 'The AI judge compares each answer with the expected answer. Facts in "Must include" are checked in every answer; "a | b" accepts either. Numbers match at the precision you write: 2.6 accepts 2.62, 2.62 does not accept 2.6.',
+        note: 'Key facts are looked for word for word in every answer; the AI judge (when on for a run) compares each answer with the reference answer. "a | b" accepts either. Numbers match at the precision you write: 2.6 accepts 2.62, 2.62 does not accept 2.6.',
         sacts: c.canEdit ? [act('Add question', () => c.a.addCase(s), 'primary'), act('Import CSV', () => c.a.importCsv(s))] : [],
         mode: 'panel',
         empty: !cases ? 'Loading questions…' : 'No questions yet. Add them one by one or import a CSV.',
-        cols: ['#', 'Question', 'Expected answer', 'Must include'],
+        cols: ['#', 'Question', 'Reference answer', 'Key facts'],
         rows: (cases ?? []).map((x, i) => ({
           key: 'ec:' + x.id,
           cells: [cell(String(i + 1)), cell(trunc(x.question), { sub: x.tags.join(', ') || undefined }), cell(x.expected ? trunc(x.expected, 70) : '—'), cell(x.must_include.join(' · ') || '—')],
@@ -259,7 +259,7 @@ function resultKv(x: EvalResult): KV[] {
   const kv: KV[] = [
     { k: 'Question', v: x.question },
     { k: 'Answer', v: x.answer || (x.status === 'pending' || x.status === 'submitted' ? 'Not answered yet' : '— (no answer)') },
-    { k: 'Expected answer', v: x.expected || '—' },
+    { k: 'Reference answer', v: x.expected || '—' },
   ];
   if (x.reason) kv.push({ k: x.passed ? 'Judge note' : 'Why it failed', v: x.reason });
   if (x.checks?.length) kv.push({ k: 'Facts', v: x.checks.map((ch) => `${ch.ok ? '✓' : '✗'} ${ch.kind === 'excludes' ? 'not ' : ''}${ch.term}`).join('\n') });
@@ -282,7 +282,11 @@ function factsCell(x: EvalResult) {
   return cell(`${ok} / ${ch.length}`, { sub: miss.length ? 'Missing ' + trunc(miss.join(', '), 60) : undefined });
 }
 
-export function runScreen(c: EvalCtx, runId: string, vsId?: string | null): ScreenModel {
+export type ResultFilter = 'all' | 'failed' | 'errors';
+const isErr = (x: EvalResult) => x.status === 'error' || (!!x.error && x.passed !== true);
+const isWrong = (x: EvalResult) => x.passed === false && !isErr(x);
+
+export function runScreen(c: EvalCtx, runId: string, vsId?: string | null, show: ResultFilter = 'all', setShow?: (f: ResultFilter) => void): ScreenModel {
   const blocked = stateSections(c);
   if (blocked) return { head: { title: 'Evaluation run' }, sections: blocked };
   const r = c.st?.run[runId] ?? c.st?.runs.find((x) => x.id === runId);
@@ -296,6 +300,12 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null): Scre
   if (r.status === 'failed') sections.push({ callout: `The run stopped: ${r.error ?? 'unknown error'}. Results so far are kept below.` });
   if (r.regressed) sections.push({ callout: `Regressed against the previous run: ${r.regress_reason ?? 'the pass rate fell'}. Use Compare with… to see every question.` });
   if (active) sections.push({ callout: `Running: ${runOutcome(r)}. Questions go to the ${wf ? 'workflow' : 'agent'} ${o.parallel} at a time; this page updates every few seconds.` });
+  const timedOut = (results ?? []).filter((x) => /time limit|timed? ?out/i.test(`${x.error ?? ''} ${x.reason ?? ''}`)).length;
+  if (timedOut)
+    sections.push({
+      callout: `${timedOut} of ${results!.length} questions hit a time limit, so they were not really answered. ${wf ? 'Raise the workflow’s Max duration or its agent step timeouts (Designer)' : `Raise the agent’s Timeout (Configuration → Limits)`}, or run fewer questions at a time (this run: ${o.parallel}).`,
+      sacts: wf ? (r.workflow_id ? [act('Open workflow', () => c.go.workflow(r.workflow_id!))] : []) : r.agent_name ? [act('Open agent', () => c.go.agent(r.agent_name!))] : [],
+    });
   sections.push({ stats: summaryStats(r.summary, o.judge) });
   sections.push({
     form: true,
@@ -311,14 +321,24 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null): Scre
       ...(r.label ? [fr('Label', r.label)] : []),
     ],
   });
+  const all = results ?? [];
+  const nWrong = all.filter(isWrong).length;
+  const nErr = all.filter(isErr).length;
+  // finished runs: problems first, so they are what you see
+  const rank = (x: EvalResult) => (active ? 0 : isWrong(x) ? 0 : isErr(x) ? 1 : 2);
+  const shown = all
+    .filter((x) => (show === 'failed' ? isWrong(x) : show === 'errors' ? isErr(x) : true))
+    .sort((a, b) => rank(a) - rank(b) || a.position - b.position);
+  const tab = (f: ResultFilter, l: string): Action => act(l, () => setShow?.(f), show === f ? 'primary' : 'outline');
   sections.push({
     title: 'Questions',
     badge: results ? String(results.length) : undefined,
     note: 'Click a question for the answer, the facts, the judge’s note and the trace.',
+    sacts: setShow && all.length ? [tab('all', `All ${all.length}`), tab('failed', `Wrong answers ${nWrong}`), tab('errors', `Errors ${nErr}`)] : [],
     mode: 'panel',
-    empty: results ? 'This run has no questions.' : 'Loading results…',
+    empty: results ? (show === 'all' ? 'This run has no questions.' : show === 'failed' ? 'No wrong answers.' : 'No errors.') : 'Loading results…',
     cols: ['#', 'Question', 'Result', 'Facts', ...(o.judge ? ['Judge'] : []), 'Time'],
-    rows: (results ?? []).map((x) => ({
+    rows: shown.map((x) => ({
       key: 'rr:' + x.id,
       cells: [
         cell(String(x.position + 1)),
@@ -334,7 +354,8 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null): Scre
         ...(x.job_id ? [act('Open trace', () => c.go.trace(x.job_id!))] : []),
         ...(x.wf_run_id && r.workflow_id ? [act('Open workflow run', () => c.go.wfRun(r.workflow_id!, x.wf_run_id!))] : []),
         ...(r.agent_name && c.go.playground ? [act('Try in Playground', () => c.go.playground!(r.agent_name!, x.question))] : []),
-        ...(c.canEdit && x.case_id && x.answer && x.status === 'scored' && !x.passed ? [act('Use as expected answer', () => c.a.useAnswer(r, x))] : []),
+        ...(c.canEdit && x.case_id ? [act('Edit in test set', () => c.go.set(r.set_id))] : []),
+        ...(c.canEdit && x.case_id && x.answer && x.status === 'scored' && !x.passed ? [act('Use as reference answer', () => c.a.useAnswer(r, x))] : []),
       ],
     })),
   });

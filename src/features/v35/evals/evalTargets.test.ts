@@ -79,7 +79,7 @@ describe('screens', () => {
     expect(m.head.title).toBe('QA · Indicator answer · v2');
     expect(m.sections[0].callout).toMatch(/^Regressed against the previous run: Pass rate 100% → 75%/);
     const q = m.sections.find((s) => s.title === 'Questions')!.rows![0];
-    expect(q.acts!.map((x) => x.l)).toEqual(['Open workflow run']);
+    expect(q.acts!.map((x) => x.l)).toEqual(['Open workflow run', 'Edit in test set']);
     q.acts![0].f();
     expect(c.go.wfRun).toHaveBeenCalledWith('ind_answer', 'wr1');
     expect(q.kv!.find((k) => k.k === 'Workflow steps')!.v).toBe('Request (entry): done');

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EvalResult, EvalRun } from '@/api/platformEval';
 import { agentEvalSections, runScreen, setScreen, setsScreen, type EvalCtx } from './evalBuild';
 import type { EvalState } from './evalLive';
-import { agentChanges, caseProblem, compareHeadline, compareRuns, fmtMs, parseCasesCsv, parseCsv, parseTerms, previousRun, resultPill, runOutcome, runPill, summaryStats } from './evalView';
+import { agentChanges, caseProblem, compareHeadline, compareRuns, fmtMs, importPreview, parseCasesCsv, parseCsv, parseTerms, previousRun, resultPill, runOutcome, runPill, summaryStats } from './evalView';
 
 const NOW = Date.parse('2026-11-26T12:00:00Z');
 const SUM = { total: 3, done: 3, passed: 2, failed: 1, errors: 0, pass_rate: 0.6667, checks_passed: 4, checks_total: 5, correctness: 4.33, grounding: 4, completeness: 5, judged: 3, latency_ms_avg: 4000, latency_ms_p95: 9000, tokens_total: 30000, tool_errors: 0 };
@@ -38,8 +38,8 @@ describe('labels', () => {
     expect(fmtMs(850)).toBe('850 ms');
     expect(fmtMs(4200)).toBe('4.2 s');
     expect(fmtMs(125_000)).toBe('2 min 5 s');
-    expect(summaryStats(SUM, true).map((s) => s.k)).toEqual(['Pass rate', 'Passed', 'Failed', 'Facts found', 'Correctness', 'Grounding', 'Latency p95', 'Tokens']);
-    expect(summaryStats(SUM, false).map((s) => s.v).slice(0, 4)).toEqual(['67%', '2 / 3', '1', '4 / 5']);
+    expect(summaryStats(SUM, true).map((s) => s.k)).toEqual(['Pass rate', 'Passed', 'Wrong answers', 'Errors', 'Facts found', 'Correctness', 'Grounding', 'Latency p95', 'Tokens']);
+    expect(summaryStats(SUM, false).map((s) => s.v).slice(0, 5)).toEqual(['67%', '2 / 3', '1', '0', '4 / 5']);
   });
 });
 
@@ -49,6 +49,15 @@ describe('CSV import', () => {
     expect(parseCsv('question\texpected\r\nQ1\tE1')).toEqual([['question', 'expected'], ['Q1', 'E1']]);
   });
   it('reads questions with facts separated by ;', () => {
+    // the console's own labels and common spreadsheet words are understood
+    const aliased = parseCasesCsv('Question,Reference answer (read by the AI judge),Key facts,Must not include,Tag\n"Q","The answer is 2.62%.","2.62",I don\'t know,x');
+    expect(aliased.errors).toEqual([]);
+    expect(aliased.cases[0]).toEqual({ question: 'Q', expected: 'The answer is 2.62%.', must_include: ['2.62'], must_not_include: ["I don't know"], tags: ['x'] });
+    expect(parseCasesCsv('question,expected answer,facts\nQ,A,1').cases[0]).toMatchObject({ expected: 'A', must_include: ['1'] });
+    // preview before importing
+    expect(importPreview('question,answer\nQ1,The answer\nQ2,Other').lines).toEqual(['2 questions found.', '2 without key facts: only the AI judge can check them (turn it on when you run).']);
+    expect(importPreview('question,key facts\nQ1,2.62% in April 2026').ok).toBe(false);
+    expect(importPreview('').ok).toBe(false);
     const { cases, errors } = parseCasesCsv('﻿Question,Expected,Must include,tags,notes\n"Latest inflation?","2.62% in April 2026","2.62; April 2026",inflation,x\n,,\n"Q2",,,,');
     expect(cases).toEqual([
       { question: 'Latest inflation?', expected: '2.62% in April 2026', must_include: ['2.62', 'April 2026'], must_not_include: [], tags: ['inflation'] },
@@ -126,7 +135,7 @@ describe('screens', () => {
   it('shows a test set with its questions', () => {
     const m = setScreen(ctx(), 's1');
     expect(m.head.title).toBe('Indicators QA');
-    expect(m.sections[0].rows![0].kv!.find((k) => k.k === 'Must include')!.v).toBe('2.62');
+    expect(m.sections[0].rows![0].kv!.find((k) => k.k === 'Key facts')!.v).toBe('2.62');
     expect(m.sections[1].rows!.length).toBe(2);
     expect(setScreen(ctx(), 'nope').sections[0].callout).toMatch(/No such test set/);
   });
@@ -138,15 +147,19 @@ describe('screens', () => {
     expect(m.head.acts!.map((x) => x.l)).toEqual(['Compare with…', 'Delete']);
     const q = m.sections.find((s) => s.title === 'Questions')!;
     expect(q.cols).toEqual(['#', 'Question', 'Result', 'Facts', 'Judge', 'Time']);
-    expect(q.rows![0].kv!.map((k) => k.k)).toEqual(['Question', 'Answer', 'Expected answer', 'Judge note', 'Facts', 'Judge', 'Time', 'Tools', 'Tokens', 'KAP job']);
+    expect(q.rows![0].kv!.map((k) => k.k)).toEqual(['Question', 'Answer', 'Reference answer', 'Judge note', 'Facts', 'Judge', 'Time', 'Tools', 'Tokens', 'KAP job']);
     q.rows![0].acts![0].f();
     expect(c.go.trace).toHaveBeenCalledWith('j0');
     const cmp = m.sections.find((s) => s.group?.startsWith('Compared with'))!;
     expect(cmp.group).toBe('Compared with baseline');
     expect(cmp.title).toBe('1 fixed · 0 broken · 0 still failing · 1 still passing');
-    // a failed question can become the reference
-    const failed = runScreen(c, 'a').sections.find((s) => s.title === 'Questions')!.rows![1];
-    expect(failed.acts!.map((x) => x.l)).toEqual(['Open trace', 'Use as expected answer']);
+    // finished run: the wrong answer is listed first, and its answer can become the reference
+    const failed = runScreen(c, 'a').sections.find((s) => s.title === 'Questions')!.rows![0];
+    expect(failed.acts!.map((x) => x.l)).toEqual(['Open trace', 'Edit in test set', 'Use as reference answer']);
+    // the filter shows only wrong answers
+    const only = runScreen(c, 'a', null, 'failed', () => {}).sections.find((s) => s.title === 'Questions')!;
+    expect(only.rows!.map((r) => r.key)).toEqual([failed.key]);
+    expect(only.sacts!.map((x) => x.l)).toEqual(['All 2', 'Wrong answers 1', 'Errors 0']);
     expect(runScreen(ctx({ st: { ...st, run: { b: { ...b0, status: 'running' } } } }), 'b').head.acts!.map((x) => x.l)).toEqual(['Cancel run']);
   });
 
