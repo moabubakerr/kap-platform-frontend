@@ -18,6 +18,7 @@ import {
 } from './build';
 import { AdvToggle, Card, Chip, DetailsBtn, ErrBanner, KvLines, Modal, SelectIn, TestBanner, TextIn, thCls, theadCls, useBanner, type TestState } from './ui';
 import { usePlatform } from './usePlatform';
+import { clickable } from '@/lib/a11y';
 
 export default function McpRegistryPage() {
   const P = usePlatform('MCP Registry');
@@ -134,7 +135,7 @@ export default function McpRegistryPage() {
               const r = sharedRow(M, s);
               const o = open === s.n;
               return (
-                <tr key={s.n} onClick={() => pick(o ? null : s.n)} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover" style={{ background: o ? 'var(--brand-tint)' : undefined, boxShadow: `inset 3px 0 0 ${o ? 'var(--brand)' : 'transparent'}` }}>
+                <tr key={s.n} {...clickable(() => pick(o ? null : s.n))} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover" style={{ background: o ? 'var(--brand-tint)' : undefined, boxShadow: `inset 3px 0 0 ${o ? 'var(--brand)' : 'transparent'}` }}>
                   <td className="px-3 py-2.5">
                     <div className="font-mono text-[12.5px] font-semibold text-ink-strong">{s.n}</div>
                     <div className="text-xs text-ink-muted">{r.k}</div>
@@ -167,7 +168,7 @@ export default function McpRegistryPage() {
               const r = tenantRow(M, s);
               const o = open === s.n;
               return (
-                <tr key={s.n} onClick={() => pick(o ? null : s.n)} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover" style={{ background: o ? 'var(--brand-tint)' : undefined, boxShadow: `inset 3px 0 0 ${o ? 'var(--brand)' : 'transparent'}` }}>
+                <tr key={s.n} {...clickable(() => pick(o ? null : s.n))} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover" style={{ background: o ? 'var(--brand-tint)' : undefined, boxShadow: `inset 3px 0 0 ${o ? 'var(--brand)' : 'transparent'}` }}>
                   <td className="px-3 py-2.5 font-mono text-[12.5px] font-semibold">{s.n}</td>
                   <td className="px-3 py-2.5">{r.o}</td>
                   <td className="px-3 py-2.5">{r.k}</td>

@@ -6,6 +6,7 @@
 import * as React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Check, ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 export function Modal({ title, sub, mono, width = 720, onClose, footer, children, z = 81 }: { title: string; sub?: string; mono?: boolean; width?: number; onClose: () => void; footer: React.ReactNode; children: React.ReactNode; z?: number }) {
@@ -95,23 +96,14 @@ export function ErrBanner({ err }: { err: string }) {
   return err ? <div className="rounded-sm bg-danger-bg px-3 py-2.5 text-[13px] text-danger-fg">{err}</div> : null;
 }
 
-/** The inline success strip shown under a page title (regToast / mcpToast). */
+/**
+ * Success messages (regToast / mcpToast): shown as the same toast as everywhere
+ * else, not as a strip that pushes the page down and is missed when scrolled.
+ * `node` stays for the pages that still place it; it renders nothing.
+ */
 export function useBanner() {
-  const [msg, setMsg] = React.useState('');
-  const timer = React.useRef<number>();
-  const show = React.useCallback((m: string) => {
-    setMsg(m);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMsg(''), 3500);
-  }, []);
-  React.useEffect(() => () => window.clearTimeout(timer.current), []);
-  const node = msg ? (
-    <div className="flex items-center gap-2 rounded-card bg-success-bg px-3.5 py-2.5 text-[13px] text-success-fg">
-      <Check size={14} />
-      {msg}
-    </div>
-  ) : null;
-  return { show, node };
+  const show = React.useCallback((m: string) => toast.success(m), []);
+  return { show, node: null as React.ReactNode };
 }
 
 export function AdvToggle({ open, set, label = 'Advanced settings' }: { open: boolean; set: (o: boolean) => void; label?: string }) {

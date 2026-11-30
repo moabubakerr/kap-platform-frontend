@@ -15,6 +15,7 @@ import { activity, openAlerts, platformSummary, telemetry, tenantOverview } from
 import { Card, LinkBtn, thCls, theadCls } from './ui';
 import { usePlatform } from './usePlatform';
 import { useCreateTenant } from './TenantsPage';
+import { clickable } from '@/lib/a11y';
 
 const SEV: Record<string, [string, string]> = { Critical: ['var(--danger-bg)', 'var(--danger-fg)'], Warning: ['var(--warning-bg)', 'var(--warning-fg)'], Info: ['var(--info-bg)', 'var(--info)'] };
 
@@ -86,7 +87,7 @@ export default function PlatformHomePage() {
             </thead>
             <tbody>
               {alerts.map((x) => (
-                <tr key={x.id} onClick={() => P.goP('pMon')} className="cursor-pointer border-t border-line-subtle align-top hover:bg-surface-hover">
+                <tr key={x.id} {...clickable(() => P.goP('pMon'))} className="cursor-pointer border-t border-line-subtle align-top hover:bg-surface-hover">
                   <td className="px-3 py-[9px]">
                     <span className="rounded-full px-2 py-0.5 text-[11.5px] font-semibold" style={{ background: SEV[x.sev][0], color: SEV[x.sev][1] }}>{x.sev}</span>
                   </td>
@@ -210,7 +211,7 @@ export default function PlatformHomePage() {
               </thead>
               <tbody>
                 {act.tenants.map((t) => (
-                  <tr key={t.k} onClick={() => P.goTenant(t.k)} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover">
+                  <tr key={t.k} {...clickable(() => P.goTenant(t.k))} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover">
                     <td className="px-3 py-[9px] font-medium">{t.n}</td>
                     <td className="px-3 py-[9px] text-right font-mono text-[12.5px]">{t.r}</td>
                     <td className="w-[110px] px-3 py-[9px]">

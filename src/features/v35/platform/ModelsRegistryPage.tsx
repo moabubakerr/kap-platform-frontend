@@ -23,6 +23,7 @@ import { kap, kapError } from '@/api/kap';
 import { LiveBanner, liveSave } from '@/v35/live';
 import { applyCheck, checkMsg, kapCfg, LIVE_TENANT, providerFields, toKapCreate, toKapPatch, type KapModelProvider, type KapProviderCheck } from './fromKap';
 import { kapModelsStore, useKapModels } from './useKapModels';
+import { clickable } from '@/lib/a11y';
 
 const toItems = (xs: DepUse[]) => xs.map((u) => ({ a: u.t, b: u.k, c: u.n }));
 
@@ -216,7 +217,7 @@ export default function ModelsRegistryPage() {
             {rows.map((r) => {
               const o = open === r.d.id;
               return (
-                <tr key={r.d.id} onClick={() => pick(o ? null : r.d.id)} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover" style={{ background: o ? 'var(--brand-tint)' : undefined, boxShadow: `inset 3px 0 0 ${o ? 'var(--brand)' : 'transparent'}` }}>
+                <tr key={r.d.id} {...clickable(() => pick(o ? null : r.d.id))} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover" style={{ background: o ? 'var(--brand-tint)' : undefined, boxShadow: `inset 3px 0 0 ${o ? 'var(--brand)' : 'transparent'}` }}>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[12.5px] font-semibold text-ink-strong">{r.d.id}</span>

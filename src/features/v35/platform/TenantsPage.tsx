@@ -14,6 +14,7 @@ import { DsPill } from '@/engine/ScreenView';
 import { tenantsStore, type TenantRec } from '@/v35/data/platform';
 import { INV_COLS, INV_DEFAULT, provisionSteps, TENANT_IDPS, tenantInventory, tenantRecord, validateTenant, type InvQuery, type TenantDraft } from './build';
 import { usePlatform } from './usePlatform';
+import { clickable } from '@/lib/a11y';
 
 /** Opens the create-tenant wizard (also used by Platform Overview). */
 export function useCreateTenant() {
@@ -106,7 +107,7 @@ export default function TenantsPage() {
           <thead className="bg-surface-sunken">
             <tr>
               {INV_COLS.map(([k, l]) => (
-                <th key={k} onClick={() => setQ({ ...Q, sk: k, sd: Q.sk === k ? (-Q.sd as 1 | -1) : 1 })} className="cursor-pointer select-none whitespace-nowrap px-3 py-[9px] text-left text-xs font-semibold" style={{ color: Q.sk === k ? 'var(--text-strong)' : 'var(--text-muted)' }}>
+                <th key={k} {...clickable(() => setQ({ ...Q, sk: k, sd: Q.sk === k ? (-Q.sd as 1 | -1) : 1 }))} aria-sort={Q.sk === k ? (Q.sd === 1 ? 'ascending' : 'descending') : undefined} className="cursor-pointer select-none whitespace-nowrap px-3 py-[9px] text-left text-xs font-semibold" style={{ color: Q.sk === k ? 'var(--text-strong)' : 'var(--text-muted)' }}>
                   {l}
                   {Q.sk === k ? (Q.sd === 1 ? ' ↑' : ' ↓') : ''}
                 </th>
@@ -115,7 +116,7 @@ export default function TenantsPage() {
           </thead>
           <tbody>
             {inv.rows.map(({ t, u, q, p }) => (
-              <tr key={t.k} onClick={() => open(t)} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover">
+              <tr key={t.k} {...clickable(() => open(t))} className="cursor-pointer border-t border-line-subtle hover:bg-surface-hover">
                 <td className="px-3 py-[9px]">
                   <div className="font-semibold text-ink-strong">{t.n}</div>
                   <div className="text-xs text-ink-muted">{t.d}</div>

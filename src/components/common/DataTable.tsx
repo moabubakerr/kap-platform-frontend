@@ -10,7 +10,7 @@ import {
   type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Columns3, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from './primitives';
@@ -103,15 +103,19 @@ export function DataTable<T>({
                   return (
                     <th
                       key={h.id}
-                      className={cn('th normal-case tracking-normal text-xs',h.column.getCanSort() && 'cursor-pointer select-none hover:text-ink-strong')}
+                      aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : undefined}
+                      className={cn('th normal-case tracking-normal text-xs', h.column.getCanSort() && 'select-none hover:text-ink-strong')}
                       style={{ width: h.column.columnDef.size !== 150 ? h.column.columnDef.size : undefined }}
-                      onClick={h.column.getToggleSortingHandler()}
                     >
-                      <span className="inline-flex items-center gap-1">
-                        {flexRender(h.column.columnDef.header, h.getContext())}
-                        {sort === 'asc' && <ArrowUp size={11} />}
-                        {sort === 'desc' && <ArrowDown size={11} />}
-                      </span>
+                      {h.column.getCanSort() ? (
+                        <button type="button" onClick={h.column.getToggleSortingHandler()} className="inline-flex items-center gap-1 rounded focus-visible:shadow-focus focus-visible:outline-none">
+                          {flexRender(h.column.columnDef.header, h.getContext())}
+                          {sort === 'asc' && <ArrowUp size={11} />}
+                          {sort === 'desc' && <ArrowDown size={11} />}
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">{flexRender(h.column.columnDef.header, h.getContext())}</span>
+                      )}
                     </th>
                   );
                 })}
@@ -123,8 +127,19 @@ export function DataTable<T>({
               <tr
                 key={r.id}
                 onClick={onRowClick ? () => onRowClick(r.original) : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          onRowClick(r.original);
+                        }
+                      }
+                    : undefined
+                }
                 className={cn(
-                  onRowClick && 'cursor-pointer',
+                  onRowClick && 'cursor-pointer focus-visible:bg-surface-hover focus-visible:outline-none',
                   r.getIsSelected() ? 'bg-brand-tint' : 'hover:bg-surface-hover',
                   rowClassName?.(r.original),
                 )}
@@ -139,6 +154,7 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
+      {total === 0 && <div className="p-7 text-center text-[13px] text-ink-muted">Nothing matches your search or filters.</div>}
       {total > pageSize && (
         <div className="flex items-center justify-between gap-2 px-3 py-2 text-[12.5px] text-ink-muted">
           <span>
@@ -213,11 +229,8 @@ export function ListToolbar({
         </div>
       )}
       <div className="ml-auto flex items-center gap-2">
+        {/* no "Columns" button: choosing columns is not built, and a button that does nothing misleads */}
         {right}
-        <Button variant="quiet" size="sm">
-          <Columns3 size={15} />
-          Columns
-        </Button>
       </div>
     </div>
   );

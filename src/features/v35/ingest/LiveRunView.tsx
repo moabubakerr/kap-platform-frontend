@@ -6,6 +6,7 @@
 import * as React from 'react';
 import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Circle, Clock, FileText, Info, Loader2, MinusCircle, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { clickable } from '@/lib/a11y';
 import type { Section } from '@/engine/types';
 import type { Run, RunStatus } from '@/v35/data/ingest';
 import type { IngestNav } from './build';
@@ -342,7 +343,7 @@ export function LiveRunItems({ D }: { D: LiveRunData }) {
           </thead>
           <tbody>
             {items.map((it) => (
-              <tr key={it.file.id} className={cn('border-t border-line-subtle hover:bg-surface-hover', it.docId && 'cursor-pointer')} onClick={it.docId ? () => D.go.document(it.docId!) : undefined}>
+              <tr key={it.file.id} className={cn('border-t border-line-subtle hover:bg-surface-hover', it.docId && 'cursor-pointer')} {...clickable(it.docId ? () => D.go.document(it.docId!) : undefined)}>
                 <td className="px-3 py-2.5">
                   <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-ink-strong">
                     <FileText size={14} className="text-ink-muted" />
@@ -452,7 +453,7 @@ export function LiveRunsTable({ runs, srcOf, go, canCancel, cancel, empty }: Liv
             const K = kapOfRun(r);
             const pg = pgOfRun(r);
             return (
-              <tr key={r.id} onClick={() => go.run(r.id)} className="cursor-pointer border-t border-line-subtle align-top hover:bg-surface-hover">
+              <tr key={r.id} {...clickable(() => go.run(r.id))} className="cursor-pointer border-t border-line-subtle align-top hover:bg-surface-hover">
                 <td className="whitespace-nowrap px-3 py-2.5">
                   <span className="inline-flex items-center gap-1.5 text-ink-strong">
                     <RunStatusIcon st={r.st} />
