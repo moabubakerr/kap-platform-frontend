@@ -106,7 +106,7 @@ function Shell({ scope }: { scope: Scope }) {
               </main>
             </div>
           </div>
-          <CommandPalette open={palette} onOpenChange={setPalette} base={project ? base : '/p/sceai'} />
+          <CommandPalette open={palette} onOpenChange={setPalette} base={base} groups={groups} tenantId={project?.live ? project.tenantId : null} />
         </CrumbProvider>
       </PaletteCtx.Provider>
     </ScopeCtx.Provider>
