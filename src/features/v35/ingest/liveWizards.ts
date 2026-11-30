@@ -60,7 +60,6 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
       else if (step === 2)
         f = [
           { k: 'endpoint_url', label: 'Endpoint URL', type: 'text', ph: 'https://s3.example.internal' },
-          { k: 'region', label: 'Region (optional)', type: 'text', ph: 'e.g. me-central-1' },
           { k: 'bucket_name', label: 'Bucket', type: 'text', ph: 'bucket-name' },
           { k: 'prefix', label: 'Prefix (optional)', type: 'text', ph: 'e.g. exports/', hint: 'Only objects whose key starts with the prefix are selected.' },
           { k: 'include', label: 'Include patterns (optional)', type: 'text', ph: '**/*.pdf, **/*.docx', hint: 'Comma-separated globs. Empty selects every object.' },
@@ -112,7 +111,6 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
               ['Name', v.name],
               ['Endpoint', v.endpoint_url],
               ['Bucket', v.bucket_name],
-              ['Region', v.region || '—'],
               ['Prefix', v.prefix || '—'],
               ['Include', v.include || 'All objects'],
               ['Exclude', v.exclude || 'None'],
