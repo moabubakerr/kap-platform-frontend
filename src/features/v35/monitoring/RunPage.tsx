@@ -5,7 +5,8 @@ import { useBase, useScope } from '@/app/shell/AppShell';
 import { useCrumbs } from '@/app/shell/crumbs';
 import { useTrace } from '@/api/traces';
 import { ScreenView } from '@/engine/ScreenView';
-import { act, statusPill } from '@/engine/build';
+import { act, fr, statusPill } from '@/engine/build';
+import { friendlyError } from '@/lib/friendlyError';
 import type { Section } from '@/engine/types';
 import { EmptyState, Skeleton } from '@/components/common/primitives';
 import { JsonViewer } from '@/components/common/JsonViewer';
@@ -81,7 +82,23 @@ export default function RunPage() {
     ];
   } else if (current === 'evidence') sections = runEvidence(t);
   else if (current === 'repro') sections = runRepro(t);
-  else sections = runOverview(t, { live, openAgent: (a) => nav(`${base}/agents/${a}`) });
+  else {
+    sections = runOverview(t, { live, openAgent: (a) => nav(`${base}/agents/${a}`) });
+    // a failed job: why, first, in plain words, with where to go next
+    if (t.status === 'failed') {
+      const why = friendlyError(t.reason || 'No reason was given.');
+      const timeLimit = /time limit|timed? ?out/i.test(t.reason ?? '');
+      sections = [
+        {
+          title: 'Why the job failed',
+          form: true,
+          sacts: [act('Open trace', () => nav(`${base}/monitoring/runs/${jobId}/trace`), 'primary'), act('Open agent', () => nav(`${base}/agents/${encodeURIComponent(t.job.agent)}${timeLimit ? '/config' : ''}`))],
+          rows: [fr('What happened', why.split('\nDetails:')[0], t.reason && why.includes('\nDetails:') ? t.reason : ''), ...(timeLimit ? [fr('What to do', 'Raise the agent’s Timeout (Configuration → Limits), then try the question again.')] : [])],
+        },
+        ...sections,
+      ];
+    }
+  }
 
   return (
     <ScreenView
@@ -89,7 +106,8 @@ export default function RunPage() {
         head: {
           title: `Job ${short}`,
           status: statusPill(t.statusLabel),
-          tabs: RUN_TABS,
+          // live: KAP jobs have no reproductions here
+          tabs: live ? RUN_TABS.filter((x) => x.value !== 'repro') : RUN_TABS,
           tab: current,
           setTab: (v) => nav(`${base}/monitoring/runs/${jobId}${v === 'overview' ? '' : `/${v}`}`),
           acts: [

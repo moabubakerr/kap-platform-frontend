@@ -553,13 +553,10 @@ export function liveDocumentScreen(h: Hub, id: string, tab0: string | undefined,
   const download = act('Download', () => lv.download(id));
   const head: PageHead = {
     ...m.head,
+    // KAP exposes neither the extracted text nor entities per file: no tabs that could only say so
+    tabs: m.head.tabs?.filter((t) => t.value !== 'content' && t.value !== 'ents'),
     status: pstPill(d.pst, d.pst),
     acts: [...(m.head.acts ?? []), download, ...(acc.canData ? [act('Reprocess', () => reprocessConfirm(h, id, f)), act('Delete', () => deleteFileConfirm(h, id, f, true), 'ghost')] : [])],
-  };
-  const baseRow = (label: string) => m.sections.flatMap((s) => (s.form ? (s.rows ?? []) : [])).find((r) => r.cells[0].v === label);
-  const sessionRow = (label: string) => {
-    const r = baseRow(label);
-    return r ? { ...r, cells: [r.cells[0], { ...r.cells[1], sub: 'Kept in this console only (session)' }] } : fr(label, '—');
   };
   let sections = m.sections;
 
@@ -570,14 +567,10 @@ export function liveDocumentScreen(h: Hub, id: string, tab0: string | undefined,
         rows: [
           fr('Title', f.name, f.source_path),
           fr('Type', d.ty, bytes(f.size_bytes)),
-          fr('Collection', k.name, `Connector ${d.src.conn || f.connector_id}`, [act('Open', () => ui.go(`collections/${enc(k.name)}`))]),
+          fr('Collection', k.name, `Data source ${d.src.conn || f.connector_id}`, [act('Open', () => ui.go(`collections/${enc(k.name)}`))]),
           fr('Latest version', d.vers[0][0], d.vers[0][1] + (d.vers[0][2] ? ` · ${d.vers[0][2]}` : '')),
           fr('Content changed', day(f.content_changed_at), `Added ${day(f.created_at)}`),
-          fr('Processing', d.pst, `KAP state: ${stateLabel(f.state)}`),
-          fr('Language and pages', '—', 'KAP does not report them'),
-          sessionRow('Classification'),
-          sessionRow('Need-to-know'),
-          sessionRow('Collection restrictions'),
+          fr('Processing', d.pst, `State: ${stateLabel(f.state)}`),
           fr('Entity extraction', k.entity?.enabled ? `On · ${k.entity.entity_type_ref ?? '—'}` : 'Off', "The collection's setting"),
         ],
       },
@@ -605,7 +598,6 @@ export function liveDocumentScreen(h: Hub, id: string, tab0: string | undefined,
           fr('Last processed', f.current_version?.processed_at ? day(f.current_version.processed_at) : vers?.find((v) => v.is_current)?.processed_at ? day(vers.find((v) => v.is_current)!.processed_at) : '—', 'Current version'),
           fr('Processing pipeline', k.pipeline_ref, p?.uSteps.length ? p.uSteps.join(' → ') : '', [act('Open', () => ui.go(`pipelines/${enc(k.pipeline_ref)}/config`))]),
           fr('Embedding model', pipe?.embedding_model_ref || '—', 'Set by the pipeline'),
-          fr('Chunks', '—', 'KAP does not report chunks per file'),
         ],
       },
     ];

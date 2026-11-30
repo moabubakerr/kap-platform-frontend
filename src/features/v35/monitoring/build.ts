@@ -40,13 +40,14 @@ function matches(j: Job, f: JobFilters) {
   );
 }
 
-function jobFiltersModel(f: JobFilters, set: (f: JobFilters) => void, count: string, statusOpts = ['Any status', 'Running', 'Succeeded', 'Failed', 'Cancelled']): Filters {
+function jobFiltersModel(f: JobFilters, set: (f: JobFilters) => void, count: string, statusOpts = ['Any status', 'Running', 'Succeeded', 'Failed', 'Cancelled'], live = false): Filters {
   return {
     q: f.q,
-    qPlaceholder: 'Job ID, agent, workflow, caller or request',
+    qPlaceholder: live ? 'Job ID, agent, caller or request' : 'Job ID, agent, workflow, caller or request',
     setQ: (q) => set({ ...f, q }),
     main: [
-      { label: 'Execution type', value: f.kind, options: ['All executions', 'Agent jobs', 'Workflow runs', 'Reproductions'], onChange: (kind) => set({ ...f, kind }) },
+      // live: every execution here is an agent job (workflow runs have their own page), so no type filter
+      ...(live ? [] : [{ label: 'Execution type', value: f.kind, options: ['All executions', 'Agent jobs', 'Workflow runs', 'Reproductions'], onChange: (kind: string) => set({ ...f, kind }) }]),
       { label: 'Status', value: f.status, options: statusOpts, onChange: (status) => set({ ...f, status }) },
     ],
     count,
@@ -69,16 +70,16 @@ export function jobsScreen(jobs: Job[], f: JobFilters, setF: (f: JobFilters) => 
   };
   const table: Section = {
     empty: f.q || f.status !== 'Any status' || f.kind !== 'All executions' ? 'No executions match.' : 'No executions yet.',
-    cols: ['Job', 'Type', 'Agent or workflow', 'Version', 'Caller', 'Status', 'Duration', c.live ? 'Trace' : 'Investigation', 'Started'],
+    cols: c.live ? ['Job', 'Agent', 'Caller', 'Status', 'Duration', 'Trace', 'Started'] : ['Job', 'Type', 'Agent or workflow', 'Version', 'Caller', 'Status', 'Duration', 'Investigation', 'Started'],
     mode: 'inline',
     rows: rows.map(
       (j): Row => ({
         key: `j:${j.id}`,
         cells: [
           cell(short(j.id), { m: true, tip: j.uuid }),
-          cell('Agent'),
+          ...(c.live ? [] : [cell('Agent')]),
           cell(j.agent, { sub: j.question.slice(0, 70) + (j.question.length > 70 ? '…' : '') }),
-          cell(c.live ? 'Current' : 'v6'),
+          ...(c.live ? [] : [cell('v6')]),
           cell(j.user, { m: true }),
           cell('', { p: statusPill(STATUS[j.status]), tip: j.reason }),
           cell(j.duration),
@@ -90,7 +91,7 @@ export function jobsScreen(jobs: Job[], f: JobFilters, setF: (f: JobFilters) => 
       }),
     ),
   };
-  return { head: c.head, filters: jobFiltersModel(f, setF, `${rows.length} of ${jobs.length} executions`), sections: [stats, table] };
+  return { head: c.head, filters: jobFiltersModel(f, setF, `${rows.length} of ${jobs.length} executions`, undefined, c.live), sections: [stats, table] };
 }
 
 function traceLabel(j: Job) {

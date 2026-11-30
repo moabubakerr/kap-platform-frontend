@@ -430,7 +430,8 @@ export function agentScreen(c: AgentsCtx, id: string, tabIn: string | undefined,
   if (c.live) {
     const ls = liveAgentSections(c, a, tab, setTab);
     const sections = ls ?? ([{ callout: tab === 'versions' ? SESSION_VERSIONS : SESSION_EVAL }] as Section[]).concat(tab === 'versions' ? versionsSec(c, a) : evalSec(c, a));
-    return { head: { title: a.id, tabs: AGENT_TABS, tab, setTab, status: LIVE_STATUS }, sections };
+    // KAP keeps one configuration per agent: no Versions tab (session-only drafts would look real)
+    return { head: { title: a.id, tabs: AGENT_TABS.filter((t) => t.value !== 'versions'), tab, setTab, status: LIVE_STATUS }, sections };
   }
   const pv = pubOf(a);
   const dv = draftOf(a);

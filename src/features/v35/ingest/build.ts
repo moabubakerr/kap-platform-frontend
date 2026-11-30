@@ -151,7 +151,8 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
   const head: PageHead = {
     title: s.id,
     status: K ? srcP(s.st) : implP(s),
-    tabs: SOURCE_TABS,
+    // KAP does not list what a data source sees: no Browse tab for KAP sources
+    tabs: K ? SOURCE_TABS.filter((t) => t.value !== 'browse') : SOURCE_TABS,
     tab,
     setTab,
     // next step after a data source: a collection that processes its files
@@ -326,7 +327,8 @@ export function pipeScreen(c: IngestCtx, id: string, tab0: string | undefined, s
   if (!p) return notFound(id, `No pipeline ${id} in this tenant. It may have been removed, or the name is wrong.`, act('Back to pipelines', c.go.pipes));
   const tab = PIPE_TABS.some((x) => x.value === tab0) ? tab0! : 'overview';
   const K = kapOfPipe(p);
-  const head: PageHead = { title: p.id, status: inKap(p) ? undefined : implP(p), tabs: PIPE_TABS, tab, setTab };
+  // KAP reports no pipeline dependencies: the tab would only say so
+  const head: PageHead = { title: p.id, status: inKap(p) ? undefined : implP(p), tabs: inKap(p) ? PIPE_TABS.filter((t) => t.value !== 'deps') : PIPE_TABS, tab, setTab };
   const v = p.v;
   const kind = kindOf(H, v);
   const ra = runActs(c, p);

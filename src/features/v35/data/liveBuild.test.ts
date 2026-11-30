@@ -169,8 +169,10 @@ describe('live Business Data Hub screens', () => {
     expect(table(list).rows!.map((r) => r.cells[0].v)).toEqual(['sandbox_docs:Broken.docx', 'sandbox_docs:Guide.pdf']);
     const id = 'sandbox_docs:Guide.pdf';
     const ov = liveDocumentScreen(h, id, undefined, null);
-    expect(formVal(ov, 'Classification')?.sub).toBe('Kept in this console only (session)');
-    expect(formVal(ov, 'Language and pages')?.v).toBe('—');
+    // only what KAP knows: no session-only or unreported rows, no tabs that could only say "not available"
+    expect(formVal(ov, 'Classification')).toBeUndefined();
+    expect(formVal(ov, 'Language and pages')).toBeUndefined();
+    expect(ov.head.tabs!.map((t) => t.value)).not.toContain('content');
     expect(ov.head.acts!.map((a) => a.l)).toEqual(['Download', 'Reprocess', 'Delete']);
     ov.head.acts![0].f();
     expect(h.calls.writes[0]).toEqual(['download', id]);
