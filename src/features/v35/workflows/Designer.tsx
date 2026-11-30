@@ -484,7 +484,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
           { k: 'Tools', v: ag.tset.map(toolName).join(', ') || 'None' },
           { k: 'Also used in', v: wfUsing(D, ag.id).filter((y) => y.id !== w.id).map((y) => y.n).join(', ') || 'No other workflow' },
         ];
-        piss = iss.filter((i) => i.id === id).map((i) => ({ m: i.m, fg: i.sev === 'error' ? 'var(--danger)' : 'var(--warning-fg, #8a5a00)' }));
+        piss = iss.filter((i) => i.id === id).map((i) => ({ m: i.m, fg: i.sev === 'error' ? 'var(--danger)' : 'var(--warning-fg)' }));
       }
       pacts = [
         ...(ag ? [{ l: 'Open agent', f: () => hub.go.agent(ag.id) }] : []),

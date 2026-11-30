@@ -79,10 +79,10 @@ function Shell({ scope }: { scope: Scope }) {
   const project = scope.kind === 'project' ? scope.project : undefined;
   const base = isPlatform ? '/platform' : `/p/${project!.key}`;
   const identity = isPlatform
-    ? { kind: 'Platform', name: 'KAP platform', desc: 'Shared runtime · 3 tenants', ini: 'KAP', bg: '#1F1A1C', fg: '#fff' }
+    ? { kind: 'Platform', name: 'KAP platform', desc: 'Shared runtime · 3 tenants', ini: 'KAP', bg: 'var(--text-strong)', fg: '#fff' }
     : project!.key === 'default'
       ? { kind: 'System · internal', name: 'Default', desc: 'Platform service identities', ini: 'DF', bg: 'var(--surface-sunken)', fg: 'var(--text-body)' }
-      : { kind: 'Tenant on KAP', name: project!.name, desc: project!.description, ini: project!.initials, bg: project!.key === 'sceai' ? '#F6E8EC' : 'var(--surface-sunken)', fg: project!.key === 'sceai' ? '#8A1538' : 'var(--text-body)' };
+      : { kind: 'Tenant on KAP', name: project!.name, desc: project!.description, ini: project!.initials, bg: project!.key === 'sceai' ? 'var(--brand-tint)' : 'var(--surface-sunken)', fg: project!.key === 'sceai' ? 'var(--brand)' : 'var(--text-body)' };
 
   // only screens this account may open
   const groups: NavGroup[] = (isPlatform ? PLATFORM_NAV : TENANT_NAV).map((g) => ({

@@ -176,19 +176,19 @@ export function ReportEditor({
           <span className="inline-flex items-center gap-1 text-xs text-ink-muted"><Download size={13} />Download sample</span>
         </div>
         <div className="bg-surface-sunken p-4">
-          <div className="mx-auto flex max-w-[560px] flex-col gap-4 rounded-sm border border-line-subtle bg-white p-5 text-[#1F1A1C] shadow-sm">
-            <div className="flex items-start justify-between gap-3 border-b-2 border-[#8A1538] pb-3">
+          <div className="mx-auto flex max-w-[560px] flex-col gap-4 rounded-sm border border-line-subtle bg-white p-5 text-[var(--text-strong)] shadow-sm">
+            <div className="flex items-start justify-between gap-3 border-b-2 border-[var(--brand)] pb-3">
               <div>
-                <div className="text-[11px] uppercase tracking-wide text-[#8C8487]">KAP Console · {tn}</div>
+                <div className="text-[11px] uppercase tracking-wide text-[var(--neutral-500)]">KAP Console · {tn}</div>
                 <div className="text-lg font-semibold">{E.n || 'Untitled report'}</div>
-                <div className="text-[11px] text-[#5C5457]">10 – 16 Nov 2026 · generated 17 Nov 2026, 07:00 AST</div>
+                <div className="text-[11px] text-[var(--text-muted)]">10 – 16 Nov 2026 · generated 17 Nov 2026, 07:00 AST</div>
               </div>
-              <span className="rounded-sm border border-dashed border-[#C8B49A] px-2 py-1 text-[10px] text-[#8C8487]">LOGO</span>
+              <span className="rounded-sm border border-dashed border-[var(--sand)] px-2 py-1 text-[10px] text-[var(--neutral-500)]">LOGO</span>
             </div>
             <div className="grid grid-cols-4 gap-2">
               {REPORT_KPI.map(([k, v, d, c]) => (
-                <div key={k} className="rounded-sm border border-[#E4DFDD] p-2">
-                  <div className="text-[10px] text-[#8C8487]">{k}</div>
+                <div key={k} className="rounded-sm border border-[var(--border-subtle)] p-2">
+                  <div className="text-[10px] text-[var(--neutral-500)]">{k}</div>
                   <div className="text-base font-semibold">{v}</div>
                   <div className="text-[10px]" style={{ color: c }}>{d}</div>
                 </div>
@@ -201,19 +201,19 @@ export function ReportEditor({
                   const tt = o + f + r;
                   return (
                     <div key={l} className="flex flex-1 flex-col-reverse" style={{ height: `${Math.round((tt / max) * 60)}px` }} title={`${l}: ${o} succeeded · ${f} failed · ${r} running`}>
-                      <div style={{ height: `${(o / tt) * 100}%`, background: '#1E7B4F' }} />
-                      <div style={{ height: `${(f / tt) * 100}%`, background: '#C0352B' }} />
-                      <div style={{ height: `${(r / tt) * 100}%`, background: '#2B6CB0' }} />
+                      <div style={{ height: `${(o / tt) * 100}%`, background: 'var(--success)' }} />
+                      <div style={{ height: `${(f / tt) * 100}%`, background: 'var(--danger)' }} />
+                      <div style={{ height: `${(r / tt) * 100}%`, background: 'var(--info)' }} />
                     </div>
                   );
                 })}
               </div>
-              <div className="mt-1 flex gap-2">{REPORT_DAYS.map(([, , , l]) => <div key={l} className="flex-1 text-center text-[9px] text-[#8C8487]">{l}</div>)}</div>
+              <div className="mt-1 flex gap-2">{REPORT_DAYS.map(([, , , l]) => <div key={l} className="flex-1 text-center text-[9px] text-[var(--neutral-500)]">{l}</div>)}</div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <div className="mb-1 text-[11px] font-semibold">Top Ask AI questions</div>
-                {REPORT_TOP_Q.map(([q, n]) => <div key={q} className="flex justify-between border-b border-[#F0ECEA] py-0.5 text-[11px]"><span>{q}</span><span className="text-[#5C5457]">{n}</span></div>)}
+                {REPORT_TOP_Q.map(([q, n]) => <div key={q} className="flex justify-between border-b border-[var(--surface-hover)] py-0.5 text-[11px]"><span>{q}</span><span className="text-[var(--text-muted)]">{n}</span></div>)}
               </div>
               <div>
                 <div className="mb-1 text-[11px] font-semibold">Needs attention</div>
@@ -222,10 +222,10 @@ export function ReportEditor({
             </div>
             <div>
               <div className="mb-1 text-[11px] font-semibold">User feedback</div>
-              <div className="flex h-2 overflow-hidden rounded-full"><span style={{ width: '92%', background: '#1E7B4F' }} /><span style={{ width: '8%', background: '#C0352B' }} /></div>
-              <div className="mt-1 flex justify-between text-[10px] text-[#5C5457]"><span>86 helpful</span><span>7 not helpful · 4 open</span></div>
+              <div className="flex h-2 overflow-hidden rounded-full"><span style={{ width: '92%', background: 'var(--success)' }} /><span style={{ width: '8%', background: 'var(--danger)' }} /></div>
+              <div className="mt-1 flex justify-between text-[10px] text-[var(--text-muted)]"><span>86 helpful</span><span>7 not helpful · 4 open</span></div>
             </div>
-            <div className="flex justify-between border-t border-[#E4DFDD] pt-2 text-[9px] text-[#8C8487]"><span>Confidential · {tn} internal use</span><span>Page 1 of 4</span></div>
+            <div className="flex justify-between border-t border-[var(--border-subtle)] pt-2 text-[9px] text-[var(--neutral-500)]"><span>Confidential · {tn} internal use</span><span>Page 1 of 4</span></div>
           </div>
         </div>
         <div className="flex items-center gap-1.5 px-4 py-2 text-xs text-ink-muted"><Mail size={13} />Sections and figures follow the report settings; the sample uses last week’s data.</div>

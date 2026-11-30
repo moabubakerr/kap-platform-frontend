@@ -25,7 +25,7 @@ import DefaultTenantPage from './DefaultTenantPage';
 const ACTION_ICON: Record<string, LucideIcon> = { 'Ask a test question': MessageSquarePlus, 'Upload documents': Upload, 'Run ingestion': Play, 'Create agent': Bot, 'Create user': UserPlus, 'Schedule report': CalendarClock };
 const RES_ICON: Record<string, LucideIcon> = { Agents: Bot, Sessions: MessagesSquare, 'Structured datasets': Table2, Collections: Database, Pipelines: Workflow, 'AI Agent Tools': Plug, Users, 'Scheduled reports': CalendarClock };
 const HEALTH_ICON: Record<string, LucideIcon> = { Workflow, Layers, Plug, Cpu, Database };
-const TONE: Record<string, [string, string]> = { lt: ['#F6E8EC', '#8A1538'], sd: ['var(--sand-tint)', 'var(--sand-ink)'], tl: ['var(--teal-tint)', '#0F766E'], nt: ['var(--surface-sunken)', 'var(--text-muted)'] };
+const TONE: Record<string, [string, string]> = { lt: ['var(--brand-tint)', 'var(--brand)'], sd: ['var(--sand-tint)', 'var(--sand-ink)'], tl: ['var(--teal-tint)', 'var(--teal)'], nt: ['var(--surface-sunken)', 'var(--text-muted)'] };
 
 export default function TenantDashboardPage() {
   const scope = useScope();
@@ -202,7 +202,7 @@ function SceaiDashboard() {
   return (
     <div className="flex max-w-[1320px] flex-col gap-6 px-8 pb-12 pt-4">
       <div className="flex flex-wrap items-center gap-4">
-        <span className="grid h-12 w-12 flex-none place-items-center rounded-card bg-[#F6E8EC] font-mono text-sm font-bold text-[#8A1538]">SC</span>
+        <span className="grid h-12 w-12 flex-none place-items-center rounded-card bg-[var(--brand-tint)] font-mono text-sm font-bold text-[var(--brand)]">SC</span>
         <div className="min-w-[240px] flex-1">
           <h1 className="h1">SCEAI</h1>
           <div className="mt-0.5 text-ink-muted">Tenant on KAP · Supreme Council for Economic Affairs and Investment</div>
@@ -233,15 +233,15 @@ function SceaiDashboard() {
             </div>
             <div className="relative">
               <svg viewBox="0 0 560 140" preserveAspectRatio="none" className="block h-[140px] w-full">
-                {Q.grid.map((y) => <line key={y} x1="0" x2="560" y1={y} y2={y} stroke="#F0ECEA" vectorEffect="non-scaling-stroke" />)}
+                {Q.grid.map((y) => <line key={y} x1="0" x2="560" y1={y} y2={y} stroke="var(--surface-hover)" vectorEffect="non-scaling-stroke" />)}
                 <path d={Q.area} fill="rgba(138,21,56,.10)" />
-                <polyline points={Q.prev} fill="none" stroke="#A8A0A3" strokeWidth="1.5" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-                <polyline points={Q.cur} fill="none" stroke="#8A1538" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+                <polyline points={Q.prev} fill="none" stroke="var(--border-strong)" strokeWidth="1.5" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+                <polyline points={Q.cur} fill="none" stroke="var(--brand)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
               </svg>
               {Q.pts.map((p) => (
                 <div key={p.l} className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5" style={{ left: `${p.x}%`, top: `${p.y}px` }}>
                   <span className="mb-0.5 bg-surface px-[3px] text-[10.5px] font-semibold text-ink-strong">{p.v}</span>
-                  <span className="h-2 w-2 rounded-full border-2 border-[#8A1538] bg-white" />
+                  <span className="h-2 w-2 rounded-full border-2 border-[var(--brand)] bg-white" />
                 </div>
               ))}
             </div>
@@ -253,7 +253,7 @@ function SceaiDashboard() {
             <div className="flex flex-col gap-1.5 border-t border-line-subtle pt-2.5">
               <div className="flex justify-between text-[11.5px] text-ink-muted">
                 <span>How they were answered</span>
-                <span className="flex items-center gap-1.5"><span className="w-3 border-t-[1.5px] border-dashed border-[#A8A0A3]" />Previous week · 420</span>
+                <span className="flex items-center gap-1.5"><span className="w-3 border-t-[1.5px] border-dashed border-[var(--border-strong)]" />Previous week · 420</span>
               </div>
               <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-[2px]">
                 {D.routes.map(([l, p, c]) => <span key={l} style={{ width: `${p}%`, background: c }} />)}
@@ -279,15 +279,15 @@ function SceaiDashboard() {
               <span className="text-xs text-ink-muted">median · p95 3.9 s</span>
             </div>
             <svg viewBox="0 0 200 64" preserveAspectRatio="none" className="block h-16 w-full">
-              <line x1="0" y1="10" x2="200" y2="10" stroke="#C0352B" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+              <line x1="0" y1="10" x2="200" y2="10" stroke="var(--danger)" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               <path d={TC.band} fill="rgba(138,21,56,.10)" />
               <polyline points={TC.p95} fill="none" stroke="#D08AA0" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-              <polyline points={TC.p50} fill="none" stroke="#8A1538" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+              <polyline points={TC.p50} fill="none" stroke="var(--brand)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
             </svg>
             <div className="flex gap-3 text-[11px] text-ink-muted">
-              <span className="flex items-center gap-[5px]"><span className="h-0.5 w-3 bg-[#8A1538]" />Median</span>
+              <span className="flex items-center gap-[5px]"><span className="h-0.5 w-3 bg-[var(--brand)]" />Median</span>
               <span className="flex items-center gap-[5px]"><span className="h-0.5 w-3 bg-[#D08AA0]" />p95</span>
-              <span className="flex items-center gap-[5px]"><span className="w-3 border-t border-dashed border-[#C0352B]" />Target</span>
+              <span className="flex items-center gap-[5px]"><span className="w-3 border-t border-dashed border-[var(--danger)]" />Target</span>
             </div>
           </div>
 
@@ -296,9 +296,9 @@ function SceaiDashboard() {
             <div className="flex items-center gap-3.5">
               <div className="relative h-[66px] w-[120px] flex-none">
                 <svg viewBox="0 0 120 66" className="block h-[66px] w-[120px]">
-                  <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="#F0ECEA" strokeWidth="12" />
-                  <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="#C0352B" strokeWidth="12" strokeDasharray="157.1 157.1" />
-                  <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="#1E7B4F" strokeWidth="12" strokeDasharray={gauge} />
+                  <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="var(--surface-hover)" strokeWidth="12" />
+                  <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="var(--danger)" strokeWidth="12" strokeDasharray="157.1 157.1" />
+                  <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="var(--success)" strokeWidth="12" strokeDasharray={gauge} />
                 </svg>
                 <div className="absolute inset-x-0 bottom-0 text-center leading-none">
                   <div className="text-xl font-semibold text-ink-strong">92%</div>
@@ -306,8 +306,8 @@ function SceaiDashboard() {
                 </div>
               </div>
               <div className="min-w-0 text-xs leading-[1.7]">
-                <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-[#1E7B4F]" />86 helpful</div>
-                <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-[#C0352B]" />7 not helpful</div>
+                <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-[var(--success)]" />86 helpful</div>
+                <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-[var(--danger)]" />7 not helpful</div>
                 <div className="text-[11.5px] text-success-fg">+2 pp vs last week</div>
               </div>
             </div>
@@ -319,7 +319,7 @@ function SceaiDashboard() {
               {D.fbWhy.map(([l, n]) => (
                 <div key={l} className="grid items-center gap-2 text-xs" style={{ gridTemplateColumns: 'minmax(0,1fr) 54px 12px' }}>
                   <span className="truncate text-ink-body">{l}</span>
-                  <div className="flex gap-0.5">{Array.from({ length: n }, (_, i) => <span key={i} className="h-2 w-2 rounded-[2px] bg-[#C0352B]" />)}</div>
+                  <div className="flex gap-0.5">{Array.from({ length: n }, (_, i) => <span key={i} className="h-2 w-2 rounded-[2px] bg-[var(--danger)]" />)}</div>
                   <span className="text-right font-mono">{n}</span>
                 </div>
               ))}
@@ -330,12 +330,12 @@ function SceaiDashboard() {
             <div className="text-[12.5px] font-medium text-ink-body">Language</div>
             <div className="flex items-center gap-3.5">
               <svg viewBox="0 0 88 88" className="h-[88px] w-[88px] flex-none -rotate-90">
-                <circle cx="44" cy="44" r="36" fill="none" stroke="#8A1538" strokeWidth="10" />
-                <circle cx="44" cy="44" r="36" fill="none" stroke="#C8B49A" strokeWidth="10" strokeDasharray={lang} />
+                <circle cx="44" cy="44" r="36" fill="none" stroke="var(--brand)" strokeWidth="10" />
+                <circle cx="44" cy="44" r="36" fill="none" stroke="var(--sand)" strokeWidth="10" strokeDasharray={lang} />
               </svg>
               <div className="text-xs leading-[1.7]">
-                <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-[#8A1538]" />English <b className="text-ink-strong">62%</b></div>
-                <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-[#C8B49A]" />Arabic <b className="text-ink-strong">38%</b></div>
+                <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-[var(--brand)]" />English <b className="text-ink-strong">62%</b></div>
+                <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-[2px] bg-[var(--sand)]" />Arabic <b className="text-ink-strong">38%</b></div>
                 <div className="text-[11.5px] text-success-fg">Arabic +4 pp</div>
               </div>
             </div>

@@ -61,6 +61,6 @@ export function StatusPill({ status, label, className }: { status: Status; label
 
 /** Small coloured health dot used on tiles, nodes and lists. */
 export function HealthDot({ tone, className }: { tone: 'ok' | 'warn' | 'bad' | 'idle'; className?: string }) {
-  const c = { ok: 'var(--success)', warn: 'var(--warning)', bad: 'var(--danger)', idle: '#A8A0A3' }[tone];
+  const c = { ok: 'var(--success)', warn: 'var(--warning)', bad: 'var(--danger)', idle: 'var(--border-strong)' }[tone];
   return <span className={cn('inline-block h-[7px] w-[7px] flex-none rounded-full', className)} style={{ background: c }} />;
 }

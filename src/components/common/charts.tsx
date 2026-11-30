@@ -31,9 +31,9 @@ export function HalfGauge({ good, total, label, sub = 'helpful', size = 120 }: {
   return (
     <div className="relative flex-none" style={{ width: size, height: size * 0.55 }}>
       <svg viewBox="0 0 120 66" style={{ width: size, height: size * 0.55 }} className="block">
-        <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="#F0ECEA" strokeWidth={12} />
-        <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="#C0352B" strokeWidth={12} />
-        <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="#1E7B4F" strokeWidth={12} strokeDasharray={`${g.toFixed(1)} ${len.toFixed(1)}`} />
+        <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="var(--surface-hover)" strokeWidth={12} />
+        <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="var(--danger)" strokeWidth={12} />
+        <path d="M10,60 A50,50 0 0 1 110,60" fill="none" stroke="var(--success)" strokeWidth={12} strokeDasharray={`${g.toFixed(1)} ${len.toFixed(1)}`} />
       </svg>
       <div className="absolute inset-x-0 bottom-0 text-center leading-none">
         <div className="text-xl font-semibold text-ink-strong">{label}</div>
@@ -44,7 +44,7 @@ export function HalfGauge({ good, total, label, sub = 'helpful', size = 120 }: {
 }
 
 /** Two-part ring donut (e.g. EN 62% maroon / AR 38% sand). */
-export function Ring({ pct, a = '#8A1538', b = '#C8B49A', size = 88 }: { pct: number; a?: string; b?: string; size?: number }) {
+export function Ring({ pct, a = 'var(--brand)', b = 'var(--sand)', size = 88 }: { pct: number; a?: string; b?: string; size?: number }) {
   const c = 2 * Math.PI * 36;
   const bLen = (1 - pct / 100) * c;
   return (

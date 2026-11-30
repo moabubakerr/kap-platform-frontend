@@ -87,8 +87,8 @@ export function MapDrawer({
             width: 36,
             height: 36,
             borderRadius: ai ? '50%' : t === 'code' ? 2 : 6,
-            background: ai ? '#F6E8EC' : t === 'model' ? 'var(--sand-tint)' : 'var(--surface-sunken)',
-            color: ai ? '#8A1538' : t === 'model' ? 'var(--sand-ink)' : 'var(--text-muted)',
+            background: ai ? 'var(--brand-tint)' : t === 'model' ? 'var(--sand-tint)' : 'var(--surface-sunken)',
+            color: ai ? 'var(--brand)' : t === 'model' ? 'var(--sand-ink)' : 'var(--text-muted)',
             display: 'grid',
             placeItems: 'center',
             flex: 'none',
@@ -134,8 +134,8 @@ export function MapDrawer({
             <span style={{ fontWeight: 400 }}>{rangeLabel}</span>
           </div>
           <svg viewBox="0 0 300 48" preserveAspectRatio="none" style={{ width: '100%', height: 48, display: 'block' }} aria-hidden>
-            <polyline points={sparkPoints(node.id)} fill="none" stroke="#8A1538" strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
-            <line x1={0} y1={47} x2={300} y2={47} stroke="#E4DFDD" />
+            <polyline points={sparkPoints(node.id)} fill="none" stroke="var(--brand)" strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
+            <line x1={0} y1={47} x2={300} y2={47} stroke="var(--border-subtle)" />
           </svg>
         </div>
 

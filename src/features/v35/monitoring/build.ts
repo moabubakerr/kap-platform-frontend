@@ -61,7 +61,7 @@ export function jobsScreen(jobs: Job[], f: JobFilters, setF: (f: JobFilters) => 
   const ok = jobs.filter((j) => j.status === 'succeeded').length;
   const stats: Section = {
     stats: [
-      { k: 'Executions · 7 d', v: String(jobs.length), c: '#8C8487' },
+      { k: 'Executions · 7 d', v: String(jobs.length), c: 'var(--neutral-500)' },
       { k: 'Succeeded', v: `${Math.round((ok / Math.max(jobs.length, 1)) * 100)}%`, c: 'var(--success)' },
       { k: 'Failed', v: String(jobs.filter((j) => j.status === 'failed').length), c: 'var(--danger)' },
       { k: 'Running', v: String(jobs.filter((j) => j.status === 'running' || j.status === 'queued').length), c: 'var(--info)' },

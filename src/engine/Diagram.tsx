@@ -8,7 +8,7 @@ import type { DiagramEdge, DiagramNode, DiagramSpec } from './types';
 const TONE: Record<NonNullable<DiagramNode['tone']>, [string, string, string, string, string]> = {
   base: ['var(--surface-card)', 'var(--border-strong)', 'var(--text-strong)', 'var(--text-muted)', ''],
   brand: ['var(--brand-tint)', 'var(--brand)', 'var(--brand)', 'var(--text-muted)', ''],
-  out: ['var(--teal-tint)', '#0F766E', '#0F766E', 'var(--text-muted)', ''],
+  out: ['var(--teal-tint)', 'var(--teal)', 'var(--teal)', 'var(--text-muted)', ''],
   off: ['var(--surface-sunken)', 'var(--border-default)', 'var(--text-subtle)', 'var(--text-subtle)', '4 3'],
   ref: ['var(--surface-card)', 'var(--border-strong)', 'var(--text-body)', 'var(--text-muted)', '5 4'],
   ok: ['var(--success-bg)', 'var(--success)', 'var(--success-fg)', 'var(--success-fg)', ''],

@@ -68,7 +68,7 @@ export default function CatalogueEntryPage() {
       <Page className="gap-4">
         {back}
         <div className="flex flex-wrap items-start gap-3.5">
-          <IconTile size={48} bg="#F6E8EC" fg="#8A1538">
+          <IconTile size={48} bg="var(--brand-tint)" fg="var(--brand)">
             <BookOpen size={22} strokeWidth={1.75} />
           </IconTile>
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5">
@@ -186,8 +186,8 @@ export default function CatalogueEntryPage() {
                     </span>
                   </div>
                   <div className="flex h-2 gap-0.5 overflow-hidden rounded-[2px]">
-                    <span style={{ width: `${ind.direct}%`, background: '#8A1538' }} />
-                    <span style={{ width: `${ind.picker}%`, background: '#B7791F' }} />
+                    <span style={{ width: `${ind.direct}%`, background: 'var(--brand)' }} />
+                    <span style={{ width: `${ind.picker}%`, background: 'var(--warning)' }} />
                   </div>
                 </div>
                 <div className="text-xs font-semibold text-ink-muted">Top questions</div>

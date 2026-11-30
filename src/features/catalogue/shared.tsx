@@ -62,12 +62,12 @@ export function ChartLegend({ hasTarget }: { hasTarget: boolean }) {
   return (
     <div className="flex gap-3.5 text-xs text-ink-muted">
       <span className="flex items-center gap-1.5">
-        <span className="h-[2.5px] w-4" style={{ background: '#8A1538' }} />
+        <span className="h-[2.5px] w-4" style={{ background: 'var(--brand)' }} />
         Actual
       </span>
       {hasTarget ? (
         <span className="flex items-center gap-1.5">
-          <span className="h-0 w-4" style={{ borderTop: '2px dashed #C8B49A' }} />
+          <span className="h-0 w-4" style={{ borderTop: '2px dashed var(--sand)' }} />
           Target
         </span>
       ) : (
@@ -100,11 +100,11 @@ export function ActualTargetChart({ series }: { series: IndicatorSeries }) {
     <div className="mt-2 h-[220px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-          <CartesianGrid vertical={false} stroke="#E4DFDD" />
-          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#766E71' }} interval={0} padding={{ left: 20, right: 20 }} />
-          <YAxis domain={[lo, hi]} ticks={ticks} tickFormatter={tickFmt} axisLine={false} tickLine={false} width={48} tick={{ fontSize: 11, fill: '#766E71' }} />
+          <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--text-subtle)' }} interval={0} padding={{ left: 20, right: 20 }} />
+          <YAxis domain={[lo, hi]} ticks={ticks} tickFormatter={tickFmt} axisLine={false} tickLine={false} width={48} tick={{ fontSize: 11, fill: 'var(--text-subtle)' }} />
           <Tooltip
-            cursor={{ stroke: '#E4DFDD' }}
+            cursor={{ stroke: 'var(--border-subtle)' }}
             content={({ active, payload, label }) =>
               active && payload?.length ? (
                 <div className="rounded-card border border-line-subtle bg-surface px-2.5 py-1.5 text-xs shadow-sm">
@@ -119,14 +119,14 @@ export function ActualTargetChart({ series }: { series: IndicatorSeries }) {
               ) : null
             }
           />
-          {target && <Line type="linear" dataKey="target" stroke="#C8B49A" strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} isAnimationActive={false} />}
+          {target && <Line type="linear" dataKey="target" stroke="var(--sand)" strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} isAnimationActive={false} />}
           <Line
             type="linear"
             dataKey="actual"
-            stroke="#8A1538"
+            stroke="var(--brand)"
             strokeWidth={2.5}
-            dot={{ r: 4, fill: '#fff', stroke: '#8A1538', strokeWidth: 2 }}
-            activeDot={{ r: 5, fill: '#8A1538', stroke: '#fff', strokeWidth: 2 }}
+            dot={{ r: 4, fill: '#fff', stroke: 'var(--brand)', strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: 'var(--brand)', stroke: '#fff', strokeWidth: 2 }}
             isAnimationActive={false}
           />
         </LineChart>

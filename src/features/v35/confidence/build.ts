@@ -142,7 +142,7 @@ export function confovScreen(c: ConfCtx): ScreenModel {
       {
         stats: [
           { k: 'Grounded answers', v: needEv.length ? `${Math.round((sup / needEv.length) * 100)}%` : '—', c: 'var(--success)' },
-          { k: 'Citation coverage', v: `${citationCoverage(A)}%`, c: '#0F766E' },
+          { k: 'Citation coverage', v: `${citationCoverage(A)}%`, c: 'var(--teal)' },
           { k: 'Flagged answers', v: String(flg.length), c: 'var(--danger)' },
           { k: 'Helpful', v: String(pos), c: 'var(--success)' },
           { k: 'Reported incorrect', v: String(neg), c: 'var(--warning)' },

@@ -183,16 +183,16 @@ export default function PlatformHomePage() {
             <div className="mb-1 text-[12.5px] text-ink-muted">Agent requests over time</div>
             <div className="relative pb-[18px] pl-[34px]">
               {act.grid.map((g) => (
-                <span key={g.y} className="absolute left-0 -translate-y-1/2 text-[10.5px] text-[#766E71]" style={{ top: g.t }}>{g.l}</span>
+                <span key={g.y} className="absolute left-0 -translate-y-1/2 text-[10.5px] text-[var(--text-subtle)]" style={{ top: g.t }}>{g.l}</span>
               ))}
               <svg viewBox="0 0 700 150" preserveAspectRatio="none" className="block h-[170px] w-full">
                 {act.grid.map((g) => <line key={g.y} x1="0" x2="700" y1={g.y} y2={g.y} stroke="#ECE7E5" />)}
-                <path d={act.area} fill="#8A1538" fillOpacity="0.08" />
-                <polyline points={act.line} fill="none" stroke="#8A1538" strokeWidth="2" />
+                <path d={act.area} fill="var(--brand)" fillOpacity="0.08" />
+                <polyline points={act.line} fill="none" stroke="var(--brand)" strokeWidth="2" />
               </svg>
               <div className="absolute bottom-0 left-[34px] right-0 h-4">
                 {act.labels.map((d, i) => (
-                  <span key={i} className="absolute -translate-x-1/2 whitespace-nowrap text-[10.5px] text-[#766E71]" style={{ left: d.x }}>{d.l}</span>
+                  <span key={i} className="absolute -translate-x-1/2 whitespace-nowrap text-[10.5px] text-[var(--text-subtle)]" style={{ left: d.x }}>{d.l}</span>
                 ))}
               </div>
             </div>
@@ -214,7 +214,7 @@ export default function PlatformHomePage() {
                     <td className="px-3 py-[9px] font-medium">{t.n}</td>
                     <td className="px-3 py-[9px] text-right font-mono text-[12.5px]">{t.r}</td>
                     <td className="w-[110px] px-3 py-[9px]">
-                      <span className="block h-1.5 rounded-[3px] bg-surface-sunken"><span className="block h-1.5 rounded-[3px] bg-[#8A1538]" style={{ width: t.w }} /></span>
+                      <span className="block h-1.5 rounded-[3px] bg-surface-sunken"><span className="block h-1.5 rounded-[3px] bg-[var(--brand)]" style={{ width: t.w }} /></span>
                     </td>
                     <td className="px-3 py-[9px] text-right font-mono text-[12.5px]">{t.f}</td>
                   </tr>

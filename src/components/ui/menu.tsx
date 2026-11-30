@@ -43,7 +43,7 @@ export function Tooltip({ content, children, side = 'top' }: { content: React.Re
     <Tip.Root delayDuration={250}>
       <Tip.Trigger asChild>{children}</Tip.Trigger>
       <Tip.Portal>
-        <Tip.Content side={side} sideOffset={6} className="z-[90] max-w-xs rounded-sm bg-[#1F1A1C] px-2 py-1 text-xs text-white shadow-menu">
+        <Tip.Content side={side} sideOffset={6} className="z-[90] max-w-xs rounded-sm bg-[var(--text-strong)] px-2 py-1 text-xs text-white shadow-menu">
           {content}
         </Tip.Content>
       </Tip.Portal>

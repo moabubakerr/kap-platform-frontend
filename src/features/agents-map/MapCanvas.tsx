@@ -37,11 +37,11 @@ export function MapCanvas({
     <div style={{ flex: '999 1 520px', minWidth: 0, position: 'relative', height: VIEW_H, overflow: 'auto', background: '#FCFBFA' }}>
       <div style={{ position: 'relative', width: CANVAS_W, height: geom.h, zoom }}>
         {data.laneBg.map((l) => (
-          <div key={l.x} style={{ position: 'absolute', left: l.x, top: 0, width: l.w, height: '100%', background: l.bg, borderRight: '1px solid #F0ECEA' }} />
+          <div key={l.x} style={{ position: 'absolute', left: l.x, top: 0, width: l.w, height: '100%', background: l.bg, borderRight: '1px solid var(--surface-hover)' }} />
         ))}
 
         {/* Platform boundary between Channels and Queue */}
-        <div style={{ position: 'absolute', left: 226, top: 0, width: 0, height: '100%', borderLeft: '1.5px dashed #A8A0A3' }} />
+        <div style={{ position: 'absolute', left: 226, top: 0, width: 0, height: '100%', borderLeft: '1.5px dashed var(--border-strong)' }} />
         <div
           style={{
             position: 'absolute',
@@ -136,7 +136,7 @@ export function MapCanvas({
                   padding: '10px 12px',
                   background: 'var(--surface-card)',
                   border: '1px solid var(--border-subtle)',
-                  borderLeft: '3px solid #A8A0A3',
+                  borderLeft: '3px solid var(--border-strong)',
                   borderRadius: 6,
                   opacity: 0.65,
                 }}

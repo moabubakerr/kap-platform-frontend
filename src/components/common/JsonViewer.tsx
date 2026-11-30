@@ -14,13 +14,13 @@ function tokenize(json: string) {
     if (m.index > last) out.push(json.slice(last, m.index));
     if (m[1]) {
       out.push(
-        <span key={k++} style={{ color: m[2] ? '#8A1538' : '#0F766E' }}>
+        <span key={k++} style={{ color: m[2] ? 'var(--brand)' : 'var(--teal)' }}>
           {m[1]}
         </span>,
       );
       if (m[2]) out.push(<span key={k++} className="text-ink-subtle">{m[2]}</span>);
-    } else if (m[3]) out.push(<span key={k++} style={{ color: '#B7791F' }}>{m[3]}</span>);
-    else if (m[4]) out.push(<span key={k++} style={{ color: '#2B6CB0' }}>{m[4]}</span>);
+    } else if (m[3]) out.push(<span key={k++} style={{ color: 'var(--warning)' }}>{m[3]}</span>);
+    else if (m[4]) out.push(<span key={k++} style={{ color: 'var(--info)' }}>{m[4]}</span>);
     else if (m[5]) out.push(<span key={k++} className="text-ink-subtle">{m[5]}</span>);
     last = re.lastIndex;
   }

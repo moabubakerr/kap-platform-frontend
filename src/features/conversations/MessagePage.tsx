@@ -258,7 +258,7 @@ function PipelineTrace({ m }: { m: ChatMessage }) {
                 <span className="flex min-w-0 items-center gap-[7px]">
                   <span
                     className="grid h-5 w-5 flex-none place-items-center"
-                    style={{ borderRadius: ai ? '50%' : 2, background: ai ? '#F6E8EC' : '#E4DFDD', color: ai ? '#8A1538' : 'var(--text-muted)' }}
+                    style={{ borderRadius: ai ? '50%' : 2, background: ai ? 'var(--brand-tint)' : 'var(--border-subtle)', color: ai ? 'var(--brand)' : 'var(--text-muted)' }}
                   >
                     {ai ? <AiMark size={12} /> : <Cog size={12} />}
                   </span>
@@ -267,7 +267,7 @@ function PipelineTrace({ m }: { m: ChatMessage }) {
                 <div className="relative h-4">
                   <div
                     className="absolute bottom-0 top-0 min-w-[3px] rounded-sm"
-                    style={{ left: `${((g.startS / T) * 100).toFixed(2)}%`, width: `${((g.durS / T) * 100).toFixed(2)}%`, background: g.failed ? 'var(--danger)' : ai ? '#8A1538' : '#8C8487' }}
+                    style={{ left: `${((g.startS / T) * 100).toFixed(2)}%`, width: `${((g.durS / T) * 100).toFixed(2)}%`, background: g.failed ? 'var(--danger)' : ai ? 'var(--brand)' : 'var(--neutral-500)' }}
                   />
                 </div>
                 <span className="text-right font-mono text-xs">{fmtStage(g.durS)}</span>

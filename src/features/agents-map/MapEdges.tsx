@@ -1,8 +1,8 @@
 import type { MapEdge } from '@/mocks/agentsMap';
 import { CANVAS_W } from './mapState';
 
-const MAROON = '#8A1538';
-const TEAL = '#0F766E';
+const MAROON = 'var(--brand)';
+const TEAL = 'var(--teal)';
 
 /**
  * SVG edges. Live: active edges maroon (teal for Oxford) with travelling
@@ -30,7 +30,7 @@ export function MapEdges({
         const fb = (e.from === 'resolver' && e.to === 'picker') || (e.from === 'verifier' && e.to === 'template');
         const ext = e.to === 'oxmcp' || e.from === 'oxmcp';
         const w = live ? (on ? 2.5 : 1.5) : e.width;
-        const c = live ? (on ? (ext ? TEAL : MAROON) : '#CFC8C6') : fb ? '#B7791F' : ext ? '#C0352B' : '#A8A0A3';
+        const c = live ? (on ? (ext ? TEAL : MAROON) : '#CFC8C6') : fb ? 'var(--warning)' : ext ? 'var(--danger)' : 'var(--border-strong)';
         const dur = (1.2 + (e.d.length % 5) * 0.15).toFixed(2) + 's';
         return (
           <g key={`${e.from}-${e.to}`}>

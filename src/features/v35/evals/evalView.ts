@@ -89,15 +89,15 @@ export function judgeLine(j: EvalResult['judge']): string {
 export function summaryStats(s: EvalSummary | null, judged: boolean): { k: string; v: string; c: string }[] {
   if (!s) return [];
   return [
-    { k: 'Pass rate', v: pct(s.pass_rate), c: s.pass_rate == null ? '#8C8487' : s.pass_rate >= 0.8 ? 'var(--success)' : s.pass_rate >= 0.5 ? 'var(--warning)' : 'var(--danger)' },
+    { k: 'Pass rate', v: pct(s.pass_rate), c: s.pass_rate == null ? 'var(--neutral-500)' : s.pass_rate >= 0.8 ? 'var(--success)' : s.pass_rate >= 0.5 ? 'var(--warning)' : 'var(--danger)' },
     { k: 'Passed', v: `${s.passed} / ${s.total}`, c: 'var(--success)' },
     // a wrong answer is the agent's; an error (time limit, KAP failure) is the run's
     { k: 'Wrong answers', v: String(s.failed), c: 'var(--danger)' },
     { k: 'Errors', v: String(s.errors), c: 'var(--warning)' },
     { k: 'Facts found', v: s.checks_total ? `${s.checks_passed} / ${s.checks_total}` : '—', c: 'var(--brand)' },
     ...(judged ? [{ k: 'Correctness', v: score5(s.correctness), c: 'var(--info)' }, { k: 'Grounding', v: score5(s.grounding), c: 'var(--info)' }] : []),
-    { k: 'Latency p95', v: fmtMs(s.latency_ms_p95), c: '#8C8487' },
-    { k: 'Tokens', v: fmtTokens(s.tokens_total), c: '#8C8487' },
+    { k: 'Latency p95', v: fmtMs(s.latency_ms_p95), c: 'var(--neutral-500)' },
+    { k: 'Tokens', v: fmtTokens(s.tokens_total), c: 'var(--neutral-500)' },
   ];
 }
 

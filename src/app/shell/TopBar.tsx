@@ -82,7 +82,7 @@ export function TopBar({ scope, project, collapsed, onToggleSidebar, onOpenPalet
           {pa && (
             <>
               <MenuLabel>Platform</MenuLabel>
-              <ScopeRow ini="KAP" ibg="#1F1A1C" ifg="#fff" name="KAP platform" desc="Shared runtime, model serving, queues · AI team" on={scope === 'platform'} onSelect={() => nav('/platform')} />
+              <ScopeRow ini="KAP" ibg="var(--text-strong)" ifg="#fff" name="KAP platform" desc="Shared runtime, model serving, queues · AI team" on={scope === 'platform'} onSelect={() => nav('/platform')} />
             </>
           )}
           {tenantRows.map((p, i) => (
@@ -90,8 +90,8 @@ export function TopBar({ scope, project, collapsed, onToggleSidebar, onOpenPalet
               {p.key === 'default' ? <MenuLabel>System · internal</MenuLabel> : i === 0 && <MenuLabel>{pa ? 'Tenants on KAP' : 'Your tenants'}</MenuLabel>}
               <ScopeRow
                 ini={p.initials}
-                ibg={p.key === 'sceai' ? '#F6E8EC' : 'var(--surface-sunken)'}
-                ifg={p.key === 'sceai' ? '#8A1538' : 'var(--text-body)'}
+                ibg={p.key === 'sceai' ? 'var(--brand-tint)' : 'var(--surface-sunken)'}
+                ifg={p.key === 'sceai' ? 'var(--brand)' : 'var(--text-body)'}
                 name={p.name}
                 desc={p.description}
                 on={scope === 'project' && project?.key === p.key}
@@ -144,7 +144,7 @@ export function TopBar({ scope, project, collapsed, onToggleSidebar, onOpenPalet
         <MenuTrigger asChild>
           <button className={cn(iconBtn, 'relative')} title="Notifications" aria-label="Notifications">
             <Bell size={18} strokeWidth={1.75} />
-            <span className="absolute right-[3px] top-1 grid h-4 min-w-4 place-items-center rounded-lg bg-sand px-1 text-[10px] font-bold text-[#3A2A12] shadow-[0_0_0_2px_#6B0F2B]">4</span>
+            <span className="absolute right-[3px] top-1 grid h-4 min-w-4 place-items-center rounded-lg bg-sand px-1 text-[10px] font-bold text-[#3A2A12] shadow-[0_0_0_2px_var(--brand-strong)]">4</span>
           </button>
         </MenuTrigger>
         <MenuContent align="end" className="w-[380px] p-0">

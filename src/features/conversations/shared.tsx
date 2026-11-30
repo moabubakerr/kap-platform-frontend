@@ -28,7 +28,7 @@ export function NumberedAnswer({ parts }: { parts: MsgPart[] }) {
             <sup className="ml-0.5 text-[10px]">{p.n}</sup>
           </span>
         ) : (
-          <span key={i} className="whitespace-nowrap rounded-card px-[5px] py-px font-semibold" style={{ background: '#F6E8EC', color: '#6B0F2B' }}>
+          <span key={i} className="whitespace-nowrap rounded-card px-[5px] py-px font-semibold" style={{ background: 'var(--brand-tint)', color: 'var(--brand-strong)' }}>
             {p.v}
             <sup className="ml-0.5 text-[10px]">{p.n}</sup>
           </span>

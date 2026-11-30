@@ -19,7 +19,7 @@ export function MapFooter({ live, ticker }: { live: boolean; ticker: TickerItem[
       }}
     >
       <span style={ITEM}>
-        <span style={{ width: 14, height: 14, borderRadius: 4, border: '1px solid var(--border-default)', borderLeft: '3px solid #8A1538', background: '#fff' }} />
+        <span style={{ width: 14, height: 14, borderRadius: 4, border: '1px solid var(--border-default)', borderLeft: '3px solid var(--brand)', background: '#fff' }} />
         AI agent
       </span>
       <span style={ITEM}>
@@ -35,11 +35,11 @@ export function MapFooter({ live, ticker }: { live: boolean; ticker: TickerItem[
         Model
       </span>
       <span style={ITEM}>
-        <span style={{ width: 14, height: 14, borderRadius: 3, border: '1.5px dashed #0F766E', background: 'var(--teal-tint)' }} />
+        <span style={{ width: 14, height: 14, borderRadius: 3, border: '1.5px dashed var(--teal)', background: 'var(--teal-tint)' }} />
         External
       </span>
       <span style={ITEM}>
-        <span style={{ width: 16, borderTop: '2px dashed #A8A0A3' }} />
+        <span style={{ width: 16, borderTop: '2px dashed var(--border-strong)' }} />
         Fallback
       </span>
       <div style={{ flex: 1 }} />

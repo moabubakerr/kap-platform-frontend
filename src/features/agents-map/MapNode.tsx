@@ -17,7 +17,7 @@ export function NodeIcon({ node, size }: { node: Pick<MapNodeT, 'id' | 'type'>; 
   return id === 'api' ? <Terminal size={size} strokeWidth={SW} /> : <MessageSquare size={size} strokeWidth={SW} />;
 }
 
-export const healthColor = (id: string) => (id === 'oxmcp' ? 'var(--warning)' : id === 'template' ? '#A8A0A3' : 'var(--success)');
+export const healthColor = (id: string) => (id === 'oxmcp' ? 'var(--warning)' : id === 'template' ? 'var(--border-strong)' : 'var(--success)');
 
 function tagFor(id: string, t: MapNodeType) {
   if (id === 'picker' || id === 'template') return 'Fallback';
@@ -53,12 +53,12 @@ export function MapNode({
   const tag = tagFor(id, t);
   const fallback = id === 'picker' || id === 'template';
 
-  const baseBorder = selected ? 'var(--brand)' : t === 'model' ? '#C8B49A' : t === 'ext' ? '#0F766E' : 'var(--border-default)';
+  const baseBorder = selected ? 'var(--brand)' : t === 'model' ? 'var(--sand)' : t === 'ext' ? 'var(--teal)' : 'var(--border-default)';
   const bc = hover ? 'var(--brand)' : baseBorder;
   const bs = t === 'ext' ? 'dashed' : 'solid';
   const bg = t === 'code' || t === 'queue' ? 'var(--surface-sunken)' : t === 'model' ? 'var(--sand-tint)' : t === 'ext' ? 'var(--teal-tint)' : 'var(--surface-card)';
-  const ibg = ai ? '#F6E8EC' : t === 'model' || t === 'store' || t === 'ext' ? '#fff' : '#E4DFDD';
-  const ifg = ai ? '#8A1538' : t === 'model' ? 'var(--sand-ink)' : t === 'ext' ? '#0F766E' : 'var(--text-muted)';
+  const ibg = ai ? 'var(--brand-tint)' : t === 'model' || t === 'store' || t === 'ext' ? '#fff' : 'var(--border-subtle)';
+  const ifg = ai ? 'var(--brand)' : t === 'model' ? 'var(--sand-ink)' : t === 'ext' ? 'var(--teal)' : 'var(--text-muted)';
   const shadow = selected ? '0 0 0 2px var(--brand), 0 4px 12px rgba(31,26,28,.08)' : active ? '0 0 0 3px rgba(138,21,56,.10)' : '0 1px 2px rgba(31,26,28,.05)';
   const mc = live && active ? 'var(--brand)' : (id === 'composer' || id === 'verifier') && !live ? 'var(--warning-fg)' : 'var(--text-muted)';
 
@@ -86,7 +86,7 @@ export function MapNode({
         minHeight: h,
         background: bg,
         border: `1px ${bs} ${bc}`,
-        borderLeft: ai ? `4px solid ${hover ? 'var(--brand)' : '#8A1538'}` : `1px ${bs} ${bc}`,
+        borderLeft: ai ? `4px solid ${hover ? 'var(--brand)' : 'var(--brand)'}` : `1px ${bs} ${bc}`,
         borderRadius: ai ? 8 : t === 'code' ? 2 : 8,
         boxShadow: shadow,
         opacity: dim ? 0.3 : 1,
@@ -112,7 +112,7 @@ export function MapNode({
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '0 10px 7px' }}>
         {node.chip && (
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, padding: '1px 6px', borderRadius: 3, background: '#F6E8EC', color: '#6B0F2B' }}>{node.chip}</span>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, padding: '1px 6px', borderRadius: 3, background: 'var(--brand-tint)', color: 'var(--brand-strong)' }}>{node.chip}</span>
         )}
         {tag && (
           <span
@@ -133,7 +133,7 @@ export function MapNode({
         style={{
           marginTop: 'auto',
           padding: '6px 10px',
-          borderTop: '1px solid #F0ECEA',
+          borderTop: '1px solid var(--surface-hover)',
           fontSize: 11,
           color: mc,
           fontWeight: live && active ? 600 : 400,
