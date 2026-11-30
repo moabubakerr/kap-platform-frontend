@@ -142,7 +142,7 @@ describe('KAP write bodies', () => {
     expect(toKapCreate({ ...base, name: 'ab' }).err).toMatch(/Agent name/);
     expect(toKapCreate({ ...base, name: 'bad-name' }).err).toMatch(/Agent name/);
     expect(toKapCreate({ ...base, colls: ['a', 'b', 'c'] }).err).toMatch(/two collections/);
-    expect(toKapCreate({ ...base, timeout_seconds: '5000' }).err).toMatch(/Timeout/);
+    expect(toKapCreate({ ...base, timeout_seconds: '5000' }).err).toMatch(/Time limit per question/);
     expect(toKapCreate({ ...base, max_retries: '1.5' }).err).toMatch(/Job retries/);
     expect(toKapCreate({ ...base, model: '' }).err).toMatch(/model/);
   });
@@ -188,7 +188,7 @@ describe('live forms', () => {
     expect(liveWizardFields(o, STEP.identity, {}).map((f) => ('k' in f ? f.k : f.type))).toEqual(['type', 'name', 'description', 'model']);
     expect(validateLiveStep({ names: ['Intent_Agent'] }, STEP.identity, { name: 'intent_agent', model: 'm' })).toMatch(/exists/);
     expect(validateLiveStep({ names: [] }, STEP.identity, { name: 'new_agent' })).toBe('Choose a model.');
-    expect(validateLiveStep({ names: [] }, STEP.limits, { name: 'x', timeout_seconds: '0' })).toMatch(/Timeout/);
+    expect(validateLiveStep({ names: [] }, STEP.limits, { name: 'x', timeout_seconds: '0' })).toMatch(/Time limit per question/);
     expect(validateLiveStep({ names: [] }, STEP.knowledge, { colls: ['a', 'b', 'c'] })).toMatch(/two/);
     // a tool name never used on the tenant is flagged before KAP rejects it
     const notes = liveWizardFields(o, STEP.knowledge, { colls: [], tools: [], toolsX: 'find_indicator_x' }).filter((f) => f.type === 'note');

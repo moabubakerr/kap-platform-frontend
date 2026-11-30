@@ -7,6 +7,7 @@ import { act, cell, fr, kv, statusPill } from '@/engine/build';
 import type { Filters, PageHead, Row, ScreenModel, Section, TimelineSpan } from '@/engine/types';
 import type { Trace, TraceSpan } from '@/mocks/traces';
 import type { Job } from '@/types';
+import { friendlyError } from '@/lib/friendlyError';
 
 export const MONITOR_TABS = [
   { value: 'jobs', label: 'Jobs' },
@@ -61,31 +62,42 @@ export function jobsScreen(jobs: Job[], f: JobFilters, setF: (f: JobFilters) => 
   const ok = jobs.filter((j) => j.status === 'succeeded').length;
   const stats: Section = {
     stats: [
-      { k: 'Executions · 7 d', v: String(jobs.length), c: 'var(--neutral-500)' },
-      { k: 'Succeeded', v: `${Math.round((ok / Math.max(jobs.length, 1)) * 100)}%`, c: 'var(--success)' },
+      { k: c.live ? 'Questions · 7 days' : 'Executions · 7 d', v: String(jobs.length), c: 'var(--neutral-500)' },
+      { k: c.live ? 'Answered' : 'Succeeded', v: `${Math.round((ok / Math.max(jobs.length, 1)) * 100)}%`, c: 'var(--success)' },
       { k: 'Failed', v: String(jobs.filter((j) => j.status === 'failed').length), c: 'var(--danger)' },
       { k: 'Running', v: String(jobs.filter((j) => j.status === 'running' || j.status === 'queued').length), c: 'var(--info)' },
-      { k: c.live ? 'Traced' : 'Under investigation', v: c.live ? String(jobs.filter((j) => j.traceStatus === 'linked').length) : String(jobs.filter((j) => j.status === 'failed').length), c: c.live ? 'var(--brand)' : 'var(--warning)' },
+      { k: c.live ? 'With step details' : 'Under investigation', v: c.live ? String(jobs.filter((j) => j.traceStatus === 'linked').length) : String(jobs.filter((j) => j.status === 'failed').length), c: c.live ? 'var(--brand)' : 'var(--warning)' },
     ],
   };
   const table: Section = {
     empty: f.q || f.status !== 'Any status' || f.kind !== 'All executions' ? 'No executions match.' : 'No executions yet.',
-    cols: c.live ? ['Job', 'Agent', 'Caller', 'Status', 'Duration', 'Trace', 'Started'] : ['Job', 'Type', 'Agent or workflow', 'Version', 'Caller', 'Status', 'Duration', 'Investigation', 'Started'],
+    // live: the question first, in plain words; the job ID only on hover
+    cols: c.live ? ['Question', 'Agent', 'Asked by', 'Result', 'Took', 'Steps', 'When'] : ['Job', 'Type', 'Agent or workflow', 'Version', 'Caller', 'Status', 'Duration', 'Investigation', 'Started'],
     mode: 'inline',
     rows: rows.map(
       (j): Row => ({
         key: `j:${j.id}`,
-        cells: [
-          cell(short(j.id), { m: true, tip: j.uuid }),
-          ...(c.live ? [] : [cell('Agent')]),
-          cell(j.agent, { sub: j.question.slice(0, 70) + (j.question.length > 70 ? '…' : '') }),
-          ...(c.live ? [] : [cell('v6')]),
-          cell(j.user, { m: true }),
-          cell('', { p: statusPill(STATUS[j.status]), tip: j.reason }),
-          cell(j.duration),
-          cell(c.live ? traceLabel(j) : j.status === 'failed' ? '1 of 4 done' : 'Not started'),
-          cell(j.rel, { tip: j.abs }),
-        ],
+        cells: c.live
+          ? [
+              cell(j.question.slice(0, 90) + (j.question.length > 90 ? '…' : '') || '(no question)', { tip: `Job ${j.uuid}` }),
+              cell(j.agent),
+              cell(j.user),
+              cell('', { p: statusPill(STATUS[j.status]), sub: j.status === 'failed' && j.reason ? friendlyError(j.reason).split('\nDetails:')[0].slice(0, 80) : undefined }),
+              cell(j.duration),
+              cell(traceLabel(j)),
+              cell(j.rel, { tip: j.abs }),
+            ]
+          : [
+              cell(short(j.id), { m: true, tip: j.uuid }),
+              cell('Agent'),
+              cell(j.agent, { sub: j.question.slice(0, 70) + (j.question.length > 70 ? '…' : '') }),
+              cell('v6'),
+              cell(j.user, { m: true }),
+              cell('', { p: statusPill(STATUS[j.status]), tip: j.reason }),
+              cell(j.duration),
+              cell(j.status === 'failed' ? '1 of 4 done' : 'Not started'),
+              cell(j.rel, { tip: j.abs }),
+            ],
         acts: [act('Open', () => c.openRun(j.id))],
         onClick: () => c.openRun(j.id),
       }),
@@ -97,13 +109,13 @@ export function jobsScreen(jobs: Job[], f: JobFilters, setF: (f: JobFilters) => 
 function traceLabel(j: Job) {
   switch (j.traceStatus) {
     case 'linked':
-      return `Linked · ${j.traceCalls} model calls`;
+      return `${j.traceCalls} model ${j.traceCalls === 1 ? 'call' : 'calls'}`;
     case 'pending':
-      return 'Linking…';
+      return 'Collecting…';
     case 'ambiguous':
-      return 'Ambiguous';
+      return 'Unclear';
     default:
-      return 'Not traced';
+      return 'None recorded';
   }
 }
 

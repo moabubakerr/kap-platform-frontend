@@ -51,7 +51,7 @@ const ioF = (o: LiveOpts, cfg: KapAgent['config'] | undefined): FormField[] => [
 ];
 
 const limitsF = (k?: KapAgent): FormField[] =>
-  KAP_LIMITS.map(([key, l, min, max]) => ({ k: key, label: l, type: 'num' as const, val: k && k[key] != null ? String(k[key]) : '', ph: 'KAP default', hint: min + '–' + max + ' · empty = KAP default' }));
+  KAP_LIMITS.map(([key, l, min, max]) => ({ k: key, label: l, type: 'num' as const, val: k && k[key] != null ? String(k[key]) : '', ph: 'Default', hint: min + '–' + max + ' · leave empty for the default' }));
 
 // ---------------------------------------------------------------- create
 /**
@@ -193,7 +193,7 @@ export function systemPromptWizard(k: KapAgent, info: Record<string, CollSearchI
 }
 
 // ---------------------------------------------------------------- edit
-export const EDIT_TITLE: Record<KapEdit, string> = { name: 'Name', description: 'Purpose', system_prompt: 'System prompt', model_ref: 'Model', collections: 'Collections', allowed_tools: 'Allowed tools', limits: 'Execution limits', io: 'Input and output' };
+export const EDIT_TITLE: Record<KapEdit, string> = { name: 'Name', description: 'Purpose', system_prompt: 'Instructions', model_ref: 'Model', collections: 'Knowledge', allowed_tools: 'Tools', limits: 'Limits', io: 'Input and answer format' };
 
 /** Fields of one edit form, prefilled from the KAP agent. */
 export function liveEditFields(k: KapAgent, what: KapEdit, o: LiveOpts): FormField[] {

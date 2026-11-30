@@ -25,14 +25,14 @@ export interface KapAgentConfig {
 
 /** Numeric limits an agent carries (null = KAP default). */
 export const KAP_LIMITS = [
-  ['timeout_seconds', 'Timeout (seconds)', 1, 3600],
-  ['request_limit', 'Model requests per job', 1, 500],
-  ['tool_calls_limit', 'Tool calls per job', 1, 1000],
-  ['max_retries', 'Job retries', 0, 10],
-  ['output_retries', 'Output retries', 0, 10],
-  ['input_tokens_limit', 'Input tokens', 1, 2_000_000],
-  ['output_tokens_limit', 'Output tokens', 1, 500_000],
-  ['total_tokens_limit', 'Total tokens', 1, 2_500_000],
+  ['timeout_seconds', 'Time limit per question (seconds)', 1, 3600],
+  ['request_limit', 'Model calls per question', 1, 500],
+  ['tool_calls_limit', 'Tool calls per question', 1, 1000],
+  ['max_retries', 'Retries when a question fails', 0, 10],
+  ['output_retries', 'Retries for a malformed answer', 0, 10],
+  ['input_tokens_limit', 'Input tokens per question', 1, 2_000_000],
+  ['output_tokens_limit', 'Output tokens per question', 1, 500_000],
+  ['total_tokens_limit', 'Total tokens per question', 1, 2_500_000],
 ] as const;
 export type KapLimitKey = (typeof KAP_LIMITS)[number][0];
 

@@ -11,7 +11,7 @@ import type { AgentsCtx, ListFilters } from './build';
 import { fmtSecs, JOB_ST, KAP_LIMITS, kapOf, relTime, TYPE_L, TYPE_SHORT, type KapEdit, type KapJob, type LiveOpts, type LiveTest } from './fromKap';
 import { stP } from './logic';
 import { friendlyError } from '@/lib/friendlyError';
-import { ENTITY_MODE_L, entityIdFor, needsSearch, SEARCH_TOOL, searchWarnings, type EntityIdChoice } from './searchBlock';
+import { ENTITY_MODE_L, needsSearch, searchWarnings, type EntityIdChoice } from './searchBlock';
 
 export interface AgentsLiveCtx {
   opts: LiveOpts;
@@ -137,7 +137,7 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
   }
 
   if (tab === 'config') {
-    const lim = (key: (typeof KAP_LIMITS)[number][0]) => (K[key] != null ? String(K[key]) : 'KAP default');
+    const lim = (key: (typeof KAP_LIMITS)[number][0]) => (K[key] != null ? String(K[key]) : 'Default');
     const cfg = K.config || {};
     const search = needsSearch(K.allowed_tools || [], K.collections || [], info);
     return [
@@ -146,28 +146,20 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
         form: true,
         title: 'Identity',
         sacts: canDel(c, a.id) ? [act('Delete agent', () => L.a.remove(a))] : [],
-        rows: [fr('Name', K.name, 'Renaming keeps the job history', ed('name', 'Rename')), fr('Purpose', K.description || '—', '', ed('description')), fr('Type', TYPE_L[K.type] ?? K.type, 'Cannot be changed')],
+        rows: [fr('Name', K.name, '', ed('name', 'Rename')), fr('Purpose', K.description || '—', '', ed('description')), fr('Kind', TYPE_L[K.type] ?? K.type)],
       },
       {
         form: true,
         title: 'Instructions and model',
         rows: [
-          fr('System prompt', K.system_prompt_is_set ? 'Set' : 'Not set', 'KAP stores the prompt but never returns it; editing replaces it', ed('system_prompt', K.system_prompt_is_set ? 'Replace' : 'Set')),
+          fr('Instructions', K.system_prompt_is_set ? 'Written' : 'Not written yet', 'Saving new instructions replaces the old ones', ed('system_prompt', K.system_prompt_is_set ? 'Rewrite' : 'Write')),
           fr('Model', K.model_ref, '', ed('model_ref', 'Change')),
-          fr(
-            'Search instructions',
-            search ? 'For ' + K.collections.filter((n) => info[n]?.kind !== 'indicators').join(', ') : 'Not needed',
-            search
-              ? 'The system prompt should pin the ' + SEARCH_TOOL + ' fields. KAP does not return the prompt: use Insert search instructions when you replace it.'
-              : 'Only for agents with a document collection and the ' + SEARCH_TOOL + ' tool',
-            search ? ed('system_prompt', 'Replace prompt') : [],
-          ),
-          fr(
-            'Search entity id',
-            choice.mode === 'fixed' ? choice.value || '(empty)' : ENTITY_MODE_L.group,
-            (choice.mode === 'group' ? 'Uses ' + (K.collections.map((n) => entityIdFor(choice, info[n]?.groups ?? [])).filter(Boolean).join(', ') || 'no group found yet') + ' · ' : '') + 'Kept in this browser only (console setting, not in KAP)',
-            upd ? [act('Change', () => L.a.searchSetting(a))] : [],
-          ),
+          ...(search
+            ? [
+                fr('How it searches documents', 'In the instructions, for ' + K.collections.filter((n) => info[n]?.kind !== 'indicators').join(', '), '', ed('system_prompt', 'Rewrite')),
+                fr('Search filter (advanced)', choice.mode === 'fixed' ? choice.value || '(empty)' : ENTITY_MODE_L.group, '', upd ? [act('Change', () => L.a.searchSetting(a))] : []),
+              ]
+            : []),
         ],
       },
       ...(K.type === 'workflow'
@@ -177,21 +169,18 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
               title: 'Input and output',
               sacts: ed('io'),
               rows: [
-                fr('Input schema', cfg.input_schema_ref || 'None', cfg.input_schema_ref ? 'Every job needs a payload matching it' : 'Jobs take a free-text request'),
-                fr('Output schema', cfg.output_schema_ref || 'None', cfg.output_schema_ref ? 'The answer is structured to this schema' : 'Free-text answer'),
-                fr('Prompt template', cfg.user_prompt || '—', 'Added to each job’s request'),
+                fr('Input format', cfg.input_schema_ref || 'Free text'),
+                fr('Answer format', cfg.output_schema_ref || 'Free text'),
+                fr('Request template', cfg.user_prompt || '—'),
               ],
             } as Section,
           ]
         : []),
       {
         form: true,
-        title: 'Execution limits',
+        title: 'Limits',
         sacts: ed('limits'),
-        rows: KAP_LIMITS.map(([key, l]) => fr(l, lim(key))).concat([
-          fr('Task priority', K.task_priority != null ? String(K.task_priority) : 'System default', 'Not editable here'),
-          fr('Max tasks in flight', K.max_in_flight_tasks != null ? String(K.max_in_flight_tasks) : 'Shared default', 'Not editable here'),
-        ]),
+        rows: KAP_LIMITS.map(([key, l]) => fr(l, lim(key))),
       },
       // knowledge and tools: what the agent can use
       {
