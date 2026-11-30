@@ -471,6 +471,9 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
           { label: 'Name', val: n[2], on: setLbl },
           { label: 'Triggered when', val: np.on || 'Validation fails or a step times out', on: setP('on'), opts: ['Validation fails or a step times out', 'Any step fails', 'A step times out'] },
           { label: 'What happens', val: np.action || FBA[0], on: setP('action'), opts: FBA },
+          ...((np.action || FBA[0]) === FBA[0]
+            ? [{ label: 'Answer text', val: np.text || '', on: setP('text'), area: true, ph: 'Empty: "No answer could be produced for this request. Please try again later or contact the team responsible."' } as Fld]
+            : []),
           { label: 'Notify', val: np.notify || 'Nobody', on: setP('notify'), opts: ['Nobody', 'Workflow owner', 'Agent reviewers'] },
         ];
         if (n[1] === 'entry') pf = [{ label: 'Entry point', val: w.entry, on: null }, { label: 'Input', val: n[3] || 'Request text and caller identity', on: null }];
