@@ -143,7 +143,7 @@ describe('KAP write bodies', () => {
     expect(toKapCreate({ ...base, name: 'bad-name' }).err).toMatch(/Agent name/);
     expect(toKapCreate({ ...base, colls: ['a', 'b', 'c'] }).err).toMatch(/two collections/);
     expect(toKapCreate({ ...base, timeout_seconds: '5000' }).err).toMatch(/Time limit per question/);
-    expect(toKapCreate({ ...base, max_retries: '1.5' }).err).toMatch(/Job retries/);
+    expect(toKapCreate({ ...base, max_retries: '1.5' }).err).toMatch(/Retries when a question fails/);
     expect(toKapCreate({ ...base, model: '' }).err).toMatch(/model/);
   });
 
