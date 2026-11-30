@@ -378,7 +378,7 @@ export function fromTemplate(entry: string, pat: string, agents: string[], o: Te
     fb: o.fb
       ? { on: 'Validation fails or a step times out', action: o.fb, label: o.fb === 'Return a template answer' ? 'Template answer' : 'Fallback handler', node: o.fb === 'Return a template answer' || o.fb === 'Hand over to a human reviewer' }
       : { node: false, action: 'Stop and return an explanation' },
-    limits: { dur: '60 s', steps: '12' },
+    limits: { dur: '5 min', steps: '12' },
     map: [],
     nodes: [],
     edges: [],
@@ -399,7 +399,7 @@ export function blankG(entry: string): WfCfg {
     pos: { in: [24, 160], out: [600, 160] },
     np: {},
     io: { in: ['Request', entry || 'Chat'], out: ['Answer', ''] },
-    limits: { dur: '60 s', steps: '12' },
+    limits: { dur: '5 min', steps: '12' },
     map: [],
     onErr: 'Stop and return an explanation',
     mode: '',

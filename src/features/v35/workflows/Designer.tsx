@@ -438,7 +438,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
         if (n[1] === 'agent') pf = [
           { label: 'Agent', val: n[2], on: setLbl, opts: AGL.includes(n[2]) ? AGL : [n[2], ...AGL] },
           { label: 'Role in this workflow', val: n[3], on: setSub, ph: 'e.g. Resolve the indicator' },
-          { label: 'Timeout', val: np.timeout || '60 s', on: setP('timeout'), opts: ['10 s', '30 s', '60 s', '120 s', '180 s'] },
+          { label: 'Timeout', val: np.timeout || '60 s', on: setP('timeout'), opts: ['10 s', '30 s', '60 s', '120 s', '180 s', '5 min'] },
           { label: 'Retries', val: np.retries || '1', on: setP('retries'), opts: ['0', '1', '2', '3'] },
           { label: 'If the step fails', val: np.onErr || 'Use the failure path', on: setP('onErr'), opts: ['Use the failure path', 'Continue without this result', 'Stop the workflow'] },
         ];
