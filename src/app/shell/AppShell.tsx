@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Outlet, useLocation, useNavigate, useParams, Navigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate, useParams, Navigate } from 'react-router-dom';
 import { ChevronRight, Lock } from 'lucide-react';
 import { TopBar } from './TopBar';
 import { Sidebar } from './Sidebar';
@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Page } from '@/components/common/layout';
 import { useViewAs } from '@/v35/access';
 import { iamStore, platformAdmin } from '@/v35/iam';
-import { allowedPlatform, allowedTenant, groupOf, landingFor, platformScreenByPath, PLATFORM_NAV, TENANT_NAV, tenantScreenByPath, type NavGroup } from '@/v35/screens';
+import { allowedPlatform, allowedTenant, landingFor, platformScreenByPath, PLATFORM_NAV, TENANT_NAV, tenantScreenByPath, type NavGroup } from '@/v35/screens';
 
 type Scope = { kind: 'platform' } | { kind: 'project'; project: Project };
 
@@ -155,20 +155,33 @@ function Breadcrumbs({ scope, base }: { scope: Scope; base: string }) {
   const { pathname } = useLocation();
   const extra = useCrumbExtra();
   const seg = pathname.slice(base.length).replace(/^\//, '').split('/')[0] ?? '';
-  const nav = scope.kind === 'platform' ? PLATFORM_NAV : TENANT_NAV;
   const s = scope.kind === 'platform' ? platformScreenByPath(seg) : tenantScreenByPath(seg);
-  const group = s ? groupOf(nav, s.key) : undefined;
-  const list = ['KAP', ...(scope.kind === 'project' ? [scope.project.name] : []), ...(group ? [group] : []), ...(s ? [s.label] : []), ...extra];
+  // Crumbs link back: home of the scope → list page → the record (when a tab or sub-page is open).
+  const parts = pathname.slice(base.length).split('/').filter(Boolean);
+  const list: { l: string; to?: string }[] = [
+    { l: scope.kind === 'project' ? scope.project.name : 'Platform', to: base },
+    ...(s ? [{ l: s.label, to: `${base}/${s.path}` }] : []),
+    ...extra.map((l, i) => ({ l, to: i === 0 && extra.length > 1 && parts[1] ? `${base}/${parts[0]}/${parts[1]}` : undefined })),
+  ];
   return (
     <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 px-8 pt-3.5 text-[12.5px] text-ink-muted">
-      {list.map((c, i) => (
-        <React.Fragment key={i}>
-          {i > 0 && <ChevronRight size={14} className="opacity-60" />}
-          <span aria-current={i === list.length - 1 ? 'page' : undefined} className={i === list.length - 1 ? 'whitespace-nowrap font-semibold text-ink-strong' : 'whitespace-nowrap'}>
-            {c}
-          </span>
-        </React.Fragment>
-      ))}
+      {list.map((c, i) => {
+        const last = i === list.length - 1;
+        return (
+          <React.Fragment key={i}>
+            {i > 0 && <ChevronRight size={14} className="opacity-60" />}
+            {last || !c.to ? (
+              <span aria-current={last ? 'page' : undefined} className={last ? 'whitespace-nowrap font-semibold text-ink-strong' : 'whitespace-nowrap'}>
+                {c.l}
+              </span>
+            ) : (
+              <Link to={c.to} className="whitespace-nowrap rounded hover:text-brand hover:underline focus-visible:shadow-focus focus-visible:outline-none">
+                {c.l}
+              </Link>
+            )}
+          </React.Fragment>
+        );
+      })}
     </nav>
   );
 }

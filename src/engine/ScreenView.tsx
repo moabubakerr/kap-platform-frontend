@@ -11,7 +11,9 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tabs } from '@/components/ui/tabs';
 import { StatusPill, type Status } from '@/components/ui/status-pill';
-import { EmptyState } from '@/components/common/primitives';
+import { EmptyState, Skeleton } from '@/components/common/primitives';
+import { Tooltip } from '@/components/ui/menu';
+import { isDestructive } from '@/lib/friendlyError';
 import { Diagram } from './Diagram';
 import type { Action, Cell, DsStatus, FilterField, Filters, PageHead, Row, ScreenModel, Section } from './types';
 
@@ -21,8 +23,10 @@ export function DsPill({ p }: { p: [DsStatus, string] }) {
   return <StatusPill status={DS_TO_STATUS[p[0]] ?? 'draft'} label={p[1]} />;
 }
 
+const danger = (a: Action) => a.v === 'danger' || (a.v !== 'primary' && isDestructive(a.l));
+
 function ActButton({ a, size = 'sm' }: { a: Action; size?: 'sm' | 'xs' }) {
-  const variant = a.v === 'secondary' ? 'secondary' : a.v === 'ghost' ? 'ghost' : a.v === 'danger' ? 'danger' : a.v === 'primary' ? 'primary' : 'outline';
+  const variant = danger(a) ? 'danger' : a.v === 'secondary' ? 'secondary' : a.v === 'ghost' ? 'ghost' : a.v === 'primary' ? 'primary' : 'outline';
   return (
     <Button size={size} variant={variant} onClick={a.f}>
       {a.l}
@@ -38,15 +42,40 @@ function LinkAct({ a }: { a: Action }) {
         e.stopPropagation();
         a.f();
       }}
-      className="ml-3 inline-block rounded px-1 py-0.5 text-[12.5px] font-medium text-brand hover:bg-brand-tint"
+      className={cn('ml-3 inline-block rounded px-1 py-0.5 text-[12.5px] font-medium', danger(a) ? 'text-danger-fg hover:bg-danger-bg' : 'text-brand hover:bg-brand-tint')}
     >
       {a.l}
     </button>
   );
 }
 
+/** An info icon whose text shows on hover and on keyboard focus. */
+function TipIcon({ text }: { text: string }) {
+  return (
+    <Tooltip content={text}>
+      <button type="button" aria-label={text} className="inline-flex cursor-help rounded text-ink-muted focus-visible:shadow-focus">
+        <Info size={15} />
+      </button>
+    </Tooltip>
+  );
+}
+
+/** Enter / Space on a focusable row or line runs its click. */
+const keyActivate = (f?: () => void) =>
+  f
+    ? (e: React.KeyboardEvent) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          f();
+        }
+      }
+    : undefined;
+
 // ------------------------------------------------------------------ header
-export function PageHeadView({ head }: { head: PageHead }) {
+export function PageHeadView({ head: h }: { head: PageHead }) {
+  // "Back to …" repeats the breadcrumb (which links back); keep the header for real actions.
+  const head = { ...h, acts: h.acts?.filter((a) => !/^back to\b/i.test(a.l)) };
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -172,7 +201,7 @@ function DetailsPanel({ r, onClose }: { r: Row; onClose: () => void }) {
         <Dialog.Content aria-describedby={undefined} className="fixed left-1/2 top-1/2 z-[81] flex max-h-[calc(100vh-64px)] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg bg-surface shadow-xl outline-none" style={{ width }}>
           <div className="flex items-start justify-between gap-3 border-b border-line-subtle px-5 py-4">
             <div>
-              <Dialog.Title className="font-mono text-[17px] font-semibold text-ink-strong">{r.cells[0]?.v}</Dialog.Title>
+              <Dialog.Title className={cn('text-[17px] font-semibold text-ink-strong', r.cells[0]?.m && 'font-mono')}>{r.cells[0]?.v}</Dialog.Title>
               {r.cells[0]?.sub && <div className="text-[12.5px] text-ink-muted">{r.cells[0].sub}</div>}
             </div>
             <button type="button" aria-label="Close details" onClick={onClose} className="flex rounded p-1 text-ink-muted hover:text-ink-strong">
@@ -221,7 +250,7 @@ function DetailsPanel({ r, onClose }: { r: Row; onClose: () => void }) {
           </div>
           <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle px-5 py-3">
             {r.acts?.map((a) => <ActButton key={a.l} a={a} />)}
-            <Button size="sm" variant="outline" onClick={onClose}>
+            <Button size="sm" variant="quiet" onClick={onClose}>
               Close
             </Button>
           </div>
@@ -231,14 +260,19 @@ function DetailsPanel({ r, onClose }: { r: Row; onClose: () => void }) {
   );
 }
 
-function TableSection({ s }: { s: Section }) {
+/** Search/filters of the page, so an empty table can say "no match" and offer to clear them. */
+type Filtered = { clear: () => void } | null;
+
+function TableSection({ s, filtered }: { s: Section; filtered: Filtered }) {
   const [open, setOpen] = React.useState<string | null>(s.openKey ?? null);
   React.useEffect(() => {
     if (s.openKey) setOpen(s.openKey);
   }, [s.openKey]);
   const rows = s.rows ?? [];
   const panel = (s.mode ?? (rows.some(hasDetails) ? 'panel' : 'inline')) === 'panel';
-  const inActs = (r: Row) => (panel && hasDetails(r) ? (r.quick ?? []) : [...(r.acts ?? []), ...(r.quick ?? [])]);
+  // An "Open" action repeats the row click: keep the row click only.
+  const inActs = (r: Row) => (panel && hasDetails(r) ? (r.quick ?? []) : [...(r.acts ?? []), ...(r.quick ?? [])].filter((a) => !(r.onClick && a.l === 'Open')));
+  const loading = !rows.length && (s.loading || /^loading\b/i.test(s.empty ?? ''));
   const anyActs = rows.some((r) => inActs(r).length || r.lockTip);
   const anyDet = panel && rows.some(hasDetails);
   const openRow = rows.find((r) => r.key === open);
@@ -268,7 +302,9 @@ function TableSection({ s }: { s: Section }) {
               <tr
                 key={r.key}
                 onClick={click}
-                className={cn('border-t border-line-subtle hover:bg-surface-hover', click && 'cursor-pointer', open === r.key && 'bg-brand-tint')}
+                tabIndex={click ? 0 : undefined}
+                onKeyDown={keyActivate(click)}
+                className={cn('border-t border-line-subtle hover:bg-surface-hover', click && 'cursor-pointer focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:[box-shadow:inset_3px_0_0_var(--brand)]', open === r.key && 'bg-brand-tint')}
                 style={open === r.key ? { boxShadow: 'inset 3px 0 0 var(--brand)' } : undefined}
               >
                 {r.cells.map((c, i) => (
@@ -303,7 +339,23 @@ function TableSection({ s }: { s: Section }) {
           })}
         </tbody>
       </table>
-      {!rows.length && <div className="p-7 text-center text-ink-muted">{s.empty ?? 'Nothing here yet.'}</div>}
+      {loading && (
+        <div className="flex flex-col gap-2.5 p-4" aria-busy="true" aria-label={s.empty || 'Loading'}>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-5 w-full" />
+          ))}
+        </div>
+      )}
+      {!rows.length && !loading && (
+        <div className="flex flex-col items-center gap-2.5 p-7 text-center text-ink-muted">
+          {filtered ? 'Nothing matches your search or filters.' : (s.empty ?? 'Nothing here yet.')}
+          {filtered && (
+            <Button size="xs" variant="quiet" onClick={filtered.clear}>
+              Clear search and filters
+            </Button>
+          )}
+        </div>
+      )}
       {openRow && <DetailsPanel r={openRow} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -316,11 +368,7 @@ function FormSection({ s }: { s: Section }) {
         <div key={r.key} className={cn('grid items-center gap-4 px-4 py-3 text-[13.5px]', i > 0 && 'border-t border-line-subtle')} style={{ gridTemplateColumns: 'minmax(200px,300px) minmax(0,1fr) auto' }}>
           <div className="flex items-center gap-1.5 font-medium text-ink-strong">
             {r.cells[0]?.v}
-            {r.cells[0]?.tip && (
-              <span title={r.cells[0].tip} className="inline-flex cursor-help text-ink-muted">
-                <Info size={15} />
-              </span>
-            )}
+            {r.cells[0]?.tip && <TipIcon text={r.cells[0].tip} />}
           </div>
           <div className="min-w-0">
             {r.cells[1]?.p ? <DsPill p={r.cells[1].p} /> : <div className="break-words text-ink-body">{r.cells[1]?.v}</div>}
@@ -365,7 +413,11 @@ function Timeline({ spans }: { spans: NonNullable<Section['tl']> }) {
         <div
           key={i}
           onClick={t.onClick}
-          className={cn('grid items-center gap-3.5 border-t border-line-subtle px-3.5 py-[7px] text-[12.5px] first:border-t-0', t.onClick && 'cursor-pointer hover:bg-surface-hover', t.selected && 'bg-brand-tint')}
+          role={t.onClick ? 'button' : undefined}
+          tabIndex={t.onClick ? 0 : undefined}
+          aria-pressed={t.onClick ? !!t.selected : undefined}
+          onKeyDown={keyActivate(t.onClick)}
+          className={cn('grid items-center gap-3.5 border-t border-line-subtle px-3.5 py-[7px] text-[12.5px] first:border-t-0', t.onClick && 'cursor-pointer hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none', t.selected && 'bg-brand-tint')}
           style={{ gridTemplateColumns: '260px minmax(0,1fr) 76px' }}
         >
           <div className="min-w-0">
@@ -382,7 +434,7 @@ function Timeline({ spans }: { spans: NonNullable<Section['tl']> }) {
   );
 }
 
-function SectionView({ s }: { s: Section }) {
+function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }) {
   const hasTitle = !!(s.title || s.badge || (s.sacts && s.sacts.length));
   const isTable = !s.form && !s.dgm && !s.tl && !s.stats && !s.custom;
   return (
@@ -393,11 +445,7 @@ function SectionView({ s }: { s: Section }) {
           <div className="flex items-center gap-2 text-[15px] font-semibold text-ink-strong">
             {s.title}
             {s.badge && <DsPill p={[s.badgeP ?? 'draft', s.badge]} />}
-            {s.tip && (
-              <span title={s.tip} className="inline-flex cursor-help text-ink-muted">
-                <Info size={15} />
-              </span>
-            )}
+            {s.tip && <TipIcon text={s.tip} />}
           </div>
           <div className="flex items-center gap-2">{s.sacts?.map((a) => <ActButton key={a.l} a={a} />)}</div>
         </div>
@@ -408,7 +456,7 @@ function SectionView({ s }: { s: Section }) {
       {s.tl && <Timeline spans={s.tl} />}
       {s.stats && <StatsStrip stats={s.stats} />}
       {s.form && <FormSection s={s} />}
-      {isTable && <TableSection s={s} />}
+      {isTable && <TableSection s={s} filtered={filtered} />}
       {s.pager && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-ink-muted">
           <span>{s.pager.l}</span>
@@ -440,7 +488,21 @@ function SectionView({ s }: { s: Section }) {
 }
 
 // ------------------------------------------------------------------ screen
+const isTableSection = (s: Section) => !s.form && !s.dgm && !s.tl && !s.stats && !s.custom;
+
 export function ScreenView({ model }: { model: ScreenModel }) {
+  const f = model.filters;
+  const active = !!f && (!!f.q.trim() || (f.chips?.length ?? 0) > 0);
+  // The filters apply to the page's first table.
+  const filteredAt = active ? model.sections.findIndex(isTableSection) : -1;
+  const filtered: Filtered = active
+    ? {
+        clear: () => {
+          f!.setQ('');
+          f!.clear?.();
+        },
+      }
+    : null;
   return (
     <div className="flex max-w-[1440px] flex-col gap-4 px-8 pb-12 pt-3">
       <PageHeadView head={model.head} />
@@ -450,7 +512,7 @@ export function ScreenView({ model }: { model: ScreenModel }) {
         <>
           {model.filters && <FilterBar f={model.filters} />}
           {model.sections.map((s, i) => (
-            <SectionView key={i} s={s} />
+            <SectionView key={i} s={s} filtered={i === filteredAt ? filtered : null} />
           ))}
         </>
       )}

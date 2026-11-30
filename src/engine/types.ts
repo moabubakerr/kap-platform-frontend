@@ -118,6 +118,8 @@ export interface Section {
   /** section actions, right of the title */
   sacts?: Action[];
   empty?: string;
+  /** rows are still loading: show placeholder rows (also assumed when `empty` starts with "Loading") */
+  loading?: boolean;
   // ---- kind (exactly one; a table when none of the others is set)
   stats?: { k: string; v: string; c: string }[];
   form?: boolean;

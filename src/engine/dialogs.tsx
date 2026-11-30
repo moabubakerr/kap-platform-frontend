@@ -19,8 +19,23 @@ import { Check, Copy, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { friendlyError, isDestructive } from '@/lib/friendlyError';
 import { Diagram } from './Diagram';
 import type { DiagramSpec } from './types';
+
+/** Error box: plain-language message, announced to screen readers, scrolled into view. */
+function ErrorBox({ err }: { err: string }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), [err]);
+  return (
+    <div ref={ref} role="alert" className="whitespace-pre-line rounded-sm bg-danger-bg px-3 py-2.5 text-[13px] text-danger-fg">
+      {friendlyError(err)}
+    </div>
+  );
+}
+
+/** Dismiss label beside a confirm action: never "Cancel" next to "Cancel run". */
+const dismissL = (cta: string) => (/^cancel\b.*\brun/i.test(cta) ? 'Keep running' : /^cancel\b/i.test(cta) ? 'Go back' : 'Cancel');
 
 export type FormValues = Record<string, any>;
 /** '' = success; otherwise the error shown in the dialog */
@@ -99,12 +114,16 @@ export function DialogsProvider({ children }: { children: React.ReactNode }) {
       {confirm && (
         <Shell title={confirm.title} width={500} onClose={() => setConfirm(null)} footer={
           <>
-            <Button size="sm" variant="outline" onClick={() => setConfirm(null)}>{confirm.blocked ? 'Close' : 'Cancel'}</Button>
-            {!confirm.blocked && <Button size="sm" variant="danger" disabled={confirm.busy} onClick={() => runConfirm(confirm, setConfirm)}>{confirm.busy ? 'Working…' : confirm.cta}</Button>}
+            <Button size="sm" variant="quiet" data-autofocus={confirm.blocked || isDestructive(confirm.cta) ? '' : undefined} onClick={() => setConfirm(null)}>{confirm.blocked ? 'Close' : dismissL(confirm.cta)}</Button>
+            {!confirm.blocked && (
+              <Button size="sm" variant={isDestructive(confirm.cta) ? 'danger' : 'primary'} data-autofocus={isDestructive(confirm.cta) ? undefined : ''} disabled={confirm.busy} onClick={() => runConfirm(confirm, setConfirm)}>
+                {confirm.busy ? 'Working…' : confirm.cta}
+              </Button>
+            )}
           </>
         }>
           <div className="text-[13.5px]">{confirm.body}</div>
-          {confirm.err && <div className="rounded-sm bg-danger-bg px-3 py-2.5 text-[13px] text-danger-fg">{confirm.err}</div>}
+          {confirm.err && <ErrorBox err={confirm.err} />}
           {confirm.items.length > 0 && (
             <div className="max-h-[220px] overflow-auto rounded-sm border border-line-subtle">
               {confirm.items.map((u, i) => (
@@ -146,20 +165,53 @@ function runConfirm(c: ConfirmState, set: React.Dispatch<React.SetStateAction<Co
   );
 }
 
-function Shell({ title, width, onClose, footer, children }: { title: string; width: number; onClose: () => void; footer: React.ReactNode; children: React.ReactNode }) {
+/**
+ * Dialog frame. Focus starts in the first field (or the button marked data-autofocus),
+ * not on the close icon. With `onSubmit`, Enter in a field submits.
+ */
+function Shell({ title, width, onClose, footer, children, onSubmit }: { title: string; width: number; onClose: () => void; footer: React.ReactNode; children: React.ReactNode; onSubmit?: () => void }) {
+  const body = (
+    <>
+      <div className="flex flex-1 flex-col gap-3.5 overflow-auto px-5 py-4">{children}</div>
+      <div className="flex justify-end gap-2 border-t border-line-subtle px-5 py-3.5">{footer}</div>
+    </>
+  );
   return (
     <Dialog.Root open onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[90] bg-[rgba(31,26,28,.35)]" />
-        <Dialog.Content aria-describedby={undefined} className="fixed left-1/2 top-1/2 z-[91] flex max-h-[calc(100vh-64px)] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg bg-surface shadow-xl outline-none" style={{ width }}>
+        <Dialog.Content
+          aria-describedby={undefined}
+          onOpenAutoFocus={(e) => {
+            const root = e.currentTarget as HTMLElement;
+            const el = root.querySelector<HTMLElement>('[data-autofocus]') ?? root.querySelector<HTMLElement>('input:not([disabled]):not([type=file]), select:not([disabled]), textarea:not([disabled])');
+            if (el) {
+              e.preventDefault();
+              el.focus();
+            }
+          }}
+          className="fixed left-1/2 top-1/2 z-[91] flex max-h-[calc(100vh-64px)] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg bg-surface shadow-xl outline-none"
+          style={{ width }}
+        >
           <div className="flex items-center justify-between gap-3 border-b border-line-subtle px-5 py-4">
             <Dialog.Title className="text-[17px] font-semibold text-ink-strong">{title}</Dialog.Title>
             <button type="button" aria-label="Close" onClick={onClose} className="flex rounded p-1 text-ink-muted hover:text-ink-strong">
               <X size={18} />
             </button>
           </div>
-          <div className="flex flex-1 flex-col gap-3.5 overflow-auto px-5 py-4">{children}</div>
-          <div className="flex justify-end gap-2 border-t border-line-subtle px-5 py-3.5">{footer}</div>
+          {onSubmit ? (
+            <form
+              className="flex min-h-0 flex-1 flex-col"
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSubmit();
+              }}
+            >
+              {body}
+            </form>
+          ) : (
+            body
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -251,7 +303,7 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
     case 'button':
       return (
         <div>
-          <Button size="sm" variant="outline" onClick={f.click}>
+          <Button type="button" size="sm" variant="outline" onClick={f.click}>
             {f.label}
           </Button>
           {f.hint && <div className="mt-1 text-xs text-ink-muted">{f.hint}</div>}
@@ -280,12 +332,21 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
 }
 
 function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<React.SetStateAction<FormState | null>> }) {
-  const setV = (k: string, val: any) => set((s) => (s ? ({ ...s, err: '', v: { ...s.v, [k]: val } } as FormState) : s));
-  const close = () => set(null);
+  /** the user typed or picked something: closing asks first */
+  const [dirty, setDirty] = React.useState(false);
+  const [leaving, setLeaving] = React.useState(false);
+  const setV = (k: string, val: any) => {
+    setDirty(true);
+    setLeaving(false);
+    set((s) => (s ? ({ ...s, err: '', v: { ...s.v, [k]: val } } as FormState) : s));
+  };
+  const close = () => (dirty && !leaving ? setLeaving(true) : set(null));
+  /** builders may set defaults while building fields: that is not the user's input */
+  const setQuiet = (k: string, val: any) => set((s) => (s ? ({ ...s, v: { ...s.v, [k]: val } } as FormState) : s));
   /** close this dialog unless the save/finish handler opened another one */
   const closeIfSame = (snapshot: FormState) => set((s) => (s === snapshot ? null : s));
   const isWiz = 'wiz' in state;
-  const fields = isWiz ? state.wiz.fields(state.step, state.v, setV) : state.fields;
+  const fields = isWiz ? state.wiz.fields(state.step, state.v, setQuiet) : state.fields;
   const title = isWiz ? state.wiz.title : state.title;
   const simple = !isWiz && fields.length <= 4 && !fields.some((f) => f.type === 'chips');
   const width = simple ? 480 : isWiz ? (fields.some((f) => f.type === 'dgm') ? 920 : 700) : 600;
@@ -321,35 +382,59 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
       title={title}
       width={width}
       onClose={close}
+      onSubmit={save}
       footer={
-        <>
-          <Button size="sm" variant="outline" onClick={close}>
-            Cancel
-          </Button>
-          {isWiz && state.step > 0 && (
-            <Button size="sm" variant="outline" onClick={() => set({ ...state, step: state.step - 1, err: '' })}>
-              Back
+        leaving ? (
+          <>
+            <span className="mr-auto self-center text-[13px] text-ink-body">Close without saving? What you entered will be lost.</span>
+            <Button type="button" size="sm" variant="quiet" onClick={() => setLeaving(false)}>
+              Keep editing
             </Button>
-          )}
-          <Button size="sm" onClick={save} disabled={busy}>
-            {busy ? 'Saving…' : saveL}
-          </Button>
-        </>
+            <Button type="button" size="sm" variant="danger" onClick={() => set(null)}>
+              Discard
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" size="sm" variant="quiet" onClick={close}>
+              Cancel
+            </Button>
+            {isWiz && state.step > 0 && (
+              <Button type="button" size="sm" variant="outline" onClick={() => set({ ...state, step: state.step - 1, err: '' })}>
+                Back
+              </Button>
+            )}
+            <Button type="submit" size="sm" disabled={busy}>
+              {busy ? 'Saving…' : saveL}
+            </Button>
+          </>
+        )
       }
     >
       {isWiz && (
-        <div className="mb-0.5 flex flex-wrap gap-1.5">
-          {state.wiz.steps.map((l, i) => (
-            <span key={l} className={cn('inline-flex h-[26px] items-center gap-1.5 rounded-[13px] px-2.5 text-xs', i === state.step ? 'bg-brand font-semibold text-white' : i < state.step ? 'bg-brand-tint font-medium text-brand' : 'bg-surface-sunken font-medium text-ink-muted')}>
-              {i + 1} · {l}
-            </span>
-          ))}
-        </div>
+        <ol className="mb-0.5 flex flex-wrap gap-1.5" aria-label="Steps">
+          {state.wiz.steps.map((l, i) => {
+            const cls = cn('inline-flex h-[26px] items-center gap-1.5 rounded-[13px] px-2.5 text-xs', i === state.step ? 'bg-brand font-semibold text-white' : i < state.step ? 'bg-brand-tint font-medium text-brand' : 'bg-surface-sunken font-medium text-ink-muted');
+            return (
+              <li key={l} aria-current={i === state.step ? 'step' : undefined}>
+                {i < state.step ? (
+                  <button type="button" title={`Back to ${l}`} onClick={() => set({ ...state, step: i, err: '' })} className={cn(cls, 'hover:bg-brand-tint2')}>
+                    {i + 1} · {l}
+                  </button>
+                ) : (
+                  <span className={cls}>
+                    {i + 1} · {l}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       )}
       {fields.map((f, i) => (
         <FieldView key={i} f={f} v={state.v} set={setV} />
       ))}
-      {state.err && <div className="rounded-sm bg-danger-bg px-3 py-2.5 text-[13px] text-danger-fg">{state.err}</div>}
+      {state.err && <ErrorBox err={state.err} />}
     </Shell>
   );
 }

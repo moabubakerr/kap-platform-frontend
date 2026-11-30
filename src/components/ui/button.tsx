@@ -12,7 +12,7 @@ const buttonVariants = cva(
       variant: {
         primary: 'border border-brand bg-brand text-white hover:brightness-110',
         secondary: 'border border-brand-tint2 bg-brand-tint text-brand-strong hover:bg-brand-tint2',
-        outline: 'border-[1.5px] border-brand-strong bg-white text-brand-strong hover:bg-brand-tint',
+        outline: 'border-[1.5px] border-brand-strong bg-surface text-brand-strong hover:bg-brand-tint',
         quiet: 'border border-line bg-surface text-ink-strong hover:border-brand hover:text-brand',
         ghost: 'border border-transparent bg-transparent text-brand-strong hover:bg-surface-hover',
         danger: 'border border-danger bg-danger text-white hover:brightness-95',
