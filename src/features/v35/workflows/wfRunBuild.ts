@@ -7,6 +7,7 @@ import { act, cell, fr } from '@/engine/build';
 import type { Row, ScreenModel, Section } from '@/engine/types';
 import type { WfRunRec, WfRunStep } from '@/api/platformWf';
 import { relTime } from '@/features/v35/agents/fromKap';
+import { friendlyError } from '@/lib/friendlyError';
 import { KL } from './model';
 import { stP } from './logic';
 import { fmtDur, isActiveWfRun, runSt, stepSt } from './wfLive';
@@ -32,12 +33,37 @@ const STEP_P: Record<WfRunStep['status'], ReturnType<typeof stP>> = {
   skipped: ['draft', 'Skipped'],
 };
 
+/**
+ * Why a run stopped, first on the page: the step where it stopped, the reason in
+ * plain words, and what to change.
+ */
+function whyStopped(r: WfRunRec, steps: WfRunStep[], c: WfRunCtx): Section {
+  const failed = steps.find((s) => s.status === 'failed');
+  const cut = steps.filter((s) => s.seq != null && (s.status === 'running' || s.status === 'pending')).sort((a, b) => a.seq! - b.seq!)[0];
+  const at = failed ?? cut;
+  const raw = r.error || failed?.note || (r.status === 'cancelled' ? 'The run was cancelled.' : 'No reason was given.');
+  const timeLimit = /time limit|timed? ?out/i.test(raw);
+  const where = at ? `Stopped at ${at.label}${at.kind ? ` (${(KL[at.kind] ?? at.kind).toLowerCase()})` : ''}. ` : '';
+  const what = r.status === 'cancelled' ? 'The run was cancelled.' : friendlyError(raw).split('\nDetails:')[0];
+  const next = timeLimit
+    ? 'Open the workflow, then raise Max duration (click an empty spot of the canvas for the workflow settings) or the agent step’s timeout. Check in the Playground how long the agent takes on its own.'
+    : failed?.job_id
+      ? 'Open the step’s trace to see what the agent did.'
+      : '';
+  return {
+    title: r.status === 'cancelled' ? 'Run cancelled' : 'Why the run failed',
+    form: true,
+    sacts: [act('Open workflow', c.go.workflow, 'primary'), ...(failed?.job_id ? [act('Open trace', () => c.go.trace(failed.job_id!))] : [])],
+    rows: [fr('What happened', where + what, raw !== what ? raw : ''), ...(next ? [fr('What to do', next)] : [])],
+  };
+}
+
 const ms = (a: string | null, b: string | null) => (a && b ? Math.max(0, Date.parse(b) - Date.parse(a)) : null);
 const trunc = (s: string, n = 120) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 export function wfRunScreen(c: WfRunCtx, title: string): ScreenModel {
   const r = c.run;
-  if (c.missing) return { head: { title }, sections: [{ callout: 'The platform API on the test stand does not have workflows yet — update platform-api (migration 0007).' }] };
+  if (c.missing) return { head: { title }, sections: [{ callout: 'Workflows are not available on this environment yet. Ask the platform team to enable them.' }] };
   if (!r) return { head: { title, acts: [act('Back to workflow', c.go.workflow)] }, sections: [{ callout: c.error ? `Could not load the run: ${c.error}` : c.loading ? 'Loading the run…' : 'No such run.' }] };
   const steps = r.steps ?? [];
   const ran = steps.filter((s) => s.seq != null).sort((a, b) => a.seq! - b.seq!);
@@ -53,7 +79,7 @@ export function wfRunScreen(c: WfRunCtx, title: string): ScreenModel {
       form: true,
       rows: [fr('Answer to review', s.input || '—', s.note || '')],
     });
-  if (r.status === 'failed') sections.push({ callout: `The run failed: ${r.error ?? 'no reason given'}` });
+  if (r.status === 'failed' || r.status === 'cancelled') sections.push(whyStopped(r, steps, c));
   sections.push({
     form: true,
     title: 'Run',
@@ -65,12 +91,16 @@ export function wfRunScreen(c: WfRunCtx, title: string): ScreenModel {
       fr('Duration', r.finished_at ? fmtDur(ms(r.started_at ?? r.created_at, r.finished_at)) : active ? 'Running' : '—', `${r.agent_jobs} agent ${r.agent_jobs === 1 ? 'job' : 'jobs'} in KAP`),
     ],
   });
+  const ended = r.status === 'failed' || r.status === 'cancelled';
+  /** a step the stopped run never finished is "Not reached" / "Stopped", not "Skipped" */
+  const pill = (s: WfRunStep): ReturnType<typeof stP> =>
+    ended && (s.status === 'pending' || s.status === 'running') ? (s.seq == null ? ['draft', 'Not reached'] : ['rejected', 'Stopped']) : s.status === 'skipped' ? ['draft', 'Not on this path'] : STEP_P[s.status];
   const row = (s: WfRunStep, i: number | null): Row => ({
     key: 'st:' + s.node_id,
     cells: [
       cell(i == null ? '—' : String(i + 1)),
       cell(s.label, { sub: KL[s.kind] ?? s.kind }),
-      cell('', { p: STEP_P[s.status] }),
+      cell('', { p: pill(s) }),
       cell(trunc(s.note || (s.output ?? '') || '—', 110)),
       cell(fmtDur(ms(s.started_at, s.finished_at))),
     ],
@@ -98,14 +128,19 @@ export function wfRunScreen(c: WfRunCtx, title: string): ScreenModel {
     empty: active ? 'Starting…' : 'No step ran.',
   });
   if (notRun.length)
-    sections.push({ title: 'Not run', note: 'Steps on paths this request did not take.', mode: 'panel', cols: ['#', 'Step', 'Status', 'Detail', 'Time'], rows: notRun.map((s) => row(s, null)) });
+    sections.push({
+      title: 'Not run',
+      note: ended ? 'Steps the run did not reach before it stopped, and steps on paths this request did not take.' : 'Steps on paths this request did not take.',
+      mode: 'panel',
+      cols: ['#', 'Step', 'Status', 'Detail', 'Time'],
+      rows: notRun.map((s) => row(s, null)),
+    });
   return {
     head: {
       title,
       status: stP(runSt(r)),
       sub: `${r.workflow_name ?? r.workflow_id} · ${r.version}`,
       acts: [
-        act('Back to workflow', c.go.workflow),
         act('Replay on canvas', c.go.replay),
         ...(!active && c.a.addCase ? [act('Add to test set', c.a.addCase)] : []),
         ...(active && c.canExec ? [act('Cancel run', c.a.cancel)] : []),

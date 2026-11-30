@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addNode, blankG, canConnect, clone, connectNodes, diffOf, dupNode, fromTemplate, removeSel, setEdgeKind, simWf, snap, wfBuild, wfCheck, wfDerive,
+  addNode, blankG, canConnect, clone, connectNodes, diffOf, durSeconds, dupNode, fromTemplate, removeSel, setEdgeKind, simWf, snap, wfBuild, wfCheck, wfDerive,
   wfFromStages, wfIssues, wfLayout, wfPattern, wfRoute, wfSay, wfSync, wfTemplate, type Stage, type WfCfg,
 } from './model';
 
@@ -20,7 +20,7 @@ const askStages = (): Stage[] => [
 const askCfg = (): WfCfg => wfFromStages({
   stages: askStages(), io: { in: ['Request', 'Chat · API'], out: ['Answer', 'With citations'] },
   fb: { on: 'Validation fails or a step times out', action: 'Return a template answer', label: 'Template answer', node: true },
-  limits: { dur: '60 s', steps: '12' }, map: [], nodes: [], edges: [], pos: {}, np: {}, mode: '', fail: '', onErr: '',
+  limits: { dur: '5 min', steps: '12' }, map: [], nodes: [], edges: [], pos: {}, np: {}, mode: '', fail: '', onErr: '',
 }, 'Chat and API');
 
 describe('wfBuild / wfFromStages', () => {
@@ -114,6 +114,29 @@ describe('wfCheck', () => {
     connectNodes(c, v, 'out');
     expect(wfCheck(c, ok)).toEqual([{ id: v, sev: 'warn', m: 'Numeric verifier has no failure path to a fallback handler.' }]);
     expect(c.edges[1][3]).toBe('passed');
+  });
+
+  it('catches a step timeout that cannot fit in the workflow max duration', () => {
+    const c = blankG('Chat');
+    const a = addNode(c, 'agent:askai_poc_indicators');
+    connectNodes(c, 'in', a);
+    connectNodes(c, a, 'out');
+    c.limits = { ...c.limits, dur: '60 s' };
+    c.np[a] = { ...(c.np[a] || {}), timeout: '60 s', retries: '1' };
+    expect(wfCheck(c, ok)).toEqual([{ id: a, sev: 'error', m: expect.stringMatching(/may wait 1 min for an answer, but the whole workflow stops after 1 min/) }]);
+    c.np[a].timeout = '30 s';
+    expect(wfCheck(c, ok)).toEqual([{ id: a, sev: 'warn', m: expect.stringMatching(/with 1 retry can take up to 1 min; the workflow stops after 1 min, so a retry may be cut off/) }]);
+    c.limits.dur = '5 min';
+    c.np[a].timeout = '120 s';
+    expect(wfCheck(c, ok)).toEqual([]);
+  });
+
+  it('reads durations like the platform does', () => {
+    expect(durSeconds('60 s', 0)).toBe(60);
+    expect(durSeconds('5 min', 0)).toBe(300);
+    expect(durSeconds('24 h', 0)).toBe(86400);
+    expect(durSeconds('3 days', 0)).toBe(259200);
+    expect(durSeconds('', 7)).toBe(7);
   });
 });
 

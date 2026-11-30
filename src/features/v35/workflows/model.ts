@@ -332,8 +332,35 @@ export function wfIssues(cfg: { stages?: Stage[] }, agentOk: (a: string) => stri
   return [...new Set(I)];
 }
 
+/** "60 s", "2 min", "24 h", "3 days" → seconds (the platform's own parser has the same rules). */
+export function durSeconds(v: string | undefined, dflt: number): number {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*([a-z]*)/i.exec(String(v ?? ''));
+  if (!m) return dflt;
+  const n = Number(m[1]);
+  const u = (m[2] || 's').toLowerCase();
+  return n * (u.startsWith('day') ? 86400 : u.startsWith('h') ? 3600 : u.startsWith('m') ? 60 : 1);
+}
+
+const fmtDur = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} s`);
+
+/** Time limits: a step (with its retries) must fit in the workflow's max duration. */
+function limitIssues(cfg: Pick<WfCfg, 'nodes' | 'np'> & { limits?: WfCfg['limits'] }, nm: (id: string) => string): Issue[] {
+  if (!cfg.limits?.dur) return [];
+  const max = durSeconds(cfg.limits.dur, 600);
+  const I: Issue[] = [];
+  (cfg.nodes || []).forEach((n) => {
+    if (n[1] !== 'agent' && n[1] !== 'aggregate') return;
+    const p = (cfg.np || {})[n[0]] || {};
+    const one = durSeconds(p.timeout, 60);
+    const tries = 1 + (Number(p.retries ?? 1) || 0);
+    if (one >= max) I.push({ id: n[0], sev: 'error', m: `${nm(n[0])} may wait ${fmtDur(one)} for an answer, but the whole workflow stops after ${fmtDur(max)}. Raise Max duration in the workflow settings or lower this step's timeout.` });
+    else if (tries > 1 && one * tries >= max) I.push({ id: n[0], sev: 'warn', m: `${nm(n[0])} with ${tries - 1} ${tries === 2 ? 'retry' : 'retries'} can take up to ${fmtDur(one * tries)}; the workflow stops after ${fmtDur(max)}, so a retry may be cut off.` });
+  });
+  return I;
+}
+
 /** Structural checks shown in the designer; errors block publishing, warnings do not. */
-export function wfCheck(cfg: Pick<WfCfg, 'nodes' | 'edges' | 'np'>, agentOk: (a: string) => string): Issue[] {
+export function wfCheck(cfg: Pick<WfCfg, 'nodes' | 'edges' | 'np'> & { limits?: WfCfg['limits'] }, agentOk: (a: string) => string): Issue[] {
   const N = cfg.nodes || [], E = cfg.edges || [];
   const I: Issue[] = [];
   const nm = (id: string | undefined) => { const n = N.find((x) => x[0] === id); return n ? n[2] || 'Unnamed step' : String(id); };
@@ -367,6 +394,7 @@ export function wfCheck(cfg: Pick<WfCfg, 'nodes' | 'edges' | 'np'>, agentOk: (a:
   E.forEach((e, i) => {
     if ((e[2] === 'cond' || e[2] === 'delegate') && !(e[3] || '').trim()) I.push({ id: 'e:' + i, sev: 'error', m: 'Set the ' + (e[2] === 'cond' ? 'condition' : 'delegation condition') + ' for ' + nm(e[0]) + ' → ' + nm(e[1]) + '.' });
   });
+  I.push(...limitIssues(cfg, nm));
   return I;
 }
 

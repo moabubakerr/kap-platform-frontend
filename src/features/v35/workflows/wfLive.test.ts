@@ -90,7 +90,7 @@ describe('run page', () => {
     const c = ctx(r);
     const m = wfRunScreen(c, 'WF · run');
     expect(m.head.status).toEqual(['hold', 'Waiting for review']);
-    expect(m.head.acts!.map((x) => x.l)).toEqual(['Back to workflow', 'Replay on canvas', 'Cancel run']);
+    expect(m.head.acts!.map((x) => x.l)).toEqual(['Replay on canvas', 'Cancel run']);
     expect(m.sections[0].title).toBe('Waiting for a person · h');
     expect(m.sections[0].sacts!.map((x) => x.l)).toEqual(['Approve', 'Reject']);
     const steps = m.sections.find((s) => s.title === 'Steps')!;
@@ -104,8 +104,25 @@ describe('run page', () => {
 
   it('says why a run failed, and handles missing data', () => {
     const m = wfRunScreen(ctx(run({ status: 'failed', error: 'a: boom', steps: [] })), 'WF · run');
-    expect(m.sections[0].callout).toBe('The run failed: a: boom');
+    expect(m.sections[0].title).toBe('Why the run failed');
+    expect(m.sections[0].rows![0].cells[1].v).toBe('a: boom');
     expect(wfRunScreen(ctx(undefined, { loading: true }), 'x').sections[0].callout).toBe('Loading the run…');
-    expect(wfRunScreen(ctx(undefined, { missing: true }), 'x').sections[0].callout).toMatch(/does not have workflows yet/);
+    expect(wfRunScreen(ctx(undefined, { missing: true }), 'x').sections[0].callout).toMatch(/not available on this environment/);
+  });
+
+  it('names the step where a timed-out run stopped and says what to change', () => {
+    const steps = [
+      { node_id: 'in', kind: 'entry', label: 'Request', status: 'done', seq: 0 },
+      { node_id: 'ag', kind: 'agent', label: 'askai_poc_indicators', status: 'running', seq: 1 },
+      { node_id: 'out', kind: 'output', label: 'Answer', status: 'pending', seq: null },
+    ].map((s) => ({ input: null, output: null, note: null, job_id: null, attempts: 1, started_at: null, finished_at: null, chosen: null, ...s })) as unknown as WfRunRec['steps'];
+    const m = wfRunScreen(ctx(run({ status: 'failed', error: 'The workflow ran longer than its time limit (60 s).', steps })), 'WF · run');
+    const why = m.sections[0];
+    expect(why.rows![0].cells[1].v).toMatch(/^Stopped at askai_poc_indicators \(agent\)\. It took longer than the time limit/);
+    expect(why.rows![1].cells[1].v).toMatch(/raise Max duration/);
+    expect(why.sacts!.map((a) => a.l)).toEqual(['Open workflow']);
+    const pills = m.sections.find((s) => s.title === 'Steps')!.rows!.map((r) => r.cells[2].p![1]);
+    expect(pills).toEqual(['Succeeded', 'Stopped']);
+    expect(m.sections.find((s) => s.title === 'Not run')!.rows![0].cells[2].p![1]).toBe('Not reached');
   });
 });

@@ -571,7 +571,7 @@ export function agentFactoryInit(): AgentFactoryData {
         id: 'ask_ai', n: 'Ask AI', purpose: 'Answers chat questions about indicators, documents and external context', entry: 'Chat and API', evSets: ['ES-WF'], dis: null, m: [508, 97.9, '3.9 s', '1.6%', 5.2],
         vers: [
           V<StageCfg>('v9', 'Published', '9 d ago', 'r.haddad', 'Numeric verifier with template fallback', {
-            limits: { dur: '60 s', steps: '12' }, fail: 'Template answer when verification fails or a step times out', io: { in: ['Request', 'Chat · API'], out: ['Answer', 'With citations'] },
+            limits: { dur: '5 min', steps: '12' }, fail: 'Template answer when verification fails or a step times out', io: { in: ['Request', 'Chat · API'], out: ['Answer', 'With citations'] },
             stages: [{ id: 'intent', type: 'agent', agent: 'Intent Agent', role: 'Understand' }, { id: 'route', type: 'route', by: '', label: 'Route by question', routes: [{ id: 'num', cond: 'numeric', agent: 'sceai_indicators_agent', role: 'Numeric · local', del: { id: 'pick', agent: 'Indicator Picker', when: 'unresolved' } }, { id: 'oxf', cond: 'external context', agent: 'sceai_indicators_oxford', role: 'External context' }, { id: 'art', cond: 'documents', agent: 'Article Agent', role: 'Documents' }] }, { id: 'comp', type: 'aggregate', agent: 'Composer Agent', role: 'Aggregate results' }, { id: 'follow', type: 'agent', side: true, agent: 'Follow-up Agent', role: 'In parallel' }, { id: 'verify', type: 'validate', label: 'Numeric verifier', check: 'Numbers match the source data', onFail: 'fallback' }],
             fb: { on: 'Validation fails or a step times out', action: 'Return a template answer', label: 'Template answer', node: true },
             map: [['intent → route', 'intent.type, indicators, periods'], ['route → agents', 'question, resolved intent, caller identity'], ['agents → composer', 'facts, citations, tool results'], ['composer → output', 'answer, citations, follow-ups']],
@@ -654,7 +654,7 @@ export function agentFactoryInit(): AgentFactoryData {
         id: 'research_assistant', n: 'Research assistant', purpose: 'Routes questions to the research or customer assistant', entry: 'Chat', evSets: ['ES-SBX'], dis: null, m: [58, 93.1, '3.8 s', '3.4%', 0.6],
         vers: [
           V<StageCfg>('v1', 'Published', '10 d ago', 'r.haddad', '', {
-            limits: { dur: '60 s', steps: '6' }, fail: 'Answer that the request cannot be handled', io: { in: ['Request', 'Chat'], out: ['Answer', ''] },
+            limits: { dur: '5 min', steps: '6' }, fail: 'Answer that the request cannot be handled', io: { in: ['Request', 'Chat'], out: ['Answer', ''] },
             stages: [{ id: 'router', type: 'route', by: 'exp_router', role: 'Route', routes: [{ id: 'res', cond: 'research', agent: 'sbx_research_agent', role: 'Research' }, { id: 'cust', cond: 'customer', agent: 'c001_account_assistant', role: 'Customer C001' }] }],
             fb: { on: 'A step fails or times out', action: 'Stop and return an explanation', node: false },
             map: [],

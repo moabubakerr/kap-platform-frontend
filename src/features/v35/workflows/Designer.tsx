@@ -415,7 +415,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
       : st0 === 'Failed' ? '—' : 'Result passed to ' + (outE.map((e) => nodeL(c, e[1])).join(', ') || 'the next step');
     return [
       { k: 'Status', v: st0 },
-      { k: 'Detail', v: (s1 && s1[3]) || (st0 === 'Failed' ? 'Step failed' : st0 === 'Completed' ? 'Completed in ' + (300 + ((id.length * 137) % 2400)) + ' ms' : '—') },
+      { k: 'Detail', v: (s1 && s1[3]) || (st0 === 'Failed' ? 'Step failed' : st0 === 'Completed' ? 'Completed' : '—') },
       { k: 'Intermediate result', v: outp },
       ...(st0 === 'Failed' ? [{ k: 'Error', v: (s1 && s1[3]) || (testOv && testOv.err) || 'Step failed' }] : []),
     ];
