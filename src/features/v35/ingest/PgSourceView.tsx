@@ -24,20 +24,14 @@ import type { PgCtx, useIngest } from './useIngest';
 
 type Ctx = ReturnType<typeof useIngest>;
 
-/** Strip above PostgreSQL screens: where the data comes from, a platform without the feature, load errors. `quiet`: problems only. */
-export function PgBanner({ pg, quiet }: { pg: PgCtx; quiet?: boolean }) {
+/** Strip above PostgreSQL screens, shown only for a problem: a platform without the feature, or a load error. */
+export function PgBanner({ pg }: { pg: PgCtx; quiet?: boolean }) {
   if (!pg.on) return null;
   const missing = !!pg.state?.missing;
   const err = pg.live.error;
-  if (quiet && !missing && !err) return null;
-  const tone = missing ? 'bg-warning-bg text-warning-fg' : err ? 'bg-danger-bg text-danger-fg' : 'bg-info-bg text-info';
-  const text = missing
-    ? PG_FEATURE_MISSING
-    : err
-      ? `Could not load the PostgreSQL sources from the platform API: ${err}`
-      : pg.live.loading && !pg.state
-        ? 'Loading PostgreSQL sources from the platform API…'
-        : 'Live: PostgreSQL sources come from the platform API on the test stand. The platform reads the database (read-only) and exports indicator files to KAP.';
+  if (!missing && !err) return null;
+  const tone = missing ? 'bg-warning-bg text-warning-fg' : 'bg-danger-bg text-danger-fg';
+  const text = missing ? PG_FEATURE_MISSING : `Could not load the PostgreSQL sources: ${err}`;
   return (
     <div className={`mb-3 flex items-center gap-3 rounded-sm px-3 py-2 text-[13px] ${tone}`}>
       <span className="flex-1">{text}</span>
@@ -354,7 +348,7 @@ function connectionSection(c: Ctx, s: PgSource, st: Source['st']): Section {
     sacts: c.canData ? [act('Test connection', () => A.testSource(s.id)), act('Edit', () => A.editSource(s.id)), act('Delete', () => A.deleteSource(s.id))] : [],
     rows: [
       fr('Name', s.name),
-      fr('Type', 'PostgreSQL', 'Read by the platform with a read-only user; exported to KAP as indicator files'),
+      fr('Type', 'PostgreSQL'),
       fr('Host', s.host),
       fr('Port', s.port),
       fr('Database', s.database),

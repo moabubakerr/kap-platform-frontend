@@ -149,7 +149,7 @@ export function toPgHubSource(s: PgSource, datasets: number, now: number): PgHub
   return {
     id: s.name,
     type: PG_TYPE,
-    desc: `Read by the platform (read-only) and exported to KAP as indicator files · ${datasets} ${datasets === 1 ? 'dataset' : 'datasets'}`,
+    desc: `PostgreSQL · ${datasets} ${datasets === 1 ? 'dataset' : 'datasets'}`,
     cfg: { server: s.host, port: String(s.port), db: s.database, user: s.username, tls: s.sslmode },
     auth: 'Username and password',
     cred: s.password_set ? 'Password stored by the platform (never shown)' : 'No password stored',

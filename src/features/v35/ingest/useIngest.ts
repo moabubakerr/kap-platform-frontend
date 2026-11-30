@@ -26,7 +26,7 @@ import {
 import { markConsoleRun } from './consoleRuns';
 import { FAILED_FILE_STATES, IN_PROGRESS_STATES, runNowDecision, type RunNowDecision } from './runView';
 import { ACTIVE_REFRESH_MS, ensureJobDetail, hasActiveRun, liveIngestStore, loadIngest, setCheck } from './liveIngest';
-import { connectorWizard, kapPipeWizard, PG_CHOICE, sourceTypeFields, typeOfChoice, type ConnMode } from './liveWizards';
+import { connectorWizard, kapPipeWizard, PG_CHOICE, sourceTypeFields, type ConnMode } from './liveWizards';
 import { finishRun, pipeOf, queueRun, srcOf, startRun, testConn, trigOf, type RunOpts } from './logic';
 import { pipeWizard, SAMPLE_FILES, sourceWizard, type PipeSaved, type SourceSaved } from './wizards';
 import { hasActiveExport, loadPg, PG_ACTIVE_REFRESH_MS, pgStore } from './pgLive';
@@ -385,8 +385,7 @@ export function useIngest(): IngestCtx & { tenant: IngestTenantKey | null; liveS
             window.setTimeout(() => !pgMissing() && pgA.addSource(), 0);
             return '';
           }
-          const ty = typeOfChoice(v.type);
-          window.setTimeout(() => (ty ? d.wizard(sourceWizard(fresh(), null, actor, saveSource, { preType: ty, sessionOnly: true })) : kapSourceWizard('create')), 0);
+          window.setTimeout(() => kapSourceWizard('create'), 0); // S3: a KAP connector
           return '';
         });
       },
@@ -432,13 +431,7 @@ export function useIngest(): IngestCtx & { tenant: IngestTenantKey | null; liveS
       addPipe: (fromSource?: Source) => {
         if (!live.on) return d.wizard(pipeWizard(fresh(), null, savePipe, fromSource));
         if (fromSource && isSess(fromSource)) return d.wizard(pipeWizard(fresh(), null, savePipe, fromSource, true));
-        if (!fresh().sources.some(isSess)) return kapPipeWizardOpen();
-        d.form('Create pipeline', [
-          { k: 'where', label: 'Pipeline for', type: 'select', opts: ['KAP (S3 data through collections)', 'A session-only data source (not available in KAP)'] },
-        ], 'Next', (v) => {
-          window.setTimeout(() => ((v.where || '').startsWith('KAP') ? kapPipeWizardOpen() : d.wizard(pipeWizard(fresh(), null, savePipe, undefined, true))), 0);
-          return '';
-        });
+        return kapPipeWizardOpen();
       },
       editPipe: (p: Pipeline) => (kapOfPipe(p) ? kapPipeWizardOpen(p.id) : d.wizard(pipeWizard(fresh(), p, savePipe, undefined, live.on))),
       togglePipe: (p: Pipeline) => {

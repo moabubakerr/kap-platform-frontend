@@ -116,7 +116,7 @@ export function sourcesScreen(c: IngestCtx, F: ListFilters, setF: (f: ListFilter
               cell(ihLoc(s)),
               cell('', { p: srcP(s.st), tip: s.err || '' }),
               pgOfSource(s)
-                ? cell(`${pgOfSource(s)!.datasets} ${pgOfSource(s)!.datasets === 1 ? 'dataset' : 'datasets'}`, { tip: 'Exported to KAP by the platform' })
+                ? cell(`${pgOfSource(s)!.datasets} ${pgOfSource(s)!.datasets === 1 ? 'dataset' : 'datasets'}`)
                 : cell(H.pipelines.filter((p) => usesSource(p, s.id)).length),
               cell(s.chk),
             ],

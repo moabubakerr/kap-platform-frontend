@@ -47,7 +47,7 @@ export function pgSourceWizard({ src, existing, finish }: PgSourceWizardArgs): W
     initialStep: 1,
     fields: (step, v) => {
       let f: FormField[];
-      if (step === 0) f = [{ type: 'kv', rows: [['Source type', 'PostgreSQL (read by the platform, exported to KAP)']] }];
+      if (step === 0) f = [{ type: 'kv', rows: [['Source type', 'PostgreSQL']] }];
       else if (step === 1)
         f = [
           { k: 'name', label: 'Name', type: 'text', ro: edit, ph: 'e.g. askai_db', hint: edit ? 'The name cannot change.' : '3–64 letters, digits, hyphens and underscores.' },

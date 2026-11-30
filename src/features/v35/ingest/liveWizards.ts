@@ -8,7 +8,6 @@ import {
   connectorValues, DOC_EXTS, IMG_EXTS, intervalL, INTERVALS, KEEP_KEYS, KEYS_REF, KEYS_TYPED, NEW_KEYS, NO_MODEL, pipelineValues, TASKS, toKapConnectorPatch, toKapPipelinePatch, unsupportedExts, validateConnector, validatePipeline,
   type KapConnector, type KapModel, type KapPipeline,
 } from './fromKap';
-import { SRC_TYPES } from './logic';
 
 function withDefaults(fields: FormField[], v: FormValues): FormField[] {
   fields.forEach((f) => {
@@ -18,22 +17,15 @@ function withDefaults(fields: FormField[], v: FormValues): FormField[] {
 }
 
 // ------------------------------------------------------------------ source type (live tenant)
-export const KAP_TYPE = 'S3 · stored in KAP';
-export const sessType = (t: string) => `${t} · not available in KAP (session only)`;
-/** PostgreSQL: the platform reads the database and exports indicator files to KAP (`pgWizards.ts`). */
-export const PG_CHOICE = 'PostgreSQL · read by the platform, exported to KAP';
-export const SOURCE_TYPE_OPTS = [KAP_TYPE, PG_CHOICE, ...SRC_TYPES.filter((t) => t !== 'S3').map(sessType)];
-/** The design's type for a choice of `SOURCE_TYPE_OPTS` (null = S3 in KAP; check `PG_CHOICE` first). */
-export const typeOfChoice = (o: string): string | null => (o === KAP_TYPE ? null : o.replace(/ · not available in KAP \(session only\)$/, ''));
+export const KAP_TYPE = 'S3';
+/** PostgreSQL: the platform reads the database and exports it to KAP (`pgWizards.ts`). */
+export const PG_CHOICE = 'PostgreSQL';
+/** The source types offered on the live tenant: S3 (a KAP connector) and PostgreSQL. */
+export const SOURCE_TYPE_OPTS = [KAP_TYPE, PG_CHOICE];
+/** null = S3 in KAP; check `PG_CHOICE` first. */
+export const typeOfChoice = (o: string): string | null => (o === KAP_TYPE ? null : o);
 
-export const sourceTypeFields = (): FormField[] => [
-  { k: 'type', label: 'Source type', type: 'select', opts: SOURCE_TYPE_OPTS },
-  {
-    type: 'note',
-    tone: 'info',
-    text: 'KAP connectors read S3 buckets. PostgreSQL databases are read by the platform, which exports indicator files into a KAP collection. Other source types are not available in KAP: you can still sketch them, but they are kept in this browser session only and their tests and runs are simulated.',
-  },
-];
+export const sourceTypeFields = (): FormField[] => [{ k: 'type', label: 'Source type', type: 'select', opts: SOURCE_TYPE_OPTS }];
 
 // ------------------------------------------------------------------ S3 connector
 export type ConnMode = 'create' | 'edit' | 'restore';
@@ -59,7 +51,7 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
     initialStep: 1,
     fields: (step, v) => {
       let f: FormField[];
-      if (step === 0) f = [{ type: 'kv', rows: [['Source type', 'S3 (KAP connector)']] }];
+      if (step === 0) f = [{ type: 'kv', rows: [['Source type', 'S3']] }];
       else if (step === 1)
         f = [
           { k: 'name', label: 'Name', type: 'text', ro: edit, ph: 'e.g. sales_bucket', hint: edit ? 'Collections refer to the connector by name.' : '4–32 letters, digits and underscores. Collections refer to the connector by name.' },
@@ -116,7 +108,7 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
             type: 'kv',
             label: 'Summary',
             rows: [
-              ['Type', 'S3 (KAP connector)'],
+              ['Type', 'S3'],
               ['Name', v.name],
               ['Endpoint', v.endpoint_url],
               ['Bucket', v.bucket_name],
