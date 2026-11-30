@@ -69,7 +69,7 @@ export default function PlaygroundPage() {
         <EmptyState
           icon={<FlaskConical size={22} />}
           title="The playground runs real agents"
-          body={`${project?.name ?? 'This tenant'} has no live connection yet. Switch to the sandbox tenant to run agents on the test stand.`}
+          body={`${project?.name ?? 'This tenant'} has no live connection yet. Switch to a live tenant to run agents.`}
         />
       </Page>
     );
@@ -149,7 +149,7 @@ function Playground({ tenantId, tenantKey, tenantName }: { tenantId: string; ten
 
   return (
     <div className="flex max-w-[1440px] flex-col gap-4 px-8 pb-12 pt-3">
-      <PageHeadView head={{ title: 'Playground', sub: `Run ${tenantName} agents on the test stand and watch the result and its trace.` }} />
+      <PageHeadView head={{ title: 'Playground', sub: `Ask ${tenantName} agents a question and see the answer and how they got it.` }} />
       <div className="grid items-start gap-4" style={{ gridTemplateColumns: 'minmax(320px, 440px) minmax(0, 1fr)' }}>
         {/* ---------------- request */}
         <div className="card flex flex-col gap-3.5 p-4">

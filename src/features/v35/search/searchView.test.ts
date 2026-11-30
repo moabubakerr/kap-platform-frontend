@@ -79,7 +79,7 @@ describe('screens', () => {
     expect(row.cells[5].sub).toBe('6 read · 1 changed · 1 embedded · 1 h ago');
     expect(m.sections[2].title).toBe('Use in KAP agents');
     expect(m.sections[2].sacts!.map((a) => a.l)).toEqual(['Register in KAP']);
-    expect(indexesScreen(ctx({ st: { ...st, missing: true } })).sections[0].callout).toMatch(/does not have search indexes yet/);
+    expect(indexesScreen(ctx({ st: { ...st, missing: true } })).sections[0].callout).toMatch(/Search indexes are not available on this environment yet/);
   });
 
   it('shows one index with its fields, the search tried and its builds', () => {

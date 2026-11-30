@@ -10,7 +10,7 @@
  */
 import { pgCall, type PgPage } from './platformPg';
 
-export const EVAL_FEATURE_MISSING = 'The platform API on the test stand does not have evaluations yet — update platform-api (migration 0006).';
+export const EVAL_FEATURE_MISSING = 'Evaluations are not available on this environment yet. Ask the platform team to enable them.';
 
 // ------------------------------------------------------------------ wire types
 export interface EvalCase {

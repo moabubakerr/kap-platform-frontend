@@ -51,7 +51,7 @@ export const pgOfRun = (r: Run | null | undefined) => (r as PgHubRun | null | un
 // ------------------------------------------------------------------ labels
 export const SSL_MODES = ['disable', 'prefer', 'require', 'verify-full'];
 export const SSL_HINT: Record<string, string> = {
-  disable: 'No encryption (a database on the same internal network, as on the test stand).',
+  disable: 'No encryption (only for a database on the same internal network).',
   prefer: 'Encrypt when the server supports it.',
   require: 'Always encrypt; the server certificate is not verified.',
   'verify-full': 'Always encrypt and verify the certificate and host name.',

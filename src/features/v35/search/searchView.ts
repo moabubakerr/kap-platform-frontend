@@ -155,7 +155,7 @@ export function mcpSection(c: SearchCtx): Section {
   const r = c.st?.registered;
   const rows: Row[] = [
     fr('Tools for agents', SEARCH_INDEX_TOOLS.join(', '), 'Add these two names to an agent’s allowed tools. They serve every index of this tenant.'),
-    fr('MCP endpoint', m?.url ?? '—', m ? `KAP sends the header ${m.header}; the token is set on the platform (PLATFORM_MCP_TOKEN)${m.token_set ? '' : ' — NOT SET: KAP cannot call the tools'}` : ''),
+    fr('MCP endpoint', m?.url ?? '—', m ? `KAP sends the header ${m.header}${m.token_set ? '' : '. No access token is set on the platform server, so KAP cannot call the tools: ask the platform team'}` : ''),
   ];
   if (r)
     rows.push(
@@ -227,7 +227,7 @@ export function indexScreen(c: SearchCtx, id: string): ScreenModel {
       fr('What it holds', i.description || '—', 'Told to agents by list_search_indexes'),
       fr('Source', `${i.source_name ?? '—'} · ${i.table}`, `Key column ${i.key}`, i.source_name ? [act('Open source', () => c.go.source(i.source_name!))] : []),
       fr('Rows indexed', i.doc_count.toLocaleString('en-US'), i.version ? `Version ${i.version}` : 'Not built yet'),
-      fr('Meaning search', meaningText(i), 'Needs the platform’s embedding server (PLATFORM_SEARCH_EMBED_URL); keyword search works without it'),
+      fr('Meaning search', meaningText(i), 'Needs the platform’s embedding server; keyword search works without it'),
       fr('Refresh', i.schedule_minutes ? `Every ${i.schedule_minutes >= 60 ? `${i.schedule_minutes / 60} h` : `${i.schedule_minutes} min`}` : 'Manual', i.next_run_at ? `Next ${relTime(i.next_run_at, c.now).replace(' ago', '')}` : ''),
       fr('Rows included', rowFiltersText(i.filters) || 'All rows'),
     ],

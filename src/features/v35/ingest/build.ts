@@ -78,7 +78,9 @@ function filterBar(F: ListFilters, setF: (f: ListFilters) => void, defs: [string
 }
 
 /** Implementation label: KAP-backed, planned, or (live tenant) session only. */
-const implL = (x: Source | Pipeline) => (isSess(x) ? 'Session only' : x.impl);
+/** records stored in KAP need no "implementation" label: only the exceptions (session only, planned) get one */
+const inKap = (x: Source | Pipeline) => !!(kapOfSource(x as Source) || kapOfPipe(x as Pipeline));
+const implL = (x: Source | Pipeline) => (isSess(x) ? 'Session only' : inKap(x) ? '' : x.impl);
 const implSub = (x: Source | Pipeline) => (isSess(x) ? 'Not available in KAP: kept in this browser session only and simulated' : kapOfSource(x as Source) || kapOfPipe(x as Pipeline) ? 'Stored in KAP' : IMPL_SUB(x.impl));
 const implP = (x: Source | Pipeline) => (isSess(x) ? IMPL('Planned') : IMPL(x.impl));
 
@@ -114,7 +116,7 @@ export function sourcesScreen(c: IngestCtx, F: ListFilters, setF: (f: ListFilter
             key: `s:${s.id}`,
             cells: [
               cell(s.id, { m: true, sub: s.desc }),
-              cell(s.type, { sub: implL(s), tip: implSub(s) }),
+              cell(s.type, { sub: implL(s) || undefined, tip: implL(s) ? implSub(s) : undefined }),
               cell(ihLoc(s)),
               cell('', { p: srcP(s.st), tip: s.err || '' }),
               pgOfSource(s)
@@ -172,7 +174,7 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
           { ...fr('Status', '', s.err || `Last check ${s.chk}`), cells: [cell('Status'), cell(srcP(s.st)[1], { sub: s.err || `Last check ${s.chk}`, p: srcP(s.st) })] },
           fr('Endpoint or location', ihLoc(s)),
           fr('Description', s.desc || '—'),
-          { ...fr('Implementation', ''), cells: [cell('Implementation'), cell(implL(s), { sub: implSub(s), p: implP(s) })] },
+          ...(inKap(s) ? [] : [{ ...fr('Implementation', ''), cells: [cell('Implementation'), cell(implL(s), { sub: implSub(s), p: implP(s) })] }]),
         ],
         callout: fsKap ? 'File-system connectors are configured by the platform. The KAP API manages S3 connectors only, so this source cannot be edited, checked or deactivated here.' : undefined,
       },
@@ -249,7 +251,7 @@ export function pipesScreen(c: IngestCtx, F: ListFilters, setF: (f: ListFilters)
           return {
             key: `p:${p.id}`,
             cells: [
-              cell(p.id, { m: true, tip: p.desc, sub: implL(p) }),
+              cell(p.id, { m: true, tip: p.desc, sub: implL(p) || p.desc || undefined }),
               cell(kapOfPipe(p) ? kapOfPipe(p)!.conns.join(', ') || 'No collection uses it' : srcName(p.v), { sub: ty === 'Manual upload' || ty === '—' ? '' : ty }),
               cell(kindOf(H, p.v)),
               cell(outOf(H, p.v).replace(' Data', '').replace('Structured and Unstructured', 'Both')),
@@ -324,7 +326,7 @@ export function pipeScreen(c: IngestCtx, id: string, tab0: string | undefined, s
   if (!p) return notFound(id, `No pipeline ${id} in this tenant. It may have been removed, or the name is wrong.`, act('Back to pipelines', c.go.pipes));
   const tab = PIPE_TABS.some((x) => x.value === tab0) ? tab0! : 'overview';
   const K = kapOfPipe(p);
-  const head: PageHead = { title: p.id, status: implP(p), tabs: PIPE_TABS, tab, setTab };
+  const head: PageHead = { title: p.id, status: inKap(p) ? undefined : implP(p), tabs: PIPE_TABS, tab, setTab };
   const v = p.v;
   const kind = kindOf(H, v);
   const ra = runActs(c, p);
@@ -377,7 +379,7 @@ export function pipeScreen(c: IngestCtx, id: string, tab0: string | undefined, s
           fr('Publishes to', outOf(H, v) + (v.dsName ? ` · ${v.dsName}` : ''), kind !== 'Unstructured' ? `${K ? 'Mode' : 'Write mode'}: ${v.mode}${v.keys ? ` · keys ${v.keys}` : ''}` : K ? 'Collection files, with a new file version for each changed object' : 'New file versions become new document versions'),
           fr('Collections', (v.colls || []).join(', ') || 'None', K ? 'Collections reference their pipeline (Business Data Hub)' : 'Optional'),
           fr('Run', trigOf(v), K ? `${p.on ? 'Active' : 'Deleted in KAP'} · KAP has no pipeline schedules; connectors sync on their own interval` : p.on ? 'Enabled' : 'Disabled', [], { lock: ra.lock }),
-          { ...fr('Implementation', ''), cells: [cell('Implementation'), cell(implL(p), { sub: implSub(p), p: implP(p) })] },
+          ...(inKap(p) ? [] : [{ ...fr('Implementation', ''), cells: [cell('Implementation'), cell(implL(p), { sub: implSub(p), p: implP(p) })] }]),
         ],
       },
     ];

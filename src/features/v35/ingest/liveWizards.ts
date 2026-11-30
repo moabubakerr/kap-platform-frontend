@@ -81,7 +81,7 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
             ? [
                 { k: 'ak_value', label: 'Access key', type: 'text', secret: true } as FormField,
                 { k: 'sk_value', label: 'Secret key', type: 'text', secret: true } as FormField,
-                { type: 'note', tone: 'warn', text: 'For a KAP without a secret store (SECRET_PROVIDER_MODE=disabled, as on the test stand). The values go to KAP once and are never shown again. A KAP that requires a secret store rejects typed values; use a secret store reference there.' } as FormField,
+                { type: 'note', tone: 'warn', text: 'The keys are sent once and never shown again. If saving is refused because a secret store is required, choose "Secret store reference" instead.' } as FormField,
               ]
             : []),
           ...(set && v.key_mode === KEYS_REF

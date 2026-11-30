@@ -9,7 +9,7 @@
  */
 import { pgCall, type PgPage } from './platformPg';
 
-export const WF_FEATURE_MISSING = 'The platform API on the test stand does not have workflows yet — update platform-api (migration 0007).';
+export const WF_FEATURE_MISSING = 'Workflows are not available on this environment yet. Ask the platform team to enable them.';
 
 export interface WfDocRecord {
   id: string;

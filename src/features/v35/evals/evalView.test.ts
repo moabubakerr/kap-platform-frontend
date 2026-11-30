@@ -129,7 +129,7 @@ describe('screens', () => {
     expect(m.sections[1].rows![0].cells[0].v).toBe('Indicators QA');
     expect(m.sections[2].rows!.map((r) => r.cells[0].v)).toEqual(['after prompt change', 'baseline']);
     expect(setsScreen(ctx({ canEdit: false, canRun: false })).head.add).toBeUndefined();
-    expect(setsScreen(ctx({ st: { ...st, missing: true } })).sections[0].callout).toMatch(/does not have evaluations yet/);
+    expect(setsScreen(ctx({ st: { ...st, missing: true } })).sections[0].callout).toMatch(/Evaluations are not available on this environment yet/);
   });
 
   it('shows a test set with its questions', () => {

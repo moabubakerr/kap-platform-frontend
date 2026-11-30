@@ -263,7 +263,7 @@ export interface PgPage<T> {
 }
 
 // ------------------------------------------------------------------ errors
-export const PG_FEATURE_MISSING = 'The platform API on the test stand does not have the PostgreSQL feature yet — update platform-api.';
+export const PG_FEATURE_MISSING = 'PostgreSQL data sources are not available on this environment yet. Ask the platform team to enable them.';
 
 export class PgApiError extends Error {
   constructor(

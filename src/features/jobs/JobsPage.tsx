@@ -228,7 +228,7 @@ function JobsView() {
       ) : isError ? (
         <EmptyState
           title="Cannot reach the platform API"
-          body="Live jobs come from the platform API on the test stand. Check that the SSH tunnel to port 8180 is open and PLATFORM_API_KEY is set for the console server."
+          body="Jobs could not be loaded. The platform service may be down: try again in a moment, or contact the platform team."
           actions={<button type="button" className="text-brand underline" onClick={() => void refetch()}>Try again</button>}
         />
       ) : (

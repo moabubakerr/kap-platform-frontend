@@ -51,17 +51,17 @@ export function pgSourceWizard({ src, existing, finish }: PgSourceWizardArgs): W
       else if (step === 1)
         f = [
           { k: 'name', label: 'Name', type: 'text', ro: edit, ph: 'e.g. askai_db', hint: edit ? 'The name cannot change.' : '3–64 letters, digits, hyphens and underscores.' },
-          { k: 'host', label: 'Host', type: 'text', ph: 'e.g. scai-chatbot-postgres-1' },
+          { k: 'host', label: 'Host', type: 'text', ph: 'e.g. db.internal' },
           { k: 'port', label: 'Port', type: 'num', ph: '5432' },
           { k: 'database', label: 'Database', type: 'text', ph: 'e.g. scai_indicators' },
           { k: 'sslmode', label: 'SSL mode', type: 'select', opts: SSL_MODES, hint: SSL_HINT[v.sslmode || 'disable'] },
-          { type: 'note', tone: 'info', text: 'On the test stand: host scai-chatbot-postgres-1, port 5432, database scai_indicators. The platform reaches the database from its own network, not from your browser.' },
+          { type: 'note', tone: 'info', text: 'The platform connects to the database from its own network, not from your browser.' },
         ];
       else if (step === 2)
         f = [
-          { k: 'username', label: 'User name', type: 'text', ph: 'e.g. kap_platform_ro' },
+          { k: 'username', label: 'User name', type: 'text', ph: 'e.g. readonly_user' },
           { k: 'password', label: 'Password', type: 'text', secret: true, hint: edit ? 'Leave empty to keep the stored password.' : 'Stored by the platform and never shown again.' },
-          { type: 'note', tone: 'info', text: 'Use a read-only database user (on the test stand: kap_platform_ro). The platform only runs SELECT queries; it never writes to the database.' },
+          { type: 'note', tone: 'info', text: 'Use a read-only database user. The platform only reads; it never writes to the database.' },
         ];
       else {
         const patch = edit ? toPgSourcePatch(src!, v) : null;

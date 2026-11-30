@@ -5,7 +5,7 @@
  */
 import { pgCall, type PgPage } from './platformPg';
 
-export const SEARCH_FEATURE_MISSING = 'The platform API on the test stand does not have search indexes yet — update platform-api (migration 0009).';
+export const SEARCH_FEATURE_MISSING = 'Search indexes are not available on this environment yet. Ask the platform team to enable them.';
 
 export type FieldKind = 'text' | 'number' | 'date' | 'bool' | 'other';
 export interface IndexField {

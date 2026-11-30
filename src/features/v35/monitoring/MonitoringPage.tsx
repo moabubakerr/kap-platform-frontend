@@ -52,7 +52,7 @@ export default function MonitoringPage() {
         <EmptyState
           icon={<Activity size={22} />}
           title="Cannot reach the platform API"
-          body="Live executions come from the platform API on the test stand. Check that it is running and that the console's server has PLATFORM_API_KEY."
+          body="Executions could not be loaded. The platform service may be down: try again in a moment, or contact the platform team."
           actions={<Button onClick={() => void refetch()}>Try again</Button>}
         />
       </Page>

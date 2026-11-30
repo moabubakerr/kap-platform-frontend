@@ -16,6 +16,7 @@ import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PROJECTS } from '@/mocks/projects';
 import { kapError } from '@/api/kap';
+import { friendlyError } from '@/lib/friendlyError';
 import type { TenantKey } from './iam';
 
 /** KAP tenant id when this tenant's hubs are live, else null. */
@@ -85,19 +86,28 @@ export async function liveSave(live: Pick<Live, 'reload'>, write: () => Promise<
 }
 
 /** Strip above a live hub: where the data comes from, loading and errors. */
+/**
+ * Strip above a live hub. Only problems get a full-width banner; while all is
+ * well it is a small "Live · Refresh" line, so it does not push the page down.
+ */
 export function LiveBanner({ live, what }: { live: Live; what: string }) {
   if (!live.on) return null;
-  const tone = live.error ? 'bg-danger-bg text-danger-fg' : 'bg-info-bg text-info';
+  if (live.error)
+    return (
+      <div role="alert" className="mb-3 flex items-center gap-3 whitespace-pre-line rounded-sm bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">
+        <span className="flex-1">{`Could not load ${what}. ${friendlyError(live.error)}`}</span>
+        <button type="button" className="font-medium underline" onClick={() => void live.reload()}>
+          Try again
+        </button>
+      </div>
+    );
   return (
-    <div className={`mb-3 flex items-center gap-3 rounded-sm px-3 py-2 text-[13px] ${tone}`}>
-      <span className="flex-1">
-        {live.error
-          ? `Could not load ${what} from KAP: ${live.error}`
-          : live.loading
-            ? `Loading ${what} from KAP…`
-            : `Live: ${what} come from KAP on the test stand. Changes here are made in KAP.`}
+    <div className="-mb-1 flex items-center justify-end gap-2 text-[12px] text-ink-muted">
+      <span className="inline-flex items-center gap-1.5">
+        <span className={`h-1.5 w-1.5 rounded-full ${live.loading ? 'bg-warning' : 'bg-success'}`} />
+        {live.loading ? `Loading ${what}…` : 'Live data'}
       </span>
-      <button type="button" className="font-medium underline" onClick={() => void live.reload()}>
+      <button type="button" className="rounded px-1 font-medium text-brand hover:bg-brand-tint" onClick={() => void live.reload()}>
         Refresh
       </button>
     </div>
