@@ -3,7 +3,7 @@ import { agentFactoryInit } from '@/v35/data/agentFactory';
 import { initialBusinessData } from '@/v35/data/businessData';
 import { agentScreen, agentsScreen, type AgentsCtx } from './build';
 import { grantsOf, jobMetrics, kapOf, liveOpts, mergeAgents, toAgent, toJobBody, toKapCreate, toKapPatch, TYPE_L, type KapAgent, type KapJob } from './fromKap';
-import { liveEditFields, liveWizardFields, validateLiveStep } from './liveForms';
+import { liveEditFields, liveWizardFields, STEP, validateLiveStep } from './liveForms';
 import type { AgentsLiveCtx } from './liveBuild';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');
@@ -183,11 +183,16 @@ describe('KAP write bodies', () => {
 describe('live forms', () => {
   const o = { collections: ['sandbox_docs'], models: ['qwen32b'], schemas: ['intent_in'], tools: ['hybrid_search'] };
   it('wizard steps follow the agent type', () => {
-    expect(liveWizardFields(o, 4, { type: TYPE_L.workflow }).map((f) => ('k' in f ? f.k : f.type))).toEqual(['inSchema', 'outSchema', 'userPrompt']);
-    expect(liveWizardFields(o, 4, { type: TYPE_L.planner_and_executor })[0].type).toBe('note');
-    expect(validateLiveStep({ names: ['Intent_Agent'] }, 0, { name: 'intent_agent' })).toMatch(/exists/);
-    expect(validateLiveStep({ names: [] }, 5, { name: 'x', timeout_seconds: '0' })).toMatch(/Timeout/);
-    expect(validateLiveStep({ names: [] }, 3, { colls: ['a', 'b', 'c'] })).toMatch(/two/);
+    expect(liveWizardFields(o, STEP.io, { type: TYPE_L.workflow }).map((f) => ('k' in f ? f.k : f.type))).toEqual(['inSchema', 'outSchema', 'userPrompt']);
+    expect(liveWizardFields(o, STEP.io, { type: TYPE_L.planner_and_executor })[0].type).toBe('note');
+    expect(liveWizardFields(o, STEP.identity, {}).map((f) => ('k' in f ? f.k : f.type))).toEqual(['type', 'name', 'description', 'model']);
+    expect(validateLiveStep({ names: ['Intent_Agent'] }, STEP.identity, { name: 'intent_agent', model: 'm' })).toMatch(/exists/);
+    expect(validateLiveStep({ names: [] }, STEP.identity, { name: 'new_agent' })).toBe('Choose a model.');
+    expect(validateLiveStep({ names: [] }, STEP.limits, { name: 'x', timeout_seconds: '0' })).toMatch(/Timeout/);
+    expect(validateLiveStep({ names: [] }, STEP.knowledge, { colls: ['a', 'b', 'c'] })).toMatch(/two/);
+    // a tool name never used on the tenant is flagged before KAP rejects it
+    const notes = liveWizardFields(o, STEP.knowledge, { colls: [], tools: [], toolsX: 'find_indicator_x' }).filter((f) => f.type === 'note');
+    expect(notes.some((f) => 'text' in f && /find_indicator_x is not used by any agent of this tenant yet/.test(f.text))).toBe(true);
   });
   it('edit forms are prefilled from KAP and fall back to free text', () => {
     const f = liveEditFields(agent(), 'model_ref', { ...o, models: [] })[0];

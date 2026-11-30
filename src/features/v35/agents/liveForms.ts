@@ -55,35 +55,43 @@ const limitsF = (k?: KapAgent): FormField[] =>
   KAP_LIMITS.map(([key, l, min, max]) => ({ k: key, label: l, type: 'num' as const, val: k && k[key] != null ? String(k[key]) : '', ph: 'KAP default', hint: min + '–' + max + ' · empty = KAP default' }));
 
 // ---------------------------------------------------------------- create
-export const LIVE_WIZARD_STEPS = ['Identity', 'Instructions', 'Model', 'Knowledge & tools', 'Input and output', 'Limits', 'Review'];
+/**
+ * Order: what the agent is → what it can use → what it is told (the search
+ * instructions are already in the prompt by then) → schemas → limits → review.
+ */
+export const LIVE_WIZARD_STEPS = ['Identity and model', 'Knowledge & tools', 'Instructions', 'Input and output', 'Limits', 'Review'];
+export const STEP = { identity: 0, knowledge: 1, instructions: 2, io: 3, limits: 4, review: 5 } as const;
 
 export function liveWizardFields(o: LiveOpts, step: number, v: FormValues): FormField[] {
   const wf = v.type !== TYPE_L.planner_and_executor;
-  if (step === 0)
+  if (step === STEP.identity)
     return [
+      { k: 'type', label: 'Agent type', type: 'select', opts: [TYPE_L.planner_and_executor, TYPE_L.workflow], hint: 'Cannot be changed later. Planner and executor: answers free-text questions and uses tools and collections (most agents). Workflow: one structured call with an input and output schema.' },
       { k: 'name', label: 'Agent name', type: 'text', ph: 'e.g. supplier_contracts_agent', hint: NAME_HINT + ' Must be unique in the tenant.' },
-      { k: 'description', label: 'Purpose', type: 'text' },
-      { k: 'type', label: 'Agent type', type: 'select', opts: [TYPE_L.workflow, TYPE_L.planner_and_executor], hint: 'Cannot be changed later. Workflow: structured input and output. Planner and executor: free-text request, uses tools.' },
+      { k: 'description', label: 'Purpose', type: 'text', ph: 'e.g. Answers questions about supplier contracts' },
+      pick(o.models, v.model || '', 'Model', 'model', 'Chat model providers of this tenant.'),
     ];
-  if (step === 1) return [{ k: 'prompt', label: 'System prompt', type: 'textarea', rows: 6, ph: 'What the agent does, how it answers and what it must not do', hint: 'KAP stores it but never returns it.' }];
-  if (step === 2) return [pick(o.models, v.model || '', 'Model', 'model', 'Chat model providers of this tenant.')];
-  if (step === 3) {
+  if (step === STEP.instructions)
+    return [{ k: 'prompt', label: 'System prompt', type: 'textarea', rows: 8, ph: 'What the agent does, how it answers and what it must not do', hint: 'KAP stores it but never shows it again: keep a copy if you will edit it later.' }];
+  if (step === STEP.knowledge) {
     const colls: string[] = v.colls || [];
     const docs = colls.filter((c) => o.search?.[c]?.kind !== 'indicators');
     const tools = toolsOfValues(v);
+    const unknown = splitList(v.toolsX).filter((t) => !o.tools.includes(t));
     return collsF(o, colls)
       .concat(toolsF(o, v.tools || []))
+      .concat(unknown.length ? [{ type: 'note', tone: 'warn', text: `${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not used by any agent of this tenant yet. KAP accepts only tools of the tenant's configuration; if it rejects ${unknown.length === 1 ? 'it' : 'them'} when you create the agent, remove ${unknown.length === 1 ? 'it' : 'them'} or ask a platform administrator to add ${unknown.length === 1 ? 'it' : 'them'}.` } as FormField] : [])
       .concat(docs.length && !tools.includes(SEARCH_TOOL) ? [{ type: 'note', tone: 'warn', text: `Document collections are searched with ${SEARCH_TOOL}. Add it to the tools, or the agent cannot search ${docs.join(', ')}.` } as FormField] : [])
       .concat(docs.filter((c) => o.search?.[c] && !o.search[c].ok).map((c) => ({ type: 'note', tone: 'warn', text: `${c} is not searchable by agents yet: ${o.search![c].missing.join('; ')}. Fix it on the collection page.` }) as FormField))
       .concat(
         needsSearch(tools, colls, o.search ?? {})
-          ? entityIdFields(choiceOfValues(v), docs.flatMap((c) => o.search?.[c]?.groups ?? [])).concat([{ type: 'note', text: 'The system prompt gets "How to search" instructions for these collections (Instructions step).' }])
+          ? entityIdFields(choiceOfValues(v), docs.flatMap((c) => o.search?.[c]?.groups ?? [])).concat([{ type: 'note', text: 'The next step’s system prompt starts with "How to search" instructions for these collections.' }])
           : [],
       );
   }
-  if (step === 4)
-    return wf ? ioF(o, { input_schema_ref: v.inSchema, output_schema_ref: v.outSchema, user_prompt: v.userPrompt }) : [{ type: 'note', text: 'Planner and executor agents take a free-text request: no input or output schema.' }];
-  if (step === 5) return limitsF();
+  if (step === STEP.io)
+    return wf ? ioF(o, { input_schema_ref: v.inSchema, output_schema_ref: v.outSchema, user_prompt: v.userPrompt }) : [{ type: 'note', text: 'Planner and executor agents take a free-text request: no input or output schema. Continue.' }];
+  if (step === STEP.limits) return limitsF().concat([{ type: 'note', text: 'Planners that call several tools may need more than the default time: raise Timeout if test runs stop with a time limit.' }]);
   const lim = KAP_LIMITS.filter(([k]) => String(v[k] ?? '').trim()).map(([k, l]) => l + ' ' + v[k]);
   return [
     {
@@ -104,18 +112,18 @@ export function liveWizardFields(o: LiveOpts, step: number, v: FormValues): Form
 }
 
 export function validateLiveStep(o: { names: string[] }, step: number, v: FormValues): string {
-  if (step === 0) {
+  if (step === STEP.identity) {
     const n = String(v.name || '').trim();
     if (!NAME_RE.test(n)) return 'Agent name: ' + NAME_HINT;
     if (o.names.some((x) => x.toLowerCase() === n.toLowerCase())) return 'An agent with this name exists.';
+    if (!String(v.model || '').trim()) return 'Choose a model.';
   }
-  if (step === 2 && !String(v.model || '').trim()) return 'Choose a model.';
-  if (step === 3 && (v.colls || []).length > 2) return 'KAP allows at most two collections per agent.';
-  if (step === 5) for (const [k, l, min, max] of KAP_LIMITS) {
+  if (step === STEP.knowledge && (v.colls || []).length > 2) return 'KAP allows at most two collections per agent.';
+  if (step === STEP.limits) for (const [k, l, min, max] of KAP_LIMITS) {
     const r = parseLimit(v[k], l, min, max);
     if (r.err) return r.err;
   }
-  if (step === 6) return toKapCreate(v).err || '';
+  if (step === STEP.review) return toKapCreate(v).err || '';
   return '';
 }
 
@@ -134,7 +142,7 @@ export function liveAgentWizard(o: LiveOpts, names: string[], finish: (v: FormVa
     steps: LIVE_WIZARD_STEPS,
     finishL: 'Create in KAP',
     initial: {
-      type: preset?.colls?.length || preset?.tools?.length ? TYPE_L.planner_and_executor : TYPE_L.workflow,
+      type: TYPE_L.planner_and_executor,
       colls: preset?.colls ?? [],
       tools: preset?.tools ?? (preset?.colls?.length ? [SEARCH_TOOL] : []),
       ...(preset?.prompt ? { prompt: preset.prompt } : {}),
@@ -145,12 +153,12 @@ export function liveAgentWizard(o: LiveOpts, names: string[], finish: (v: FormVa
       eidMode: ENTITY_MODE_L.fixed,
       eidValue: NO_SOURCE_ENTITY,
     },
-    fields: (step, v, set) => (step === 1 ? instructionFields(o, v, set) : liveWizardFields(o, step, v)),
+    fields: (step, v, set) => (step === STEP.instructions ? instructionFields(o, v, set) : liveWizardFields(o, step, v)),
     validate: (step, v, set) => {
       const e = validateLiveStep({ names }, step, v);
       if (e) return e;
       // after Knowledge & tools: prefill / refresh the search instructions in the prompt
-      if (step === 3 && needsSearch(toolsOfValues(v), v.colls || [], o.search ?? {})) set('prompt', promptWithSearch(v.prompt || '', v.description || '', v.colls || [], o.search ?? {}, choiceOfValues(v)));
+      if (step === STEP.knowledge && needsSearch(toolsOfValues(v), v.colls || [], o.search ?? {})) set('prompt', promptWithSearch(v.prompt || '', v.description || '', v.colls || [], o.search ?? {}, choiceOfValues(v)));
       return '';
     },
     finish,
@@ -159,10 +167,9 @@ export function liveAgentWizard(o: LiveOpts, names: string[], finish: (v: FormVa
 
 /** Instructions step of the create wizard: the prompt, and "Insert search instructions" once document collections are chosen. */
 function instructionFields(o: LiveOpts, v: FormValues, set: (k: string, val: unknown) => void): FormField[] {
-  const f = liveWizardFields(o, 1, v);
+  const f = liveWizardFields(o, STEP.instructions, v);
   const colls: string[] = v.colls || [];
-  if (!needsSearch(toolsOfValues(v), colls, o.search ?? {}))
-    return f.concat([{ type: 'note', text: `Search instructions for ${SEARCH_TOOL} are added after you choose document collections and the ${SEARCH_TOOL} tool (Knowledge & tools).` }]);
+  if (!needsSearch(toolsOfValues(v), colls, o.search ?? {})) return f;
   return f.concat([{ type: 'button', label: 'Insert search instructions', hint: 'Replaces the "How to search" block, or adds it at the end.', click: () => set('prompt', promptWithSearch(v.prompt || '', v.description || '', colls, o.search ?? {}, choiceOfValues(v))) }]);
 }
 

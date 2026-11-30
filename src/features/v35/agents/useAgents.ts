@@ -735,9 +735,10 @@ export function useAgents(): AgentsCtx & { tenant: AfTenantKey | null; liveState
               () => {
                 if (out) putAgent(out);
                 if (out && needsSearch(body.allowed_tools, body.collections, o.search ?? {})) setChoice((out as KapAgent).id, choiceOfValues(v));
-                d.toast('Agent ' + body.name + ' created in KAP.');
+                d.toast('Agent ' + body.name + ' created. Ask it a question to try it.');
                 audit('Created agent', body.name + ' · ' + body.type + ' · ' + body.model_ref + ' · tools ' + body.allowed_tools.length + ' · collections ' + (body.collections.join(', ') || 'none') + ' · KAP');
-                go.agent(body.name, 'testing');
+                // next step: try it, in the Playground on this agent
+                go.playground(body.name);
               },
             );
           }, preset),
