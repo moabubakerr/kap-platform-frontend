@@ -308,7 +308,7 @@ describe('dataset wizard with records', () => {
     expect(ff).toContain('KAP summarises every new or changed record');
     expect(w.validate(5, v, set)).toBe('');
     // Target collection: a document collection
-    expect(JSON.stringify(w.fields(6, v, set))).toContain('document collection support_tickets, searchable by agents with hybrid_search');
+    expect(JSON.stringify(w.fields(6, v, set))).toContain('Creates the document collection support_tickets: agents can search it');
     expect(w.validate(6, v, set)).toBe('');
     w.fields(7, v, set);
     // Preview

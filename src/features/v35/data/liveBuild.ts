@@ -74,7 +74,7 @@ export function searchFields(C: KapCache, k: KapCollection | null): FormField[] 
     { k: 'search', label: 'Make this collection searchable by agents', type: 'select', opts: YES_NO, val: s.on ? 'Yes' : 'No', hint: 'No: KAP does not group or summarize the files, and hybrid_search fails on this collection.' },
     { k: 'entityType', label: 'Entity type of the document groups', type: 'select', opts: [AUTO_TYPE, ...new Set([...(s.typeRef ? [s.typeRef] : []), ...types])], val: s.typeRef || AUTO_TYPE, hint: `Automatic: ${PREFERRED_TYPE} when it exists, else another generic type, else KAP gets a new type ${FALLBACK_TYPE.name}.` },
     { k: 'depth', label: 'Group by folder · depth', type: 'num', val: String(s.depth), hint: `${DEPTH_MIN}–${DEPTH_MAX}. Depth 1: one group per top folder (samples/report.pdf → group "samples"). Per-file grouping needs a KAP template variable that is not documented yet, so it is not offered.` },
-    { k: 'root', label: 'Collection root', type: 'text', val: s.root, hint: 'Folders are counted from here, relative to the connector prefix. "/" = the whole collection.' },
+    { k: 'root', label: 'Collection root', type: 'text', val: s.root, hint: 'Folders are counted from here, relative to the data source prefix. "/" = the whole collection.' },
     models.length
       ? { k: 'model', label: 'Summary model', type: 'select', opts: [...new Set([s.model, ...models])], val: s.model, hint: 'Chat model provider that writes the group summaries.' }
       : { k: 'model', label: 'Summary model', type: 'text', val: s.model, hint: 'Name of a chat model provider (the list could not be read).' },
@@ -108,7 +108,7 @@ export function collectionForm(h: Hub, k: KapCollection | null, preset: { connec
     C.pipelines
       ? { k: 'pipeline', label: 'Pipeline', type: 'select', opts: C.pipelines.map((p) => p.name), val: k?.pipeline_ref ?? C.pipelines[0]?.name, hint: 'How the files are processed: a document pipeline indexes files; an indicator pipeline loads indicator values.' }
       : { k: 'pipeline', label: 'Pipeline', type: 'text', val: k?.pipeline_ref ?? '', hint: 'Name of a KAP pipeline (the pipeline list could not be read).' },
-    { k: 'sync', label: 'Sync strategy', type: 'select', opts: SYNC_OPTS, val: k?.sync_strategy ?? 'unique_name', hint: 'When files from different connectors have the same path: unique_name keeps both, overwrite keeps one.' },
+    { k: 'sync', label: 'Files with the same path from two data sources', type: 'select', opts: SYNC_OPTS, val: k?.sync_strategy ?? 'unique_name', labels: { unique_name: 'Keep both', overwrite: 'Keep the latest only' } },
     ...searchFields(C, k),
     { type: 'note', tone: 'info', text: 'KAP collections have no description or retrieval settings: the pipeline decides how files are processed and indexed. Changing the search settings reprocesses the collection\'s files.' },
   ];
@@ -613,7 +613,7 @@ export function liveDocumentScreen(h: Hub, id: string, tab0: string | undefined,
   if (tab === 'content') sections = [{ form: true, rows: [fr('Extracted content', 'Not available from KAP', 'KAP serves the original file; extracted text and chunks are not exposed.', [download])] }];
   if (tab === 'ents')
     sections = [{ form: true, rows: [fr('Entity extraction', k.entity?.enabled ? `On · ${k.entity.entity_type_ref ?? '—'}` : 'Off', "The collection's setting"), fr('Extracted entities', '—', 'KAP has no API for the entities extracted from a file')] }];
-  if (tab === 'usage') sections = m.sections.map((s) => (s.title === 'Collections' ? { ...s, sacts: [], note: 'A file belongs to the collection whose connectors deliver it.' } : s));
+  if (tab === 'usage') sections = m.sections.map((s) => (s.title === 'Collections' ? { ...s, sacts: [], note: 'A file belongs to the collection whose data sources deliver it.' } : s));
   return { head, sections };
 }
 

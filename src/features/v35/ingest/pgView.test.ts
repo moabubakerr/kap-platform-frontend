@@ -270,9 +270,9 @@ describe('dataset form', () => {
     const w = pgDatasetWizard({ ds: null, source: SRC, check: ctx, finish: async () => '' });
     expect(w.initial).toMatchObject({ preset: PRESET_SCAI, published: 'Yes', schedule: 'Manual only' });
     const notes = w.fields(2, { ...w.initial, collection: 'askai_ind2' }, () => {}).filter((f) => f.type === 'note');
-    expect(JSON.stringify(notes)).toContain('askai_ind2_pg');
-    expect(JSON.stringify(notes)).toContain('askai_ind2_pipeline');
-    expect(JSON.stringify(notes)).toContain('find_indicator');
+    expect(JSON.stringify(notes)).toContain('Creates the indicator collection askai_ind2');
+    // the managed data source and pipeline are not named to the user
+    expect(JSON.stringify(notes)).not.toMatch(/_pg|_pipeline/);
     const custom = w.fields(1, { ...w.initial, preset: PRESET_CUSTOM }, () => {});
     expect(custom.filter((f) => f.type === 'textarea')).toHaveLength(3);
   });

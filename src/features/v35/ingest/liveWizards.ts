@@ -55,7 +55,7 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
       else if (step === 1)
         f = [
           { k: 'name', label: 'Name', type: 'text', ro: edit, ph: 'e.g. sales_bucket', hint: edit ? 'Collections refer to the connector by name.' : '4–32 letters, digits and underscores. Collections refer to the connector by name.' },
-          ...(mode === 'restore' ? [{ type: 'note', tone: 'info', text: 'Creating a connector under the name of a deactivated one brings it back with its scanned objects and collection links. KAP needs the keys again.' } as FormField] : []),
+          ...(mode === 'restore' ? [{ type: 'note', tone: 'info', text: 'Creating a data source with the name of a deactivated one brings it back with its files and collections. The keys are needed again.' } as FormField] : []),
         ];
       else if (step === 2)
         f = [
@@ -67,10 +67,13 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
             ? [{ type: 'note', tone: 'warn', text: `KAP pipelines cannot read ${unsupportedExts(v.include).map((x) => `.${x}`).join(', ')} files, so they will be skipped. Documents: PDF, DOC, DOCX; images go through a vision model; indicator packages: CSV.` } as FormField]
             : []),
           { k: 'exclude', label: 'Exclude patterns (optional)', type: 'text', ph: '*.log, temp/*' },
-          { k: 'interval', label: 'Sync interval', type: 'select', opts: [...new Set([...INTERVALS, v.interval].filter(Boolean))], hint: `${intervalL(v.interval)}. KAP scans the bucket on this interval and processes new or changed files.` },
+          (() => {
+            const opts = [...new Set([...INTERVALS, v.interval].filter(Boolean))] as string[];
+            return { k: 'interval', label: 'Check the bucket for new files', type: 'select', opts, labels: Object.fromEntries(opts.map((o) => [o, intervalL(o)])), hint: 'New and changed files are processed after each check.' } as FormField;
+          })(),
           { k: 'use_ssl', label: 'Use SSL', type: 'select', opts: yesNo },
           { k: 'verify_tls', label: 'Verify TLS certificates', type: 'select', opts: yesNo },
-          { k: 'addressing_style', label: 'Addressing style', type: 'select', opts: ['auto', 'path', 'virtual'] },
+          { k: 'addressing_style', label: 'Addressing style', type: 'select', opts: ['auto', 'path', 'virtual'], labels: { auto: 'Automatic', path: 'Path (most self-hosted S3 servers)', virtual: 'Virtual host (AWS S3)' } },
         ];
       else if (step === 3) {
         const set = needKeys || v.keys === NEW_KEYS;
@@ -98,7 +101,7 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
       } else if (step === 4)
         f = [
           { k: 'check', label: 'Check the connection after saving', type: 'select', opts: yesNo },
-          { type: 'note', tone: 'info', text: 'KAP checks a stored connector: it reaches the endpoint and bucket, authorizes the keys, then writes and removes a temporary object. The result is shown on the data source.' },
+          { type: 'note', tone: 'info', text: 'The check reaches the endpoint and the bucket, tries the keys, then writes and removes a temporary file. The result is shown on the data source.' },
         ];
       else {
         const patch = mode === 'edit' && conn ? toKapConnectorPatch(conn, v) : null;
@@ -121,7 +124,7 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
               ...(mode === 'edit' ? ([['Changes', patch ? Object.keys(patch).join(', ') : 'None']] as [string, unknown][]) : []),
             ],
           },
-          ...(mode === 'edit' && !patch ? [{ type: 'note', tone: 'info', text: 'Nothing changed: KAP keeps the connector as it is.' } as FormField] : []),
+          ...(mode === 'edit' && !patch ? [{ type: 'note', tone: 'info', text: 'Nothing changed.' } as FormField] : []),
         ];
       }
       return withDefaults(f, v);
@@ -175,8 +178,8 @@ export function kapPipeWizard({ pipe, existing, models, usedBy, finish }: PipeWi
       if (step === 0)
         f = [
           { k: 'name', label: 'Pipeline name', type: 'text', ro: edit, ph: 'e.g. contracts_docs', hint: edit ? 'Collections refer to the pipeline by name.' : '4–64 letters, digits and underscores.' },
-          edit ? { type: 'kv', rows: [['Kind', ind ? 'Indicators (CSV packages)' : 'Documents']] } : { k: 'kind', label: 'Kind', type: 'select', opts: ['document', 'indicators'], hint: 'document: parse, optionally summarize, then embed files. indicators: load CSV indicator packages.' },
-          { type: 'note', tone: 'info', text: 'A pipeline gets its files through the collections that reference it. KAP runs it when you run it over a collection, or when a connector syncs. Pipeline schedules and event triggers are not available in KAP.' },
+          edit ? { type: 'kv', rows: [['Kind', ind ? 'Indicators (CSV packages)' : 'Documents']] } : { k: 'kind', label: 'What the files are', type: 'select', opts: ['document', 'indicators'], labels: { document: 'Documents (PDF, Word, images): made searchable', indicators: 'Indicator packages (CSV): loaded as indicator values' } },
+          { type: 'note', tone: 'info', text: 'A pipeline processes the files of the collections that use it: when their data source finds new files, or when you choose Process files now on a collection.' },
           ...(edit ? [{ type: 'note', tone: 'warn', text: `Changing the stages reprocesses every collection that uses this pipeline: ${usedBy.length ? usedBy.join(', ') : 'none right now'}.` } as FormField] : []),
         ];
       else if (step === 1) {

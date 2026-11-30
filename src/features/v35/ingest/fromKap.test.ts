@@ -79,7 +79,7 @@ describe('connectors → sources', () => {
   it('maps an S3 connector without inventing a check', () => {
     const s = toSource(s3, NOW);
     expect(s).toMatchObject({ id: 'sbx_docs', type: 'S3', st: 'Not tested', chk: 'Not checked', impl: 'Implemented', cred: 'Secret references (values never shown)', browse: [] });
-    expect(s.cfg).toMatchObject({ endpoint: 'https://s3.kap.internal', bucket: 'sandbox-data', base: '/public/', include: '**/*.pdf, **/*.docx', exclude: 'None', interval: 'Every 1 h (PT1H)', ssl: 'Yes', addressing: 'path' });
+    expect(s.cfg).toMatchObject({ endpoint: 'https://s3.kap.internal', bucket: 'sandbox-data', base: '/public/', include: '**/*.pdf, **/*.docx', exclude: 'None', interval: 'Every hour', ssl: 'Yes', addressing: 'path' });
     expect(s.kap).toEqual({ id: s3.id, type: 's3', active: true });
     expect(s.act.map((a) => a[2])).toEqual(['Configuration changed in KAP', 'Created in KAP']);
   });

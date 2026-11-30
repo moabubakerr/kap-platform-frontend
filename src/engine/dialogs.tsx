@@ -43,7 +43,8 @@ export type SaveResult = string | Promise<string>;
 
 export type FormField =
   | { type: 'text' | 'num'; k: string; label: string; val?: string; ph?: string; hint?: string; ro?: boolean; /** masked input (keys, passwords) */ secret?: boolean }
-  | { type: 'select'; k: string; label: string; val?: string; opts: string[]; hint?: string }
+  /** `labels`: what the user sees for a value (e.g. PT3M → "Every 3 minutes"); the value itself is saved */
+  | { type: 'select'; k: string; label: string; val?: string; opts: string[]; hint?: string; labels?: Record<string, string> }
   | { type: 'chips'; k: string; label: string; val?: string[]; opts: string[]; hint?: string }
   | { type: 'textarea'; k: string; label: string; val?: string; ph?: string; hint?: string; rows?: number }
   | { type: 'note'; label?: string; text: string; tone?: 'ok' | 'bad' | 'warn' | 'info' }
@@ -265,7 +266,9 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
           <span className="text-[13px] font-medium text-ink-strong">{f.label}</span>
           <select value={v[f.k] || f.opts[0] || ''} onChange={(e) => set(f.k, e.target.value)} className={inputCls}>
             {f.opts.map((o) => (
-              <option key={o}>{o}</option>
+              <option key={o} value={o}>
+                {f.labels?.[o] ?? o}
+              </option>
             ))}
           </select>
           {hint}

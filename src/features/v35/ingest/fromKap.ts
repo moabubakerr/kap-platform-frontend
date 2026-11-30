@@ -227,8 +227,11 @@ export function intervalL(iso: string | undefined): string {
   const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso);
   if (!m) return iso;
   const [, d, h, mi, s] = m;
-  const parts = [d && `${d} d`, h && `${h} h`, mi && `${mi} min`, s && `${s} s`].filter(Boolean);
-  return parts.length ? `Every ${parts.join(' ')} (${iso})` : iso;
+  const unit = (n: string | undefined, w: string) => (!n ? '' : n === '1' ? `1 ${w}` : `${n} ${w}s`);
+  const parts = [unit(d, 'day'), unit(h, 'hour'), unit(mi, 'minute'), unit(s, 'second')].filter(Boolean);
+  if (!parts.length) return iso;
+  // "Every hour", "Every 3 minutes", "Every 1 hour 30 minutes"
+  return parts.length === 1 && parts[0].startsWith('1 ') ? `Every ${parts[0].slice(2)}` : `Every ${parts.join(' ')}`;
 }
 
 export function toSource(c: KapConnector, now: number, check?: KapConnectorCheck): LiveSource {

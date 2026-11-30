@@ -606,12 +606,12 @@ export function pgDatasetWizard({ ds, source, check, finish, mapping: deps }: Pg
                 {
                   type: 'note',
                   tone: 'info',
-                  text: `KAP gets a document collection ${n}, searchable by agents with hybrid_search (one search result per record), an S3 connector ${n}_pg and a document pipeline ${n}_pipeline that parses, summarises and embeds each document (created once, at the first run).`,
+                  text: `Creates the document collection ${n}: agents can search it, one result per record. The data source and pipeline it needs are created and managed for you.`,
                 },
               ]
             : [
                 { k: 'collection', label: 'Target collection (new)', type: 'text', ph: 'e.g. askai_indicators', hint: '4–29 letters, digits and underscores. A new KAP indicator collection.' },
-                { type: 'note', tone: 'info', text: `KAP gets an indicator collection ${n}, an S3 connector ${n}_pg and a pipeline ${n}_pipeline (created once, at the first run). Agents read the collection with the indicator tools, such as find_indicator.` },
+                { type: 'note', tone: 'info', text: `Creates the indicator collection ${n}: agents read it with the indicator tools. The data source and pipeline it needs are created and managed for you.` },
               ];
       } else if (label === 'Schedule')
         f = [
