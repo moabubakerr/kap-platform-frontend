@@ -51,7 +51,7 @@ export function connectorWizard({ conn, mode, existing, finish, onPostgres }: Co
   const needKeys = mode !== 'edit';
   return {
     title: mode === 'create' ? 'Create data source' : mode === 'restore' ? `Reactivate ${conn!.name}` : `Edit ${conn!.name}`,
-    steps: ['Source', 'Connection', 'Credentials', 'Check', 'Review'],
+    steps: ['Source', 'Connection', 'Credentials', 'Review'],
     finishL: mode === 'create' ? 'Create data source' : mode === 'restore' ? 'Reactivate' : 'Save changes',
     initial: { ...connectorValues(conn), type: KAP_TYPE, keys: needKeys ? NEW_KEYS : KEEP_KEYS },
     fields: (step, v) => {
@@ -97,16 +97,12 @@ export function connectorWizard({ conn, mode, existing, finish, onPostgres }: Co
                 { k: 'ak_ver', label: 'Access key · version', type: 'text', ph: '1' } as FormField,
                 { k: 'sk_id', label: 'Secret key · secret id', type: 'text', ph: '00000000-0000-0000-0000-000000000000' } as FormField,
                 { k: 'sk_ver', label: 'Secret key · version', type: 'text', ph: '1' } as FormField,
-                { type: 'note', tone: 'info', text: 'Exact-version references to secrets in the tenant secret store. Write the values to the secret store first. KAP returns only whether each key is set.' } as FormField,
               ]
             : []),
-        ];
-      } else if (step === 3)
-        f = [
+          // the connection check belongs with the keys it tries
           { k: 'check', label: 'Check the connection after saving', type: 'select', opts: yesNo },
-          { type: 'note', tone: 'info', text: 'The check reaches the endpoint and the bucket, tries the keys, then writes and removes a temporary file. The result is shown on the data source.' },
         ];
-      else {
+      } else {
         const patch = mode === 'edit' && conn ? toKapConnectorPatch(conn, v) : null;
         f = [
           {
