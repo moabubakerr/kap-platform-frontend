@@ -5,6 +5,8 @@ import type { EvalState } from './evalLive';
 import { agentChanges, caseProblem, compareHeadline, compareRuns, fmtMs, importPreview, parseCasesCsv, parseCsv, parseTerms, previousRun, resultPill, runOutcome, runPill, summaryStats } from './evalView';
 
 const NOW = Date.parse('2026-11-26T12:00:00Z');
+/** the props of a section's custom list (runs, questions, automatic runs) */
+const propsOf = <P,>(s: { custom?: unknown }) => (s.custom as React.ReactElement<P>).props;
 const SUM = { total: 3, done: 3, passed: 2, failed: 1, errors: 0, pass_rate: 0.6667, checks_passed: 4, checks_total: 5, correctness: 4.33, grounding: 4, completeness: 5, judged: 3, latency_ms_avg: 4000, latency_ms_p95: 9000, tokens_total: 30000, tool_errors: 0 };
 
 function res(i: number, passed: boolean | null, over: Partial<EvalResult> = {}): EvalResult {
@@ -129,7 +131,7 @@ describe('screens', () => {
     expect(m.sections[0].stats!.map((s) => s.k)).toEqual(['Test sets', 'Questions', 'Latest pass rate', 'Regressions (last 20 runs)']);
     expect(m.sections[1].cards![0].title).toBe('Indicators QA');
     // runs: the agent first, the run's label under it
-    expect(m.sections[2].rows!.map((r) => r.cells[0].sub)).toEqual(['after prompt change', 'baseline']);
+    expect(propsOf<{ runs: { label?: string; kind?: string }[] }>(m.sections[2]).runs.map((r) => r.label)).toEqual(['after prompt change', 'baseline']);
     expect(setsScreen(ctx({ canEdit: false, canRun: false })).head.add).toBeUndefined();
     expect(setsScreen(ctx({ st: { ...st, missing: true } })).sections[0].callout).toMatch(/Evaluations are not available on this environment yet/);
   });
@@ -137,8 +139,8 @@ describe('screens', () => {
   it('shows a test set with its questions', () => {
     const m = setScreen(ctx(), 's1');
     expect(m.head.title).toBe('Indicators QA');
-    expect(m.sections[0].rows![0].kv!.find((k) => k.k === 'Key facts')!.v).toBe('2.62');
-    expect(m.sections[1].rows!.length).toBe(2);
+    expect(propsOf<{ items: { facts: string[] }[] }>(m.sections[0]).items[0].facts).toEqual(['2.62']);
+    expect(propsOf<{ runs: unknown[] }>(m.sections[1]).runs).toHaveLength(2);
     expect(setScreen(ctx(), 'nope').sections[0].callout).toMatch(/No such test set/);
   });
 
@@ -168,8 +170,8 @@ describe('screens', () => {
   it('shows the agent’s evaluation runs', () => {
     const s = agentEvalSections(ctx(), 'ag1');
     expect(s.map((x) => x.title)).toEqual(['Latest result', 'Evaluation runs', 'Automatic runs']);
-    expect(s[2].rows!.length).toBe(1);
-    const runsOf = (x: (typeof s)[number]) => (x.custom as React.ReactElement<{ runs: unknown[] }>).props.runs;
+    expect(propsOf<{ items: unknown[] }>(s[2]).items).toHaveLength(1);
+    const runsOf = (x: (typeof s)[number]) => propsOf<{ runs: unknown[] }>(x).runs;
     expect(runsOf(s[1])).toHaveLength(2);
     expect(runsOf(agentEvalSections(ctx(), 'other')[0])).toEqual([]);
   });

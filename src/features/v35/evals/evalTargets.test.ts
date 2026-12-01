@@ -96,12 +96,14 @@ describe('screens', () => {
     expect(gate.meter).toMatchObject({ v: 0.75, goal: 0.8 });
     expect(s[1].callout).toMatch(/latest evaluation regressed/);
     expect(s[2].note).toBe('Pass rate over the last runs · Indicator answer: 100% → 75%');
-    expect(s[3].rows![0].cells.map((x) => x.v)).toEqual(['QA', 'Indicator answer (published version)', 'After new data', 'When new data arrives', '']);
+    const it0 = (s[3].custom as React.ReactElement<{ items: { set: string; target: string; when: string; next: string }[] }>).props.items[0];
+    expect([it0.set, it0.target, it0.when, it0.next]).toEqual(['QA', 'Indicator answer (published version)', 'After new data', 'when new data arrives']);
   });
 
   it('lists automatic runs with their actions', () => {
     const sec = schedulesSection(ctx(), st.schedules, { workflowId: 'ind_answer' });
     expect(sec.sacts!.map((x) => x.l)).toEqual(['Add automatic run']);
-    expect(sec.rows![0].acts!.map((x) => x.l)).toEqual(['Open run', 'Edit', 'Delete']);
+    const it0 = (sec.custom as React.ReactElement<{ items: { last?: unknown; edit?: unknown; del?: unknown }[] }>).props.items[0];
+    expect([!!it0.last, !!it0.edit, !!it0.del]).toEqual([true, true, true]);
   });
 });

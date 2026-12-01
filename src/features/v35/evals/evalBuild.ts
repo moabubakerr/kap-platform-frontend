@@ -6,7 +6,7 @@
  */
 import * as React from 'react';
 import { ClipboardCheck, ListChecks, MessageSquareText, Target, TrendingDown } from 'lucide-react';
-import { EvalHero, RunList } from './EvalAgentParts';
+import { CaseList, EvalHero, RunList, SchedList } from './EvalAgentParts';
 import { act, cell } from '@/engine/build';
 import type { Action, CardItem, KV, Row, ScreenModel, Section } from '@/engine/types';
 import type { EvalCase, EvalResult, EvalRun, EvalSchedule, EvalSet } from '@/api/platformEval';
@@ -93,26 +93,31 @@ function stateSections(c: EvalCtx): Section[] | null {
 const runLabel = runLabelOf;
 
 // ================================================================ runs table (shared)
-function runsSection(c: EvalCtx, runs: EvalRun[], title: string, opts: { showSet?: boolean; showAgent?: boolean; empty?: string; sacts?: Action[] } = {}): Section {
+function runsSection(c: EvalCtx, runs: EvalRun[], title: string, opts: { showSet?: boolean; showAgent?: boolean; empty?: string; sacts?: Action[]; run?: { l: string; f: () => void } } = {}): Section {
   const { showSet = true, showAgent = true } = opts;
   return {
     title,
     badge: String(runs.length),
     sacts: opts.sacts,
-    mode: 'inline',
-    empty: opts.empty ?? (c.loading ? 'Loading runs…' : 'No evaluation runs yet.'),
-    cols: [...(showAgent ? ['Agent or workflow'] : []), ...(showSet ? ['Test set'] : []), 'Result', 'Pass rate', 'Judge', 'When'],
-    rows: runs.map((r) => ({
-      ...row('er:' + r.id, [
-        ...(showAgent ? [cell(targetLabel(r), { sub: r.label || (r.target_kind === 'workflow' ? 'Workflow' : undefined) })] : []),
-        ...(showSet ? [cell(r.set_name)] : []),
-        cell('', { p: runPill(r), sub: r.regressed && r.regress_reason ? trunc(r.regress_reason, 90) : runOutcome(r) }),
-        cell(pct(r.summary?.pass_rate), { bar: r.summary?.pass_rate ?? null }),
-        cell(r.options?.judge ? score5(r.summary?.correctness) : 'Off'),
-        cell(relTime(r.started_at ?? r.created_at, c.now), { sub: r.trigger && r.trigger !== 'manual' ? TRIGGER_L[r.trigger] : undefined }),
-      ]),
-      onClick: () => c.go.run(r.id),
-    })),
+    custom: React.createElement(RunList, {
+      empty: opts.empty ?? (c.loading ? 'Loading runs…' : 'No evaluation runs yet.'),
+      run: opts.run,
+      runs: runs.map((r) => ({
+        id: r.id,
+        title: showAgent ? targetLabel(r) : r.set_name,
+        kind: showAgent ? (r.target_kind === 'workflow' ? 'Workflow' : 'Agent') : undefined,
+        set: showAgent && showSet ? r.set_name : undefined,
+        label: r.label || undefined,
+        pill: runPill(r),
+        outcome: runOutcome(r),
+        rate: r.summary?.pass_rate ?? null,
+        judge: r.options?.judge && r.summary?.correctness != null ? score5(r.summary.correctness) : undefined,
+        when: relTime(r.started_at ?? r.created_at, c.now),
+        trigger: r.trigger && r.trigger !== 'manual' ? TRIGGER_L[r.trigger] : undefined,
+        regressed: r.regressed && r.regress_reason ? trunc(r.regress_reason, 110) : undefined,
+        open: () => c.go.run(r.id),
+      })),
+    }),
   };
 }
 
@@ -175,15 +180,6 @@ export function setsScreen(c: EvalCtx): ScreenModel {
 }
 
 // ================================================================ one test set
-function caseKv(x: EvalCase): KV[] {
-  return [
-    { k: 'Question', v: x.question },
-    { k: 'Reference answer', v: x.expected || '— (the judge checks against the evidence only)' },
-    { k: 'Key facts', v: x.must_include.join('\n') || '—' },
-    { k: 'Must not include', v: x.must_not_include.join('\n') || '—' },
-    { k: 'Tags', v: x.tags.join(', ') || '—' },
-  ];
-}
 
 export function setScreen(c: EvalCtx, setId: string): ScreenModel {
   const s = c.st?.set[setId] ?? c.st?.sets.find((x) => x.id === setId);
@@ -203,20 +199,32 @@ export function setScreen(c: EvalCtx, setId: string): ScreenModel {
       {
         title: 'Questions',
         badge: String(cases?.length ?? s.case_count),
-        note: 'Key facts are looked for word for word in every answer; the AI judge (when on for a run) compares each answer with the reference answer. "a | b" accepts either. Numbers match at the precision you write: 2.6 accepts 2.62, 2.62 does not accept 2.6.',
-        sacts: c.canEdit ? [act('Add question', () => c.a.addCase(s), 'primary'), act('Import CSV', () => c.a.importCsv(s))] : [],
-        mode: 'panel',
-        empty: !cases ? 'Loading questions…' : 'No questions yet. Add them one by one or import a CSV.',
-        cols: ['#', 'Question', 'Reference answer', 'Key facts'],
-        rows: (cases ?? []).map((x, i) => ({
-          key: 'ec:' + x.id,
-          cells: [cell(String(i + 1)), cell(trunc(x.question), { sub: x.tags.join(', ') || undefined }), cell(x.expected ? trunc(x.expected, 70) : '—'), cell(x.must_include.join(' · ') || '—')],
-          kv: caseKv(x),
-          keepKv: true,
-          acts: c.canEdit ? [act('Edit', () => c.a.editCase(s, x)), act('Delete', () => c.a.deleteCase(s, x), 'danger')] : [],
-        })),
+        sacts: c.canEdit && cases?.length ? [act('Add question', () => c.a.addCase(s), 'primary'), act('Import CSV', () => c.a.importCsv(s))] : [],
+        custom: React.createElement(CaseList, {
+          empty: !cases ? 'Loading questions…' : 'No questions yet. Add them one by one or import a CSV.',
+          add: c.canEdit && cases ? { l: 'Add question', f: () => c.a.addCase(s) } : undefined,
+          imp: c.canEdit && cases ? { l: 'Import CSV', f: () => c.a.importCsv(s) } : undefined,
+          items: (cases ?? []).map((x, i) => ({
+            id: x.id,
+            n: i + 1,
+            q: x.question,
+            tags: x.tags,
+            expected: x.expected,
+            facts: x.must_include,
+            not: x.must_not_include,
+            edit: c.canEdit ? () => c.a.editCase(s, x) : undefined,
+            del: c.canEdit ? () => c.a.deleteCase(s, x) : undefined,
+          })),
+        }),
       },
-      { ...runsSection(c, runs, 'Runs of this test set', { showSet: false, empty: 'Not run yet.' }), note: trendNote(runs) },
+      {
+        ...runsSection(c, runs, 'Runs of this test set', {
+          showSet: false,
+          empty: 'Not run yet.',
+          run: c.canRun && s.case_count ? { l: 'Run evaluation', f: () => c.a.run({ setId: s.id }) } : undefined,
+        }),
+        note: trendNote(runs),
+      },
       schedulesSection(c, (c.st?.schedules ?? []).filter((x) => x.set_id === s.id), { setId: s.id }),
     ],
   };
@@ -247,24 +255,23 @@ export function schedulesSection(c: EvalCtx, scheds: EvalSchedule[], preset: Eva
   return {
     title: 'Automatic runs',
     badge: String(scheds.length),
-    note: 'Runs the test set on a schedule, or after a PostgreSQL export reloads the data of the agent (or of the workflow’s agents). A run whose pass rate falls, or where a question that passed now fails, is marked Regressed.',
-    sacts: c.canEdit && sets.length ? [act('Add automatic run', () => c.a.addSchedule(preset))] : [],
-    mode: 'inline',
-    empty: 'None. Add one to catch regressions without running the test set by hand.',
-    cols: ['Test set', 'Agent or workflow', 'When', 'Next run', 'Last run'],
-    rows: scheds.map((s) => {
-      const last = s.last_run_id ? (c.st?.runs ?? []).find((r) => r.id === s.last_run_id) : undefined;
-      return row(
-        'sc:' + s.id,
-        [
-          cell(sets.find((x) => x.id === s.set_id)?.name ?? '—'),
-          cell(schedTarget(c, s)),
-          cell(scheduleText(s)),
-          cell(s.enabled && s.next_run_at ? relTime(s.next_run_at, c.now).replace(' ago', '').replace('just now', 'now') : s.on_data ? 'When new data arrives' : '—'),
-          last ? cell('', { p: runPill(last), sub: relTime(last.created_at, c.now) }) : cell('Not yet'),
-        ],
-        [...(last ? [act('Open run', () => c.go.run(last.id))] : []), ...(c.canEdit ? [act('Edit', () => c.a.editSchedule(s)), act('Delete', () => c.a.deleteSchedule(s), 'danger')] : [])],
-      );
+    sacts: c.canEdit && sets.length && scheds.length ? [act('Add automatic run', () => c.a.addSchedule(preset))] : [],
+    custom: React.createElement(SchedList, {
+      empty: 'None yet. An automatic run catches regressions without running the test set by hand.',
+      add: c.canEdit && sets.length ? { l: 'Add automatic run', f: () => c.a.addSchedule(preset) } : undefined,
+      items: scheds.map((s) => {
+        const last = s.last_run_id ? (c.st?.runs ?? []).find((r) => r.id === s.last_run_id) : undefined;
+        return {
+          id: s.id,
+          set: sets.find((x) => x.id === s.set_id)?.name ?? '—',
+          target: schedTarget(c, s),
+          when: scheduleText(s),
+          next: s.enabled && s.next_run_at ? relTime(s.next_run_at, c.now).replace(' ago', '').replace('just now', 'now') : s.on_data ? 'when new data arrives' : '—',
+          last: last ? { pill: runPill(last), when: relTime(last.created_at, c.now), open: () => c.go.run(last.id) } : undefined,
+          edit: c.canEdit ? () => c.a.editSchedule(s) : undefined,
+          del: c.canEdit ? () => c.a.deleteSchedule(s) : undefined,
+        };
+      }),
     }),
   };
 }
@@ -439,28 +446,14 @@ export function agentEvalSections(c: EvalCtx, kapId: string): Section[] {
       }),
     });
   }
-  sections.push({
-    title: 'Evaluation runs',
-    badge: String(runs.length),
-    sacts: [...(runIt ? [act(runIt.l, runIt.f, last ? 'outline' : 'primary')] : []), act('Test sets', c.go.sets)],
-    custom: React.createElement(RunList, {
+  sections.push(
+    runsSection(c, runs, 'Evaluation runs', {
+      showAgent: false,
       empty: sets.length ? 'This agent has not been evaluated yet.' : 'No test sets yet. Create one under Evaluations.',
       run: runIt,
-      runs: runs.map((r) => ({
-        id: r.id,
-        set: r.set_name,
-        label: r.label || undefined,
-        pill: runPill(r),
-        outcome: runOutcome(r),
-        rate: r.summary?.pass_rate ?? null,
-        judge: r.options?.judge && r.summary?.correctness != null ? score5(r.summary.correctness) : undefined,
-        when: relTime(r.started_at ?? r.created_at, c.now),
-        trigger: r.trigger && r.trigger !== 'manual' ? TRIGGER_L[r.trigger] : undefined,
-        regressed: r.regressed && r.regress_reason ? trunc(r.regress_reason, 110) : undefined,
-        open: () => c.go.run(r.id),
-      })),
+      sacts: [...(runIt ? [act(runIt.l, runIt.f, last ? 'outline' : 'primary')] : []), act('Test sets', c.go.sets)],
     }),
-  });
+  );
   sections.push(schedulesSection(c, (c.st?.schedules ?? []).filter((s) => s.agent_id === kapId), { agentId: kapId }));
   return sections;
 }

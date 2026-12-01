@@ -2,7 +2,8 @@
  * The Evaluation tab of an agent: the latest result as a scorecard (pass-rate
  * ring, judge scores, latency, trend) and the runs as a list of compact cards.
  */
-import { ClipboardList, Gauge, ShieldCheck, Sparkles, Timer, TrendingDown } from 'lucide-react';
+import type * as React from 'react';
+import { CalendarClock, CheckCircle2, ClipboardList, Gauge, ListChecks, Pencil, ShieldCheck, Sparkles, Tag, Timer, Trash2, TrendingDown, Upload, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DsPill } from '@/engine/ScreenView';
 import type { DsStatus } from '@/engine/types';
@@ -118,7 +119,12 @@ export function EvalHero(p: HeroProps) {
 
 export interface RunItem {
   id: string;
-  set: string;
+  /** what the run is named by: the test set, or the agent or workflow */
+  title: string;
+  /** small tag beside the title, e.g. Workflow */
+  kind?: string;
+  /** the test set, when the title is the agent or workflow */
+  set?: string;
   label?: string;
   pill: [DsStatus, string];
   outcome: string;
@@ -128,6 +134,154 @@ export interface RunItem {
   trigger?: string;
   regressed?: string;
   open: () => void;
+}
+
+// ================================================================ questions of a test set
+export interface CaseItem {
+  id: string;
+  n: number;
+  q: string;
+  tags: string[];
+  expected: string;
+  facts: string[];
+  not: string[];
+  edit?: () => void;
+  del?: () => void;
+}
+
+const Empty = ({ icon: I, text, children }: { icon: typeof Gauge; text: string; children?: React.ReactNode }) => (
+  <div className="card flex flex-col items-center gap-3 px-5 py-10 text-center text-[13px] text-ink-muted">
+    <I size={22} className="text-ink-subtle" />
+    {text}
+    {children && <div className="flex gap-2">{children}</div>}
+  </div>
+);
+
+const IconBtn = ({ label, onClick, icon: I, danger }: { label: string; onClick: () => void; icon: typeof Gauge; danger?: boolean }) => (
+  <button type="button" onClick={onClick} aria-label={label} title={label} className={cn('rounded-md p-1.5 text-ink-muted transition-colors hover:bg-surface-hover', danger ? 'hover:text-danger-fg' : 'hover:text-ink-strong')}>
+    <I size={14} />
+  </button>
+);
+
+/** The questions of a test set as cards: question, reference answer, key facts, tags. */
+export function CaseList({ items, empty, add, imp }: { items: CaseItem[]; empty: string; add?: Btn; imp?: Btn }) {
+  if (!items.length)
+    return (
+      <Empty icon={ListChecks} text={empty}>
+        {add && (
+          <Button size="xs" onClick={add.f}>
+            {add.l}
+          </Button>
+        )}
+        {imp && (
+          <Button size="xs" variant="outline" onClick={imp.f}>
+            <Upload size={13} /> {imp.l}
+          </Button>
+        )}
+      </Empty>
+    );
+  return (
+    <ol className="m-0 flex list-none flex-col gap-3 p-0">
+      {items.map((x) => (
+        <li key={x.id} className="card group flex gap-4 p-5">
+          <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-brand-tint text-[12.5px] font-semibold tabular-nums text-brand">{x.n}</span>
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1 text-[14.5px] font-semibold leading-snug text-ink-strong">{x.q}</div>
+              {(x.edit || x.del) && (
+                <div className="-mr-1.5 -mt-1 flex flex-none opacity-60 transition-opacity group-hover:opacity-100">
+                  {x.edit && <IconBtn label="Edit question" icon={Pencil} onClick={x.edit} />}
+                  {x.del && <IconBtn label="Delete question" icon={Trash2} onClick={x.del} danger />}
+                </div>
+              )}
+            </div>
+            {x.expected ? (
+              <div className="border-l-2 border-line pl-3 text-[13.5px] leading-relaxed text-ink-body">{x.expected}</div>
+            ) : (
+              <div className="text-[13px] italic text-ink-subtle">No reference answer: only the key facts are checked.</div>
+            )}
+            {(x.facts.length > 0 || x.not.length > 0 || x.tags.length > 0) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {x.facts.map((f) => (
+                  <span key={'f' + f} className="inline-flex items-center gap-1 rounded-full bg-success-bg px-2.5 py-0.5 text-[12px] font-medium text-success-fg">
+                    <CheckCircle2 size={11} /> {f}
+                  </span>
+                ))}
+                {x.not.map((f) => (
+                  <span key={'n' + f} className="inline-flex items-center gap-1 rounded-full bg-danger-bg px-2.5 py-0.5 text-[12px] font-medium text-danger-fg">
+                    <XCircle size={11} /> not {f}
+                  </span>
+                ))}
+                {x.tags.map((t) => (
+                  <span key={'t' + t} className="inline-flex items-center gap-1 rounded-full bg-surface-sunken px-2.5 py-0.5 text-[12px] text-ink-muted">
+                    <Tag size={11} /> {t}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// ================================================================ automatic runs
+export interface SchedItem {
+  id: string;
+  set: string;
+  target: string;
+  when: string;
+  next: string;
+  last?: { pill: [DsStatus, string]; when: string; open: () => void };
+  edit?: () => void;
+  del?: () => void;
+}
+
+export function SchedList({ items, empty, add }: { items: SchedItem[]; empty: string; add?: Btn }) {
+  if (!items.length)
+    return (
+      <Empty icon={CalendarClock} text={empty}>
+        {add && (
+          <Button size="xs" variant="outline" onClick={add.f}>
+            {add.l}
+          </Button>
+        )}
+      </Empty>
+    );
+  return (
+    <ul className="card m-0 flex list-none flex-col p-0">
+      {items.map((s, i) => (
+        <li key={s.id} className={cn('flex flex-wrap items-center gap-4 px-5 py-3.5', i > 0 && 'border-t border-line-subtle')}>
+          <span aria-hidden className="grid h-9 w-9 flex-none place-items-center rounded-lg bg-info-bg text-info">
+            <CalendarClock size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-semibold text-ink-strong">
+              {s.set} <span className="font-normal text-ink-muted">→ {s.target}</span>
+            </span>
+            <span className="mt-0.5 block text-[12.5px] text-ink-muted">
+              {s.when} · next: {s.next}
+            </span>
+          </span>
+          {s.last ? (
+            <button type="button" onClick={s.last.open} className="flex flex-col items-end gap-1 rounded-md px-2 py-1 hover:bg-surface-hover">
+              <DsPill p={s.last.pill} />
+              <span className="text-[11.5px] text-ink-muted">Last run {s.last.when}</span>
+            </button>
+          ) : (
+            <span className="text-[12px] text-ink-subtle">Not run yet</span>
+          )}
+          {(s.edit || s.del) && (
+            <span className="flex">
+              {s.edit && <IconBtn label="Edit automatic run" icon={Pencil} onClick={s.edit} />}
+              {s.del && <IconBtn label="Delete automatic run" icon={Trash2} onClick={s.del} danger />}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Runs as compact cards: ring, test set, outcome, judge, when. */
@@ -152,12 +306,11 @@ export function RunList({ runs, empty, run }: { runs: RunItem[]; empty: string; 
             <Ring v={r.rate} size={44} stroke={5} />
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="text-[14px] font-semibold text-ink-strong">{r.set}</span>
-                {r.label && <span className="text-[12.5px] text-ink-muted">· {r.label}</span>}
+                <span className="text-[14px] font-semibold text-ink-strong">{r.title}</span>
+                {r.kind && <span className="rounded-full border border-line-subtle px-2 py-px text-[11px] text-ink-muted">{r.kind}</span>}
               </span>
               <span className="mt-0.5 block text-[12.5px] text-ink-muted">
-                {r.outcome}
-                {r.judge ? ` · correctness ${r.judge}` : ''}
+                {[r.set, r.label, r.outcome, r.judge ? `correctness ${r.judge}` : ''].filter(Boolean).join(' · ')}
               </span>
               {r.regressed && <span className="mt-0.5 block text-[12px] text-danger-fg">{r.regressed}</span>}
             </span>
