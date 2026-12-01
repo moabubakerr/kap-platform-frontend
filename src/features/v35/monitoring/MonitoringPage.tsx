@@ -1,11 +1,13 @@
 import * as React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Activity } from 'lucide-react';
+import { Activity, CheckCircle2, CircleDashed, MessagesSquare, Timer, XCircle } from 'lucide-react';
 import { useBase, useScope } from '@/app/shell/AppShell';
 import { useCrumbs } from '@/app/shell/crumbs';
 import { useJobs } from '@/api/core';
 import { ScreenView } from '@/engine/ScreenView';
-import { Badge } from '@/components/ui/badge';
+import type { Job } from '@/types';
+import { countByDay, DayBars } from '@/features/v35/platform/LiveDashboard';
+import { AgentLoad, FailureReasons, JobFeed } from './MonitoringParts';
 import { EmptyState, Skeleton } from '@/components/common/primitives';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/common/layout';
@@ -26,7 +28,8 @@ export default function MonitoringPage() {
 
   const head = {
     title: 'Monitoring & Insights',
-    tabs: MONITOR_TABS,
+    // live: only what the platform reports (sessions and knowledge gaps are not ported yet)
+    tabs: live ? MONITOR_TABS.filter((t) => t.value === 'jobs' || t.value === 'traces') : MONITOR_TABS,
     tab: current,
     setTab: (v: string) => nav(v === 'jobs' ? `${base}/monitoring` : `${base}/monitoring/${v}`),
   };
@@ -60,7 +63,8 @@ export default function MonitoringPage() {
   }
 
   let model: ScreenModel;
-  if (current === 'traces') model = tracesScreen(jobs ?? [], f, setF, ctx);
+  if (live && (current === 'jobs' || current === 'traces')) model = liveModel(jobs ?? [], f, setF, ctx, current === 'traces');
+  else if (current === 'traces') model = tracesScreen(jobs ?? [], f, setF, ctx);
   else if (current === 'jobs') model = jobsScreen(jobs ?? [], f, setF, ctx);
   else
     model = {
@@ -71,16 +75,83 @@ export default function MonitoringPage() {
           : { callout: 'Knowledge gaps — questions the agents could not answer from the available data — are being ported to this view.', title: 'Knowledge gaps' },
       ],
     };
-  if (live) model.head = { ...model.head, sub: undefined };
+  if (live) model.head = { ...model.head, sub: 'Live · refreshes every 10 s' };
+  return <ScreenView model={model} />;
+}
 
-  return (
-    <>
-      {live && (
-        <div className="px-8 pt-3">
-          <Badge tone="success">Live · test stand · refreshes every 10 s</Badge>
-        </div>
-      )}
-      <ScreenView model={model} />
-    </>
-  );
+const DAY = 86_400_000;
+
+/**
+ * Live Jobs and Traces: figures, questions per day, load per agent, the most
+ * common failure reasons, then the questions themselves (filtered).
+ */
+function liveModel(jobs: Job[], f: JobFilters, setF: (f: JobFilters) => void, c: { head: ScreenModel['head']; openRun: (id: string, t?: string) => void; openAgent: (a: string) => void }, traces: boolean): ScreenModel {
+  const base = traces ? tracesScreen(jobs, f, setF, { ...c, live: true }) : jobsScreen(jobs, f, setF, { ...c, live: true });
+  const keep = new Set((base.sections.find((s) => s.rows)?.rows ?? []).map((r) => r.key.replace(/^(j|tr):/, '')));
+  const shown = jobs.filter((j) => keep.has(j.id)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const now = Date.now();
+  const week = jobs.filter((j) => now - Date.parse(j.createdAt) < 7 * DAY);
+  const ok = week.filter((j) => j.status === 'succeeded');
+  const fin = week.filter((j) => j.status === 'succeeded' || j.status === 'failed');
+  const failed = week.filter((j) => j.status === 'failed').length;
+  const running = jobs.filter((j) => j.status === 'running' || j.status === 'queued').length;
+  const times = ok.map((j) => j.durationS).sort((a, b) => a - b);
+  const med = times.length ? times[Math.floor(times.length / 2)] : null;
+  const p95 = times.length ? times[Math.min(times.length - 1, Math.floor(0.95 * times.length))] : null;
+  const fmtS = (s: number | null) => (s == null ? '—' : s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
+  const state = (j: Job) => (j.status === 'succeeded' ? 'ok' : j.status === 'failed' ? 'bad' : 'other') as 'ok' | 'bad' | 'other';
+  return {
+    head: {
+      ...base.head,
+      icon: Activity,
+      stats: [
+        { k: 'Questions · 7 days', v: String(week.length), c: 'var(--brand)', icon: MessagesSquare },
+        { k: 'Answered', v: fin.length ? `${Math.round((ok.length / fin.length) * 100)}%` : '—', c: 'var(--success)', icon: CheckCircle2, sub: `${ok.length} of ${fin.length} finished` },
+        { k: 'Failed · 7 days', v: String(failed), c: failed ? 'var(--danger)' : 'var(--neutral-500)', icon: XCircle },
+        { k: 'Answer time', v: fmtS(med), c: 'var(--warning)', icon: Timer, sub: `Median · p95 ${fmtS(p95)}` },
+        { k: 'Running now', v: String(running), c: running ? 'var(--info)' : 'var(--neutral-500)', icon: CircleDashed },
+      ],
+    },
+    filters: base.filters,
+    sections: [
+      ...(traces
+        ? []
+        : [
+            {
+              custom: (
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+                  <section className="card flex flex-col pt-4">
+                    <h3 className="m-0 px-5 pb-2 text-[15px] font-semibold text-ink-strong">Questions per day</h3>
+                    <DayBars days={countByDay(jobs, (j) => Date.parse(j.createdAt), state, 14)} />
+                  </section>
+                  <section className="card flex flex-col pt-4">
+                    <h3 className="m-0 px-5 pb-2 text-[15px] font-semibold text-ink-strong">By agent · 7 days</h3>
+                    <AgentLoad jobs={week} open={c.openAgent} />
+                  </section>
+                </div>
+              ),
+            },
+            {
+              custom: (
+                <section className="card flex flex-col pt-4">
+                  <h3 className="m-0 px-5 pb-2 text-[15px] font-semibold text-ink-strong">Why questions failed · 7 days</h3>
+                  <FailureReasons jobs={week} open={(id) => c.openRun(id)} />
+                </section>
+              ),
+            },
+          ]),
+      {
+        title: traces ? 'Traced questions' : 'Questions',
+        badge: String(shown.length),
+        custom: (
+          <JobFeed
+            jobs={shown}
+            traces={traces}
+            open={(id) => c.openRun(id, traces ? 'trace' : undefined)}
+            empty={traces ? 'No traced questions yet. A question is traced once its model calls go through the platform gateway.' : f.q || f.status !== 'Any status' ? 'No questions match.' : 'No questions yet. Ask one in the Playground.'}
+          />
+        ),
+      },
+    ],
+  };
 }
