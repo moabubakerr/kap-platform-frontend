@@ -6,12 +6,13 @@
  * session-only where it is shown or changed.
  */
 import * as React from 'react';
-import { AlertTriangle, BarChart3, Bot, CalendarDays, CheckCircle2, CircleDashed, Columns3, Database, Eye, FileText, History, Loader, Plug, Search, Shapes, ShieldCheck, Table2, Workflow, XCircle } from 'lucide-react';
+import { AlertTriangle, BarChart3, Bot, CalendarDays, CheckCircle2, CircleDashed, Columns3, Database, Eye, FileText, History, ListTree, Loader, Plug, Search, Shapes, ShieldCheck, Table2, Workflow, XCircle } from 'lucide-react';
 import { ChecksList, FactsPanel, LinkList, Split, type CheckItem, type PanelFact } from '@/components/common/panels';
-import { act, cell, fr, kv } from '@/engine/build';
+import { act, cell, fr } from '@/engine/build';
 import type { FormField, FormValues } from '@/engine/dialogs';
 import type { Action, CardItem, DsStatus, PageHead, Row, ScreenModel, Section } from '@/engine/types';
 import { SearchCard, type SearchInfo } from './CollectionParts';
+import { EntityTypeCards, type EntityTypeItem } from './EntityParts';
 import {
   accessSections, COLLECTION_TABS, DATASET_TABS, datasetScreen, denied, derive, DOCUMENT_TABS, documentResults, documentScreen, documentsScreen, dsPill, entitiesScreen, ENTITY_TABS, fmt, openRow,
   type EntitiesView, type Hub, type LiveHub,
@@ -842,29 +843,22 @@ export function liveEntitiesScreen(h: Hub, v: EntitiesView): ScreenModel {
     head.add = canData ? act('Create entity type', createF, 'primary') : undefined;
     sections = [
       {
-        empty: C.loaded ? 'No entity types yet.' : '',
-        note: 'From KAP. Attributes are the properties of the entity type\'s JSON Schema.',
-        cols: ['Entity type', 'Attributes', 'Required', 'Relationship types', 'Used by collections', 'Updated'],
-        mode: 'panel',
-        rows: C.entityTypes.map((e): Row => {
-          const t = D.onto.types.find((y) => y.n === e.name);
-          const attrs = t?.attrs ?? [];
-          const used = collectionsUsingType(C, e.name);
-          const rs = RL.filter((r) => r.src === e.name || r.tgt === e.name);
-          return {
-            key: `t:${e.name}`,
-            cells: [cell(e.name, { sub: e.description }), cell(String(attrs.length)), cell(attrs.filter((a) => a.req).map((a) => a.n).join(', ') || '—'), cell(String(rs.length), { tip: 'Kept in this console only (session)' }), cell(used.join(', ') || 'None'), cell(ago(e.updated_at))],
-            kv: kv([['Description', e.description], ['Created', day(e.created_at)], ['Extracted entities', '— (KAP does not report them)']]),
-            lists: [
-              {
-                title: 'Attributes',
-                empty: 'None',
-                items: attrs.map((a) => ({ a: a.n, b: a.ty + (a.req ? ' · required' : ''), c: a.hint, x: canData ? () => rmAttr(e.name, a.n) : undefined, xl: canData ? 'Remove' : '' })),
-              },
-              { title: 'Collections', empty: 'No collection extracts this type', items: used.map((c) => ({ a: c, b: 'Entity extraction', x: () => ui.go(`collections/${enc(c)}`), xl: 'Open' })) },
-            ],
-            acts: canData ? [act('Add attribute', () => attrF(e.name)), act('Edit', () => editF(e.name, e.description)), act('Delete', () => del(e.name), 'ghost')] : [],
-          };
+        custom: React.createElement(EntityTypeCards, {
+          empty: C.loaded ? 'No entity types yet. Create one to group documents into business entities.' : 'Loading entity types…',
+          items: C.entityTypes.map((e): EntityTypeItem => {
+            const attrs = D.onto.types.find((y) => y.n === e.name)?.attrs ?? [];
+            return {
+              name: e.name,
+              description: e.description,
+              updated: ago(e.updated_at),
+              attrs: attrs.map((a) => ({ n: a.n, ty: a.ty, req: !!a.req, hint: a.hint, remove: canData ? () => rmAttr(e.name, a.n) : undefined })),
+              collections: collectionsUsingType(C, e.name).map((n) => ({ n, open: () => ui.go(`collections/${enc(n)}`) })),
+              rels: RL.filter((r) => r.src === e.name || r.tgt === e.name).length,
+              addAttr: canData ? () => attrF(e.name) : undefined,
+              edit: canData ? () => editF(e.name, e.description) : undefined,
+              del: canData ? () => del(e.name) : undefined,
+            };
+          }),
         }),
       },
     ];
@@ -877,12 +871,21 @@ export function liveEntitiesScreen(h: Hub, v: EntitiesView): ScreenModel {
   if (tab === 'inst') {
     const on = C.collections.filter((c) => c.entity?.enabled);
     sections = [
-      { form: true, rows: [fr('Extracted entities', 'Not available from KAP', 'KAP has no API that lists extracted entities. Collections with entity extraction group their files into entities of the selected type.')] },
+      { callout: 'KAP does not list the entities it extracts. These collections group their files into entities of a type.' },
       {
-        title: 'Entity extraction by collection',
-        empty: 'No collection extracts entities.',
-        cols: ['Collection', 'Entity type', 'Files'],
-        rows: on.map((c) => openRow(`ex:${c.name}`, [cell(c.name, { m: true }), cell(c.entity.entity_type_ref ?? '—'), cell(C.fileTotal[c.id] != null ? fmt(C.fileTotal[c.id]) : '—')], () => ui.go(`collections/${enc(c.name)}`))),
+        custom: React.createElement(LinkList, {
+          title: 'Collections with entity extraction',
+          icon: Database,
+          tone: 'var(--success)',
+          empty: 'No collection extracts entities. Turn it on in a collection’s settings.',
+          items: on.map((c) => ({
+            key: c.name,
+            name: c.name,
+            sub: `Entity type ${c.entity.entity_type_ref ?? '—'}`,
+            side: C.fileTotal[c.id] != null ? `${fmt(C.fileTotal[c.id])} files` : undefined,
+            open: () => ui.go(`collections/${enc(c.name)}`),
+          })),
+        }),
       },
     ];
   }
@@ -896,14 +899,32 @@ export function liveEntitiesScreen(h: Hub, v: EntitiesView): ScreenModel {
       .filter((r) => r.cs.length)
       .sort((p, q) => p.a.localeCompare(q.a));
     sections = [
-      { form: true, rows: [fr('Where to change this', 'Agents → Knowledge & Tools', 'From KAP: agents and the collections they use. Read-only here.')] },
       {
-        title: 'Agents using collections with entity extraction',
-        empty: 'No agent uses a collection with entity extraction.',
-        cols: ['Agent', 'Collections', 'Entity types'],
-        rows: rows.map(({ a, cs }) => openRow(`ag:${a}`, [cell(a, { m: true }), cell(cs.join(', ')), cell([...new Set(cs.map((n) => typeOf(n)!))].join(', '))], () => ui.go(`agents/${enc(a)}`))),
+        custom: React.createElement(LinkList, {
+          title: 'Agents that use entity extraction',
+          icon: Bot,
+          empty: 'No agent uses a collection with entity extraction.',
+          items: rows.map(({ a, cs }) => ({
+            key: a,
+            name: a,
+            sub: `Collections ${cs.join(', ')}`,
+            side: [...new Set(cs.map((n) => typeOf(n)!))].join(', '),
+            open: () => ui.go(`agents/${enc(a)}`),
+          })),
+        }),
       },
     ];
   }
+  // at a glance, on every tab
+  const attrN = C.entityTypes.reduce((n, e) => n + Object.keys(e.schema?.properties ?? {}).length, 0);
+  const extracting = C.collections.filter((c) => c.entity?.enabled).length;
+  const agentsN = Object.values(lv.agColl).filter((cs) => cs.some((n) => C.collections.find((y) => y.name === n)?.entity?.enabled)).length;
+  head.icon = Shapes;
+  head.stats = [
+    { k: 'Entity types', v: fmt(C.entityTypes.length), c: 'var(--warning)', icon: Shapes },
+    { k: 'Attributes', v: fmt(attrN), c: 'var(--info)', icon: ListTree },
+    { k: 'Collections extracting', v: fmt(extracting), c: 'var(--success)', icon: Database },
+    { k: 'Agents using them', v: fmt(agentsN), c: 'var(--brand)', icon: Bot },
+  ];
   return { head, sections };
 }

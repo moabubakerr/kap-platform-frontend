@@ -2,6 +2,7 @@ import * as React from 'react';
 import { describe, expect, it } from 'vitest';
 import type { CheckItem, LinkItem, PanelFact } from '@/components/common/panels';
 import type { SearchInfo } from './CollectionParts';
+import type { EntityTypeItem } from './EntityParts';
 import { can, iamStore } from '@/v35/iam';
 import { initialBusinessData, type BusinessData } from '@/v35/data/businessData';
 import type { FormField, FormValues, SaveResult } from '@/engine/dialogs';
@@ -209,8 +210,10 @@ describe('live Business Data Hub screens', () => {
   it('manages KAP entity types and keeps relationship types session-only', async () => {
     const h = liveHub();
     const m = liveEntitiesScreen(h, { tab: 'types', setTab: () => {}, setType: () => {}, setSel: () => {} });
-    const row = table(m).rows![0];
-    expect(row.cells.slice(0, 5).map((c) => c.v)).toEqual(['Customer', '4', 'customer_id', '0', 'sandbox_docs']);
+    const card = (m.sections[0].custom as React.ReactElement<{ items: EntityTypeItem[] }>).props.items[0];
+    expect([card.name, card.attrs.length, card.attrs.filter((a) => a.req).map((a) => a.n).join(', '), card.rels, card.collections.map((c) => c.n).join(', ')]).toEqual(['Customer', 4, 'customer_id', 0, 'sandbox_docs']);
+    expect(m.head.stats!.map((s) => s.k)).toEqual(['Entity types', 'Attributes', 'Collections extracting', 'Agents using them']);
+    const row = { acts: [{ f: card.addAttr! }, { f: card.edit! }, { f: card.del! }] };
     m.head.add!.f();
     expect(await h.calls.forms[0].save({ n: 'Sup plier', idn: 'x' })).toMatch(/no spaces/);
     expect(await h.calls.forms[0].save({ n: 'Supplier', d: 'Suppliers', idn: 'supplier_id', idt: 'Text' })).toBe('');
@@ -228,8 +231,8 @@ describe('live Business Data Hub screens', () => {
 
     expect(liveEntitiesScreen(h, { tab: 'rels', setTab: () => {}, setType: () => {}, setSel: () => {} }).sections[0].note).toMatch(/session/);
     const inst = liveEntitiesScreen(h, { tab: 'inst', setTab: () => {}, setType: () => {}, setSel: () => {} });
-    expect(formVal(inst, 'Extracted entities')?.v).toBe('Not available from KAP');
-    const ag = table(liveEntitiesScreen(h, { tab: 'agents', setTab: () => {}, setType: () => {}, setSel: () => {} }));
-    expect(ag.rows!.map((r) => r.cells.map((c) => c.v))).toEqual([['sbx_research_agent', 'sandbox_docs', 'Customer']]);
+    expect(inst.sections[0].callout).toMatch(/does not list the entities/);
+    const ag = liveEntitiesScreen(h, { tab: 'agents', setTab: () => {}, setType: () => {}, setSel: () => {} }).sections[0].custom as React.ReactElement<{ items: LinkItem[] }>;
+    expect(ag.props.items.map((i) => [i.name, i.sub, i.side])).toEqual([['sbx_research_agent', 'Collections sandbox_docs', 'Customer']]);
   });
 });
