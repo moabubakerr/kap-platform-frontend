@@ -8,7 +8,7 @@ import * as React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { friendlyError } from '@/lib/friendlyError';
 import { useQuery } from '@tanstack/react-query';
-import { Bot, Clock, Copy, FlaskConical, MessageSquarePlus, RotateCcw, Send, Sparkles, User, Wrench } from 'lucide-react';
+import { Bot, Clock, Copy, FlaskConical, MessageSquarePlus, PanelRightClose, PanelRightOpen, RotateCcw, Send, Sparkles, User, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { useBase, useScope } from '@/app/shell/AppShell';
 import { useAddToTestSet } from '@/features/v35/evals/addToSet';
@@ -219,6 +219,7 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [thread.length]);
   const open = (id: string, t?: string) => nav(`${base}/monitoring/runs/${id}${t ? `/${t}` : ''}`);
+  const [showDetails, setShowDetails] = React.useState(true);
   const newConversation = () => {
     if (!agent) return;
     setRuns((r) => r.filter((x) => x.agent !== agent.name));
@@ -271,9 +272,10 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
         )}
       </div>
 
-      <div className="grid items-start gap-4" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(320px, 420px)' }}>
+      {/* one workspace: the conversation, and the details of the selected answer beside it */}
+      <div className="card flex h-[calc(100vh-215px)] min-h-[540px] overflow-hidden">
         {/* ---------------- conversation */}
-        <div className="card flex h-[calc(100vh-230px)] min-h-[520px] flex-col overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex flex-1 flex-col gap-5 overflow-auto bg-[var(--surface-page)] px-5 py-5">
             {!thread.length && (
               <div className="m-auto flex max-w-lg flex-col items-center gap-3 py-8 text-center">
@@ -298,7 +300,10 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
                 key={r.jobId}
                 r={r}
                 selected={r.jobId === current}
-                onSelect={() => setCurrent(r.jobId)}
+                onSelect={() => {
+                  setCurrent(r.jobId);
+                  setShowDetails(true);
+                }}
                 onOpen={(t) => open(r.jobId, t)}
                 onAgain={mayRun ? () => void run(r.prompt) : undefined}
                 onAddCase={(q, a) => void addCase({ question: q, answer: a, source: 'playground' })}
@@ -340,20 +345,41 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
           </div>
         </div>
 
-        {/* ---------------- how it answered */}
-        <div className="flex min-w-0 flex-col gap-3">
-          {current ? (
-            <TracePanel key={current} jobId={current} onOpen={(t) => open(current, t)} />
-          ) : (
-            <div className="card flex flex-col items-center gap-2 p-6 text-center">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-sunken text-ink-muted">
-                <Wrench size={17} />
-              </span>
-              <div className="text-[13.5px] font-semibold text-ink-strong">How it answered</div>
-              <div className="text-[12.5px] text-ink-muted">Send a question to see the agent’s steps and the tools it used.</div>
+        {/* ---------------- how it answered (side pane, same height, scrolls on its own) */}
+        {showDetails ? (
+          <aside className="flex w-[380px] flex-none flex-col border-l border-line-subtle bg-surface">
+            <div className="flex items-center gap-2 border-b border-line-subtle px-4 py-3">
+              <Wrench size={15} className="text-ink-muted" />
+              <span className="text-[13.5px] font-semibold text-ink-strong">How it answered</span>
+              <span className="flex-1" />
+              {current && (
+                <Button size="xs" variant="quiet" onClick={() => open(current, 'trace')}>
+                  Full trace
+                </Button>
+              )}
+              <button type="button" aria-label="Hide details" title="Hide details" onClick={() => setShowDetails(false)} className="rounded-md p-1 text-ink-muted hover:bg-surface-hover hover:text-ink-strong">
+                <PanelRightClose size={16} />
+              </button>
             </div>
-          )}
-        </div>
+            <div className="min-h-0 flex-1 overflow-auto p-4">
+              {current ? (
+                <TracePanel key={current} jobId={current} />
+              ) : (
+                <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-sunken text-ink-muted">
+                    <Wrench size={17} />
+                  </span>
+                  <div className="text-[12.5px] text-ink-muted">Send a question, or select an answer, to see the steps and the tools behind it.</div>
+                </div>
+              )}
+            </div>
+          </aside>
+        ) : (
+          <button type="button" onClick={() => setShowDetails(true)} title="Show how it answered" className="flex w-10 flex-none flex-col items-center gap-2 border-l border-line-subtle bg-surface py-3 text-ink-muted hover:text-brand">
+            <PanelRightOpen size={16} />
+            <span className="text-[11.5px] font-medium [writing-mode:vertical-rl]">How it answered</span>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -464,8 +490,8 @@ function Exchange({ r, selected, onSelect, onOpen, onAgain, onAddCase }: { r: Ru
   );
 }
 
-/** How the selected answer was made: the steps, tools and what they returned. */
-function TracePanel({ jobId, onOpen }: { jobId: string; onOpen: (tab?: string) => void }) {
+/** How the selected answer was made: the steps, tools and what they returned (content of the side pane). */
+function TracePanel({ jobId }: { jobId: string }) {
   const [sel, setSel] = React.useState<string | null>(null);
   const d = useRun(jobId).data;
   if (!d) return <Skeleton className="h-64" />;
@@ -474,14 +500,8 @@ function TracePanel({ jobId, onOpen }: { jobId: string; onOpen: (tab?: string) =
   const linked = d.job.trace_status === 'linked';
   const selected = t.spans.find((s) => s.id === (sel ?? t.defaultSpan));
   return (
-    <div className="card flex flex-col gap-3 p-4">
-      <div className="flex items-center gap-2">
-        <span className="text-[14px] font-semibold text-ink-strong">How it answered</span>
-        <span className="flex-1" />
-        <Button size="xs" variant="quiet" onClick={() => onOpen('trace')}>
-          Full trace
-        </Button>
-      </div>
+    <div className="flex flex-col gap-3">
+      {d.job.user_prompt && <div className="line-clamp-2 text-[12.5px] italic text-ink-muted">“{d.job.user_prompt}”</div>}
       {!done ? (
         <div className="text-[13px] text-ink-muted">The steps appear when the answer is ready.</div>
       ) : linked ? (
