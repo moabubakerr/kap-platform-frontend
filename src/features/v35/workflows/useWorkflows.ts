@@ -42,6 +42,8 @@ export type WfHub = WfCtx & {
   wdOf: (w: Workflow, v: string) => Wd;
   /** live tenant: workflows and runs from the platform API (null for sample tenants) */
   live: (Live & { missing: boolean }) | null;
+  /** live tenant id (platform API), for direct runs such as "Try a question" */
+  tid: string | null;
 };
 
 export function useWorkflows(): WfHub {
@@ -450,6 +452,7 @@ export function useWorkflows(): WfHub {
       go, a, saveDesign, startTest, setVer, putWd, wdOf,
       live: wfLoad.on ? { ...wfLoad, missing: wfMissing } : null,
       liveRuns: !!liveTid,
+      tid: liveTid,
     };
   }, [t, D, ui, actor, can, canUpd, canAppr, canOps, canCreate, canExec, base, nav, d, liveTid, wfLoad, wfMissing]);
 }

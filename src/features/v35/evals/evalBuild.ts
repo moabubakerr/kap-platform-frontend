@@ -104,7 +104,7 @@ function runsSection(c: EvalCtx, runs: EvalRun[], title: string, opts: { showSet
         ...(showAgent ? [cell(targetLabel(r), { sub: r.label || (r.target_kind === 'workflow' ? 'Workflow' : undefined) })] : []),
         ...(showSet ? [cell(r.set_name)] : []),
         cell('', { p: runPill(r), sub: r.regressed && r.regress_reason ? trunc(r.regress_reason, 90) : runOutcome(r) }),
-        cell(pct(r.summary?.pass_rate)),
+        cell(pct(r.summary?.pass_rate), { bar: r.summary?.pass_rate ?? null }),
         cell(r.options?.judge ? score5(r.summary?.correctness) : 'Off'),
         cell(relTime(r.started_at ?? r.created_at, c.now), { sub: r.trigger && r.trigger !== 'manual' ? TRIGGER_L[r.trigger] : undefined }),
       ]),
@@ -155,12 +155,8 @@ export function setsScreen(c: EvalCtx): ScreenModel {
             title: s.name,
             sub: s.description || `${s.case_count} ${s.case_count === 1 ? 'question' : 'questions'}`,
             tag: `${s.case_count} ${s.case_count === 1 ? 'question' : 'questions'}`,
-            facts: s.last_run
-              ? [
-                  { k: 'Last run', v: `${s.last_run.agent_name ?? '—'} · ${relTime(s.last_run.created_at, c.now)}` },
-                  { k: 'Pass rate', v: lr?.summary ? pct(lr.summary.pass_rate) : '—' },
-                ]
-              : [{ k: 'Last run', v: 'Never run' }],
+            meter: s.last_run ? { label: 'Last pass rate', v: lr?.summary?.pass_rate ?? null } : undefined,
+            facts: [{ k: 'Last run', v: s.last_run ? `${s.last_run.agent_name ?? '—'} · ${relTime(s.last_run.created_at, c.now)}` : 'Never run' }],
             status: s.last_run ? runPill(s.last_run as EvalRun) : undefined,
             acts: c.canRun && s.case_count ? [act('Run', () => c.a.run({ setId: s.id }), 'primary')] : [],
             onClick: () => c.go.set(s.id),
@@ -465,16 +461,18 @@ export function workflowEvalSections(c: EvalCtx, wfId: string, draft: { v: strin
   const sections: Section[] = [];
   if (draft) {
     const g = wfGate(runs, wfId, draft.v, draft.cfg);
+    // the gate as a card: where the draft stands against the pass rate it needs
     sections.push({
-      form: true,
-      title: `Publish gate · draft ${draft.v}`,
-      sacts: c.canRun && sets.length ? [act(`Evaluate ${draft.v}`, () => c.a.run({ workflowId: wfId, version: draft.v }), 'primary')] : [],
-      rows: [
-        row(
-          'gate',
-          [cell('Status'), cell('', { p: g.ok ? ['approved', g.text] : ['hold', g.text], sub: `Needs a finished evaluation of this exact draft with a pass rate of at least ${pct(WF_GATE_MIN)}` })],
-          g.run ? [act('Open run', () => c.go.run(g.run!.id))] : [],
-        ),
+      title: 'Publish gate',
+      cards: [
+        {
+          key: 'gate',
+          title: `Draft ${draft.v}`,
+          sub: `Can be published once an evaluation of this draft passes ${pct(WF_GATE_MIN)} of its questions.`,
+          meter: { label: g.run ? `Pass rate · ${g.run.set_name}` : 'Pass rate', v: g.run?.summary?.pass_rate ?? null, goal: WF_GATE_MIN },
+          status: g.ok ? ['approved', g.text] : ['hold', g.text],
+          acts: [...(g.run ? [act('Open run', () => c.go.run(g.run!.id))] : []), ...(c.canRun && sets.length ? [act(`Evaluate ${draft.v}`, () => c.a.run({ workflowId: wfId, version: draft.v }), 'primary')] : [])],
+        },
       ],
     });
   }

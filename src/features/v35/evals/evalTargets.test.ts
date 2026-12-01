@@ -89,8 +89,11 @@ describe('screens', () => {
 
   it('shows the workflow tab: gate, regression, runs with trend, automatic runs', () => {
     const s = workflowEvalSections(ctx(), 'ind_answer', { v: 'v2', cfg: CFG });
-    expect(s.map((x) => x.title)).toEqual(['Publish gate · draft v2', undefined, 'Evaluation runs', 'Automatic runs']);
-    expect(s[0].rows![0].cells[1].p).toEqual(['hold', 'Pass rate 75% is below 80%']);
+    expect(s.map((x) => x.title)).toEqual(['Publish gate', undefined, 'Evaluation runs', 'Automatic runs']);
+    const gate = s[0].cards![0];
+    expect(gate.title).toBe('Draft v2');
+    expect(gate.status).toEqual(['hold', 'Pass rate 75% is below 80%']);
+    expect(gate.meter).toMatchObject({ v: 0.75, goal: 0.8 });
     expect(s[1].callout).toMatch(/latest evaluation regressed/);
     expect(s[2].note).toBe('Pass rate over the last runs · Indicator answer: 100% → 75%');
     expect(s[3].rows![0].cells.map((x) => x.v)).toEqual(['QA', 'Indicator answer (published version)', 'After new data', 'When new data arrives', '']);

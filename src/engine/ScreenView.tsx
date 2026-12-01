@@ -168,8 +168,24 @@ function FilterBar({ f }: { f: Filters }) {
 }
 
 // ------------------------------------------------------------------ sections
+/** A thin horizontal meter (0–1): green at or above the goal, amber above half, red below. */
+export function Meter({ v, goal = 0.8, wide }: { v: number | null | undefined; goal?: number; wide?: boolean }) {
+  if (v == null) return <span className="text-ink-subtle">—</span>;
+  const col = v >= goal ? 'var(--success)' : v >= 0.5 ? 'var(--warning)' : 'var(--danger)';
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className={cn('relative h-1.5 overflow-hidden rounded-full bg-surface-sunken', wide ? 'w-full' : 'w-16')}>
+        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`, background: col }} />
+        <span aria-hidden className="absolute inset-y-[-2px] w-px bg-ink-subtle" style={{ left: `${goal * 100}%` }} />
+      </span>
+      <span className="text-[12.5px] font-semibold tabular-nums text-ink-strong">{Math.round(v * 100)}%</span>
+    </span>
+  );
+}
+
 function CellView({ c }: { c: Cell }) {
   if (c.p) return <DsPill p={c.p} />;
+  if (c.bar !== undefined) return <Meter v={c.bar} goal={c.barGoal} />;
   return (
     <>
       <div className={c.m ? 'font-mono text-[12.5px] font-semibold text-ink-strong' : undefined}>{c.v}</div>
@@ -390,16 +406,15 @@ function FormSection({ s }: { s: Section }) {
   );
 }
 
+/** Key figures as tiles, each with its colour as a top accent. */
 function StatsStrip({ stats }: { stats: NonNullable<Section['stats']> }) {
   return (
-    <div className="card grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))' }}>
-      {stats.map((x, i) => (
-        <div key={x.k} className={cn('px-4 py-3', i > 0 && 'border-l border-line-subtle')}>
-          <div className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-ink-muted">
-            <span className="h-2 w-2 rounded-full" style={{ background: x.c }} />
-            {x.k}
-          </div>
-          <div className="mt-0.5 text-[22px] font-semibold text-ink-strong">{x.v}</div>
+    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
+      {stats.map((x) => (
+        <div key={x.k} className="card relative overflow-hidden px-4 pb-3.5 pt-4">
+          <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: x.c }} />
+          <div className="whitespace-nowrap text-[12px] font-medium uppercase tracking-[.04em] text-ink-muted">{x.k}</div>
+          <div className="mt-1 text-[26px] font-semibold leading-tight tabular-nums text-ink-strong">{x.v}</div>
         </div>
       ))}
     </div>
@@ -484,6 +499,12 @@ function CardGrid({ s, filtered }: { s: Section; filtered: Filtered }) {
                   {ch}
                 </span>
               ))}
+            </div>
+          )}
+          {it.meter && (
+            <div className="flex flex-col gap-1">
+              <span className="text-[12px] text-ink-muted">{it.meter.label}</span>
+              <Meter v={it.meter.v} goal={it.meter.goal} wide />
             </div>
           )}
           {it.facts && it.facts.length > 0 && (

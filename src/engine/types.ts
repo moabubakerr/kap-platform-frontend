@@ -19,6 +19,9 @@ export interface Cell {
   tip?: string;
   /** render a status pill instead of text */
   p?: [DsStatus, string];
+  /** render a small meter (0–1) next to the text, e.g. a pass rate; `barGoal` draws the target mark */
+  bar?: number | null;
+  barGoal?: number;
 }
 
 export interface Action {
@@ -152,6 +155,8 @@ export interface CardItem {
   facts?: { k: string; v: string }[];
   /** chips (e.g. collections, tools) */
   chips?: string[];
+  /** a labelled meter (0–1), e.g. the latest pass rate; `goal` draws the target mark */
+  meter?: { label: string; v: number | null; goal?: number };
   acts?: Action[];
   onClick?: () => void;
 }

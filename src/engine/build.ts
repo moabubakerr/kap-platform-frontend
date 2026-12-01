@@ -4,12 +4,13 @@
  */
 import type { Action, Cell, DsStatus, KV, Row } from './types';
 
-export const cell = (v: unknown, o?: { m?: boolean; sub?: string; tip?: string; p?: [DsStatus, string] }): Cell => ({
+export const cell = (v: unknown, o?: { m?: boolean; sub?: string; tip?: string; p?: [DsStatus, string]; bar?: number | null; barGoal?: number }): Cell => ({
   v: v == null ? '' : String(v),
   m: !!o?.m,
   sub: o?.sub || undefined,
   tip: o?.tip || undefined,
   p: o?.p,
+  ...(o && 'bar' in o ? { bar: o.bar, barGoal: o.barGoal } : {}),
 });
 
 export const pill = (status: DsStatus, label: string): Cell => cell('', { p: [status, label] });
