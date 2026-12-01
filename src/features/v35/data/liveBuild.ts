@@ -6,14 +6,14 @@
  * session-only where it is shown or changed.
  */
 import * as React from 'react';
-import { AlertTriangle, BarChart3, Bot, CalendarDays, Database, FileText, Loader, Plug, Search, Shapes, ShieldCheck, Table2, Workflow, XCircle } from 'lucide-react';
-import { FactsPanel, LinkList, Split, type PanelFact } from '@/components/common/panels';
+import { AlertTriangle, BarChart3, Bot, CalendarDays, CheckCircle2, CircleDashed, Columns3, Database, Eye, FileText, History, Loader, Plug, Search, Shapes, ShieldCheck, Table2, Workflow, XCircle } from 'lucide-react';
+import { ChecksList, FactsPanel, LinkList, Split, type CheckItem, type PanelFact } from '@/components/common/panels';
 import { act, cell, fr, kv } from '@/engine/build';
 import type { FormField, FormValues } from '@/engine/dialogs';
 import type { Action, CardItem, DsStatus, PageHead, Row, ScreenModel, Section } from '@/engine/types';
 import { SearchCard, type SearchInfo } from './CollectionParts';
 import {
-  accessSections, COLLECTION_TABS, DATASET_TABS, datasetScreen, denied, derive, DOCUMENT_TABS, documentScreen, documentsScreen, dsPill, entitiesScreen, ENTITY_TABS, fmt, openRow,
+  accessSections, COLLECTION_TABS, DATASET_TABS, datasetScreen, denied, derive, DOCUMENT_TABS, documentResults, documentScreen, documentsScreen, dsPill, entitiesScreen, ENTITY_TABS, fmt, openRow,
   type EntitiesView, type Hub, type LiveHub,
 } from './build';
 import {
@@ -443,6 +443,55 @@ export function liveCollectionScreen(h: Hub, id: string, tab0: string | undefine
   return { head, sections };
 }
 
+// ================================================================== DATASETS (live)
+/** Structured Data on a live tenant: each dataset as a card with its records and what needs review. */
+export function liveDatasetsScreen(h: Hub): ScreenModel {
+  const x = derive(h);
+  const { D, acc, ui } = h;
+  const lv = h.live!;
+  const list = D.datasets.filter((d) => x.visDs(d.id)).map((d) => {
+    const k = collectionOfDataset(lv.cache, d.id);
+    return { d, k, o: k ? lv.cache.obsTotal[k.id] : undefined };
+  });
+  const review = list.reduce((a, y) => a + (y.o?.review ?? 0), 0);
+  return {
+    head: {
+      title: 'Structured Data',
+      icon: Table2,
+      acts: acc.canData ? [act('Open Ingestion Pipelines', () => ui.go('pipelines'))] : [],
+      stats: list.length
+        ? [
+            { k: 'Datasets', v: fmt(list.length), c: 'var(--brand)', icon: Table2 },
+            { k: 'Records', v: fmt(list.reduce((a, y) => a + (y.o?.total ?? y.d.rows ?? 0), 0)), c: 'var(--info)', icon: BarChart3 },
+            { k: 'Need review', v: fmt(review), c: review ? 'var(--warning)' : 'var(--neutral-500)', icon: AlertTriangle },
+          ]
+        : undefined,
+    },
+    sections: [
+      {
+        empty: lv.cache.loaded ? 'No datasets you can open.' : 'Loading datasets…',
+        cards: list.map(({ d, k, o }): CardItem => ({
+          key: `ds:${d.id}`,
+          title: d.id,
+          sub: d.desc,
+          tag: d.kind,
+          icon: Table2,
+          accent: o?.review ? 'var(--warning)' : 'var(--success)',
+          figures: [
+            { k: 'Records', v: fmt(o?.total ?? d.rows) },
+            { k: 'Need review', v: o ? fmt(o.review) : '—' },
+            { k: 'Fields', v: String(d.fields.length) },
+          ],
+          chips: x.collsOfDs(d.id),
+          facts: [{ k: 'Updated', v: d.upd }, ...(k ? [{ k: 'Pipeline', v: k.pipeline_ref }] : [])],
+          status: dsPill(d),
+          onClick: () => ui.go(`structured/${enc(d.id)}`),
+        })),
+      },
+    ],
+  };
+}
+
 // ================================================================== DATASET (indicator observations)
 function correctForm(h: Hub, ds: string, o: KapObservation) {
   const per = periodLabel(o.period_type, o.period_start);
@@ -516,38 +565,72 @@ export function liveDatasetScreen(h: Hub, id: string, tab0: string | undefined):
     lv.setObsAt(id, { ...lv.obsAt(id), status: 'needs_review', offset: 0 });
     ui.go(`structured/${enc(id)}/preview`);
   };
-  const head: PageHead = { ...m.head, status: dsPill(d) };
+  const head: PageHead = { ...m.head, icon: Table2, sub: d.desc || undefined, status: dsPill(d) };
   let sections = m.sections;
+  const pct = o && o.total ? Math.round((1 - o.review / o.total) * 1000) / 10 : null;
+  const stats: Section = {
+    stats: [
+      { k: 'Records', v: o ? fmt(o.total) : '—', c: 'var(--brand)', icon: BarChart3 },
+      { k: 'Need review', v: o ? fmt(o.review) : '—', c: o?.review ? 'var(--warning)' : 'var(--neutral-500)', icon: AlertTriangle },
+      { k: 'Valid', v: pct == null ? '—' : `${pct}%`, c: 'var(--success)', icon: CheckCircle2 },
+      { k: 'Fields', v: String(d.fields.length), c: 'var(--info)', icon: Columns3 },
+    ],
+  };
 
   if (tab === 'overview')
     sections = [
+      stats,
       {
-        form: true,
-        rows: [
-          fr('Description', d.desc),
-          fr('Type', d.kind, 'Indicator observations loaded by an indicator metrics pipeline'),
-          fr('Collection', k.name, '', [act('Open', () => ui.go(`collections/${enc(k.name)}`))]),
-          fr('Records', o ? fmt(o.total) : '—', 'Observations'),
-          fr('Need review', o ? fmt(o.review) : '—', 'Flagged by the package validation or by a reviewer', o?.review ? [act('Show', showReview)] : []),
-          fr('Fields', `${d.fields.length} fields`, 'Keys: indicator, period, dimension'),
-          fr('Pipeline', k.pipeline_ref, `Connectors: ${k.connectors.join(', ') || '—'}`, [act('Open', () => ui.go(`pipelines/${enc(k.pipeline_ref)}`))]),
-          fr('Last update', d.upd, 'Latest package file change, or the collection change'),
-          fr('Access policies', x.polN(`dataset:${d.id}`) || 'None', 'Kept in this console only (session)', [], { lock: 'Managed in Roles & Permissions → Access Policies' }),
-        ],
+        custom: React.createElement(
+          Split,
+          null,
+          React.createElement(FactsPanel, {
+            title: 'Setup',
+            facts: [
+              { icon: Table2, tone: 'var(--success)', label: 'Type', value: d.kind, sub: 'Loaded by an indicator pipeline' },
+              { icon: Database, label: 'Collection', value: k.name, mono: true, acts: [{ l: 'Open', f: () => ui.go(`collections/${enc(k.name)}`), v: 'ghost' }] },
+              { icon: Workflow, label: 'Pipeline', value: k.pipeline_ref, mono: true, sub: `Data sources: ${k.connectors.join(', ') || '—'}`, acts: [{ l: 'Open', f: () => ui.go(`pipelines/${enc(k.pipeline_ref)}`), v: 'ghost' }] },
+              { icon: Columns3, tone: 'var(--info)', label: 'Fields', value: `${d.fields.length} fields`, sub: 'Keys: indicator, period, dimension', acts: [{ l: 'Schema', f: () => ui.go(`structured/${enc(id)}/schema`), v: 'ghost' }] },
+              { icon: ShieldCheck, tone: 'var(--neutral-500)', label: 'Access policies', value: x.polN(`dataset:${d.id}`) || 'None' },
+            ] satisfies PanelFact[],
+          }),
+          React.createElement(FactsPanel, {
+            title: 'Data quality',
+            facts: [
+              {
+                icon: o?.review ? AlertTriangle : CheckCircle2,
+                tone: o?.review ? 'var(--warning)' : 'var(--success)',
+                label: 'Need review',
+                value: o ? (o.review ? `${fmt(o.review)} of ${fmt(o.total)} observations` : 'None') : '—',
+                sub: o?.review ? 'Flagged by the package validation or a reviewer. Agents get them with a warning.' : undefined,
+                acts: o?.review ? [{ l: 'Review', f: showReview, v: 'primary' }] : undefined,
+              },
+              { icon: CalendarDays, tone: 'var(--info)', label: 'Last update', value: d.upd },
+              { icon: Eye, label: 'Preview', value: 'Browse the observations', acts: [{ l: 'Open', f: () => ui.go(`structured/${enc(id)}/preview`), v: 'ghost' }] },
+            ] satisfies PanelFact[],
+          }),
+        ),
       },
     ];
   if (tab === 'preview') sections = [observationsSection(h, id, k)];
   if (tab === 'quality')
     sections = [
       {
-        note: 'KAP validates each package on load; it reports flagged observations, not quality scores.',
-        cols: ['Check', 'Result', 'Detail'],
-        rows: [
-          { key: 'q:review', cells: [cell('Observations flagged for review'), cell('', { p: !o ? ['draft', '—'] : o.review ? ['hold', `${fmt(o.review)} to review`] : ['approved', 'None'] }), cell(o ? `${fmt(o.review)} of ${fmt(o.total)} observations` : 'Not counted')], acts: o?.review ? [act('Review', showReview)] : [] },
-          { key: 'q:keys', cells: [cell('Duplicate keys'), cell('—'), cell('KAP keeps one observation per indicator, period and dimension')] },
-          { key: 'q:req', cells: [cell('Required fields and value ranges'), cell('—'), cell("Set in the pipeline's validation; failures show as issues on the observation")] },
-          { key: 'q:fresh', cells: [cell('Freshness'), cell('—'), cell(`Last update ${d.upd}`)] },
-        ],
+        custom: React.createElement(ChecksList, {
+          icons: { ok: CheckCircle2, warn: AlertTriangle, na: CircleDashed },
+          items: [
+            {
+              label: 'Observations flagged for review',
+              state: !o ? 'na' : o.review ? 'warn' : 'ok',
+              value: !o ? 'Not counted' : o.review ? `${fmt(o.review)} to review` : 'None',
+              detail: o ? `${fmt(o.review)} of ${fmt(o.total)} observations` : undefined,
+              act: o?.review ? { l: 'Review', f: showReview, v: 'primary' } : undefined,
+            },
+            { label: 'Duplicate keys', state: 'ok', value: 'Prevented', detail: 'KAP keeps one observation per indicator, period and dimension.' },
+            { label: 'Required fields and value ranges', state: 'na', value: 'In the pipeline', detail: 'Failures show as issues on the observation.' },
+            { label: 'Freshness', state: 'na', value: d.upd, detail: 'Last package or collection change.' },
+          ] satisfies CheckItem[],
+        }),
       },
     ];
   if (tab === 'prov')
@@ -555,7 +638,24 @@ export function liveDatasetScreen(h: Hub, id: string, tab0: string | undefined):
       ...m.sections.filter((s) => s.form),
       { ...filesSection(h, k, 'Source files and versions'), note: 'Package files of the collection. KAP does not report rows per file.' },
     ];
-  if (tab === 'usage') sections = m.sections.map((s) => (s.title === 'Collections' ? { ...s, sacts: [], note: 'Datasets belong to their own collection in KAP.' } : s.title === 'Extracted entities' ? { ...s, empty: 'KAP has no API for extracted entities.' } : s)).map((s, i) => (i === 0 ? { ...s, note: SESSION_ACCESS } : s));
+  if (tab === 'usage')
+    sections = [
+      ...m.sections.filter((s) => s.title !== 'Collections' && s.title !== 'Extracted entities').map((s, i) => (i === 0 ? { ...s, note: SESSION_ACCESS } : s)),
+      {
+        custom: React.createElement(LinkList, {
+          title: 'Used through',
+          icon: Database,
+          tone: 'var(--success)',
+          empty: 'Not in any collection.',
+          items: x.collsOfDs(d.id).filter(h.acc.canRead).map((cid) => ({
+            key: cid,
+            name: cid,
+            sub: x.agentsOf(cid).length ? `Agents: ${x.agentsOf(cid).join(', ')}` : 'No agent uses it',
+            open: () => ui.go(`collections/${enc(cid)}`),
+          })),
+        }),
+      },
+    ];
   return { head, sections };
 }
 
@@ -563,14 +663,30 @@ export function liveDatasetScreen(h: Hub, id: string, tab0: string | undefined):
 export function liveDocumentsScreen(h: Hub, F: UdFilters, setF: (f: UdFilters) => void): ScreenModel {
   const m = documentsScreen(h, F, setF);
   const tr = h.live!.cache.truncated;
+  const all = documentResults(h, F).all;
+  const by = (s: string[]) => all.filter((d) => s.includes(d.pst)).length;
+  const failed = by(['Failed']);
+  const busy = by(['Processing', 'Pending']);
   return {
     ...m,
+    head: {
+      ...m.head,
+      icon: FileText,
+      acts: h.acc.canData ? [act('Open Ingestion Pipelines', () => h.ui.go('pipelines'))] : [],
+      stats: all.length
+        ? [
+            { k: 'Documents', v: fmt(all.length), c: 'var(--brand)', icon: FileText, sub: tr.length ? `Newest ${fmt(MAX_DOCS)} of ${tr.join(', ')}` : undefined },
+            { k: 'Ready', v: fmt(by(['Completed'])), c: 'var(--success)', icon: CheckCircle2 },
+            { k: 'Processing', v: fmt(busy), c: busy ? 'var(--info)' : 'var(--neutral-500)', icon: Loader },
+            { k: 'Failed', v: fmt(failed), c: failed ? 'var(--danger)' : 'var(--neutral-500)', icon: XCircle },
+          ]
+        : undefined,
+    },
     sections: m.sections.map((s, i) =>
       i === 0
         ? {
             ...s,
-            sacts: h.acc.canData ? [act('Open Ingestion Pipelines', () => h.ui.go('pipelines'))] : [],
-            note: `Files of every document collection in KAP${tr.length ? ` (newest ${fmt(MAX_DOCS)} of ${tr.join(', ')})` : ''}. Classification is kept in this console only; KAP reports no language, pages or extracted entities.`,
+            sacts: [],
             empty: h.live!.cache.loaded ? s.empty : 'Loading documents from KAP…',
           }
         : s,
@@ -594,6 +710,8 @@ export function liveDocumentScreen(h: Hub, id: string, tab0: string | undefined,
   const download = act('Download', () => lv.download(id));
   const head: PageHead = {
     ...m.head,
+    icon: FileText,
+    sub: f.source_path || undefined,
     // KAP exposes neither the extracted text nor entities per file: no tabs that could only say so
     tabs: m.head.tabs?.filter((t) => t.value !== 'content' && t.value !== 'ents'),
     status: pstPill(d.pst, d.pst),
@@ -601,19 +719,43 @@ export function liveDocumentScreen(h: Hub, id: string, tab0: string | undefined,
   };
   let sections = m.sections;
 
+  const lastProcessed = f.current_version?.processed_at ?? vers?.find((v) => v.is_current)?.processed_at ?? null;
+  const procPanel = () =>
+    React.createElement(FactsPanel, {
+      title: 'Processing',
+      head: acc.canData ? [{ l: 'Reprocess', f: () => reprocessConfirm(h, id, f) }] : undefined,
+      facts: [
+        {
+          icon: d.pst === 'Failed' ? XCircle : d.pst === 'Completed' ? CheckCircle2 : Loader,
+          tone: d.pst === 'Failed' ? 'var(--danger)' : d.pst === 'Completed' ? 'var(--success)' : 'var(--info)',
+          label: 'Status',
+          value: d.pst,
+          sub: d.err || `KAP state: ${stateLabel(f.state)}${f.processing_started_at && d.pst !== 'Completed' ? ` · started ${ago(f.processing_started_at)}` : ''}`,
+        },
+        { icon: CalendarDays, tone: 'var(--neutral-500)', label: 'Last processed', value: lastProcessed ? day(lastProcessed) : '—', sub: 'Current version' },
+        { icon: Workflow, label: 'Pipeline', value: k.pipeline_ref, mono: true, acts: [{ l: 'Open', f: () => ui.go(`pipelines/${enc(k.pipeline_ref)}/config`), v: 'ghost' }] },
+        { icon: Search, tone: 'var(--info)', label: 'Embedding model', value: pipe?.embedding_model_ref || '—', mono: true },
+        { icon: Shapes, tone: 'var(--warning)', label: 'Entity extraction', value: k.entity?.enabled ? `On · ${k.entity.entity_type_ref ?? '—'}` : 'Off', sub: "The collection's setting" },
+      ] satisfies PanelFact[],
+    });
+
   if (tab === 'overview')
     sections = [
       {
-        form: true,
-        rows: [
-          fr('Title', f.name, f.source_path),
-          fr('Type', d.ty, bytes(f.size_bytes)),
-          fr('Collection', k.name, `Data source ${d.src.conn || f.connector_id}`, [act('Open', () => ui.go(`collections/${enc(k.name)}`))]),
-          fr('Latest version', d.vers[0][0], d.vers[0][1] + (d.vers[0][2] ? ` · ${d.vers[0][2]}` : '')),
-          fr('Content changed', day(f.content_changed_at), `Added ${day(f.created_at)}`),
-          fr('Processing', d.pst, `State: ${stateLabel(f.state)}`),
-          fr('Entity extraction', k.entity?.enabled ? `On · ${k.entity.entity_type_ref ?? '—'}` : 'Off', "The collection's setting"),
-        ],
+        custom: React.createElement(
+          Split,
+          null,
+          React.createElement(FactsPanel, {
+            title: 'File',
+            facts: [
+              { icon: FileText, tone: 'var(--info)', label: 'Type and size', value: `${d.ty} · ${bytes(f.size_bytes)}` },
+              { icon: Database, tone: 'var(--success)', label: 'Collection', value: k.name, mono: true, sub: `Data source ${d.src.conn || f.connector_id}`, acts: [{ l: 'Open', f: () => ui.go(`collections/${enc(k.name)}`), v: 'ghost' }] },
+              { icon: History, label: 'Latest version', value: d.vers[0][0], sub: d.vers[0][1] + (d.vers[0][2] ? ` · ${d.vers[0][2]}` : ''), acts: [{ l: 'All versions', f: () => ui.go(`unstructured/${enc(id)}/versions`), v: 'ghost' }] },
+              { icon: CalendarDays, tone: 'var(--neutral-500)', label: 'Content changed', value: day(f.content_changed_at), sub: `Added ${day(f.created_at)}` },
+            ] satisfies PanelFact[],
+          }),
+          procPanel(),
+        ),
       },
     ];
   if (tab === 'versions')
@@ -627,22 +769,7 @@ export function liveDocumentScreen(h: Hub, id: string, tab0: string | undefined,
         })),
       },
     ];
-  if (tab === 'proc') {
-    const p = h.ing.pipelines.find((y) => y.id === k.pipeline_ref);
-    sections = [
-      {
-        form: true,
-        sacts: acc.canData ? [act('Reprocess', () => reprocessConfirm(h, id, f))] : [],
-        rows: [
-          fr('Status', d.pst, d.err || ''),
-          fr('KAP state', stateLabel(f.state), f.processing_started_at ? `Processing started ${ago(f.processing_started_at)}` : ''),
-          fr('Last processed', f.current_version?.processed_at ? day(f.current_version.processed_at) : vers?.find((v) => v.is_current)?.processed_at ? day(vers.find((v) => v.is_current)!.processed_at) : '—', 'Current version'),
-          fr('Processing pipeline', k.pipeline_ref, p?.uSteps.length ? p.uSteps.join(' → ') : '', [act('Open', () => ui.go(`pipelines/${enc(k.pipeline_ref)}/config`))]),
-          fr('Embedding model', pipe?.embedding_model_ref || '—', 'Set by the pipeline'),
-        ],
-      },
-    ];
-  }
+  if (tab === 'proc') sections = [{ custom: procPanel() }];
   if (tab === 'content') sections = [{ form: true, rows: [fr('Extracted content', 'Not available from KAP', 'KAP serves the original file; extracted text and chunks are not exposed.', [download])] }];
   if (tab === 'ents')
     sections = [{ form: true, rows: [fr('Entity extraction', k.entity?.enabled ? `On · ${k.entity.entity_type_ref ?? '—'}` : 'Off', "The collection's setting"), fr('Extracted entities', '—', 'KAP has no API for the entities extracted from a file')] }];

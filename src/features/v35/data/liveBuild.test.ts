@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { describe, expect, it } from 'vitest';
-import type { LinkItem, PanelFact } from '@/components/common/panels';
+import type { CheckItem, LinkItem, PanelFact } from '@/components/common/panels';
 import type { SearchInfo } from './CollectionParts';
 import { can, iamStore } from '@/v35/iam';
 import { initialBusinessData, type BusinessData } from '@/v35/data/businessData';
@@ -9,7 +9,7 @@ import type { ScreenModel } from '@/engine/types';
 import { datasetsScreen, type DataUi, type Hub, type LiveHub } from './build';
 import { agentCollections, obsKey, pageKey, toIngestRef, toTenantData, type KapCache } from './fromKap';
 import { fixtureCache } from './fromKap.fixtures';
-import { liveCollectionScreen, liveCollectionsScreen, liveDatasetScreen, liveDocumentScreen, liveDocumentsScreen, liveEntitiesScreen } from './liveBuild';
+import { liveCollectionScreen, liveCollectionsScreen, liveDatasetScreen, liveDatasetsScreen, liveDocumentScreen, liveDocumentsScreen, liveEntitiesScreen } from './liveBuild';
 import { UD_DEFAULT } from './session';
 import { AUTO_TYPE } from './liveBuild';
 import { SUMMARY_PROMPT } from './search';
@@ -57,6 +57,7 @@ function liveHub(uid = 'r.haddad', cache: KapCache = fixtureCache()): Hub & { ca
 }
 
 const table = (m: ScreenModel, i = 0) => m.sections.filter((s) => s.cols)[i];
+const lv0 = (h: Hub) => h.live!;
 /** the props of the two panels of a collection overview (setup, then search or observations) */
 const panels = (m: ScreenModel) => {
   const split = m.sections.find((s) => s.custom)!.custom as React.ReactElement<{ children: React.ReactNode }>;
@@ -154,8 +155,15 @@ describe('live Business Data Hub screens', () => {
   it('shows observations as a structured dataset and corrects one', async () => {
     const h = liveHub();
     expect(table(datasetsScreen(h)).rows!.map((r) => [r.cells[0].v, r.cells[2].v])).toEqual([['sandbox_indicators_observations', '520']]);
+    const cards = liveDatasetsScreen(h).sections[0].cards!;
+    expect(cards.map((c) => [c.title, c.figures![0].v, c.figures![1].v])).toEqual([['sandbox_indicators_observations', '520', '3']]);
     const ov = liveDatasetScreen(h, 'sandbox_indicators_observations', undefined);
-    expect(formVal(ov, 'Need review')?.v).toBe('3');
+    expect(ov.sections[0].stats!.find((s) => s.k === 'Need review')!.v).toBe('3');
+    const quality = (panels(ov)[1].facts as PanelFact[])[0];
+    expect(quality.value).toBe('3 of 520 observations');
+    quality.acts![0].f();
+    expect(h.calls.go).toContain('structured/sandbox_indicators_observations/preview');
+    lv0(h).setObsAt('sandbox_indicators_observations', { offset: 0, size: 25, status: '' });
     const pv = table(liveDatasetScreen(h, 'sandbox_indicators_observations', 'preview'));
     expect(pv.rows!.map((r) => r.cells[4].p)).toEqual([['approved', 'Valid'], ['hold', 'Needs review']]);
     expect(pv.pager!.pg).toBe('Page 1 of 21');
@@ -171,8 +179,8 @@ describe('live Business Data Hub screens', () => {
     h.live!.cache.obs['c-sandbox_indicators'][obsKey('needs_review', 0)] = { items: [], total: 0 };
     expect(table(liveDatasetScreen(h, 'sandbox_indicators_observations', 'preview')).empty).toBe('No observation needs review.');
     // no invented quality scores
-    const q = table(liveDatasetScreen(h, 'sandbox_indicators_observations', 'quality'));
-    expect(q.rows!.slice(1).map((r) => r.cells[1].v)).toEqual(['—', '—', '—']);
+    const q = (liveDatasetScreen(h, 'sandbox_indicators_observations', 'quality').sections[0].custom as React.ReactElement<{ items: CheckItem[] }>).props.items;
+    expect(q.map((c) => c.state)).toEqual(['warn', 'ok', 'na', 'na']);
   });
 
   it('shows documents from KAP files with versions and file actions', async () => {

@@ -111,6 +111,35 @@ export function LinkList({ title, icon, tone, items, empty }: { title: string; i
   );
 }
 
+export interface CheckItem {
+  label: string;
+  /** ok: passed; warn: needs attention; na: not reported */
+  state: 'ok' | 'warn' | 'na';
+  value: string;
+  detail?: string;
+  act?: PanelBtn;
+}
+const CHECK_TONE = { ok: 'var(--success)', warn: 'var(--warning)', na: 'var(--neutral-500)' } as const;
+
+/** Checks with a result each: passed, needs attention, or not reported. */
+export function ChecksList({ items, icons }: { items: CheckItem[]; icons: Record<CheckItem['state'], LucideIcon> }) {
+  return (
+    <ul className="card m-0 list-none p-0">
+      {items.map((c, i) => (
+        <li key={c.label} className={cn('flex flex-wrap items-center gap-3 px-5 py-3.5', i > 0 && 'border-t border-line-subtle')}>
+          <IconTile icon={icons[c.state]} tone={CHECK_TONE[c.state]} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-semibold text-ink-strong">{c.label}</span>
+            {c.detail && <span className="block text-[12.5px] text-ink-muted">{c.detail}</span>}
+          </span>
+          <span className={cn('text-[13px] font-semibold', c.state === 'ok' ? 'text-success-fg' : c.state === 'warn' ? 'text-warning-fg' : 'text-ink-subtle')}>{c.value}</span>
+          <PanelBtns acts={c.act ? [c.act] : undefined} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Two panels side by side on wide screens. */
 export const Split = ({ children, wide = 'left' }: { children: React.ReactNode; wide?: 'left' | 'right' }) => (
   <div className={cn('grid gap-4', wide === 'left' ? 'lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]')}>{children}</div>
