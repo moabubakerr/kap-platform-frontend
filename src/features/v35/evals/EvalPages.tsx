@@ -12,6 +12,7 @@ import { runScreen, setScreen, setsScreen, type ResultFilter } from './evalBuild
 import { EVAL_ACTIVE_REFRESH_MS, evalStore, loadEvalRun, loadEvalSet } from './evalLive';
 import { isActiveRun } from './evalView';
 import { useEvals } from './useEvals';
+import { EvalQuestions } from './EvalQuestions';
 
 type AgentsC = ReturnType<typeof useAgents>;
 
@@ -63,10 +64,34 @@ export function EvalRunLive({ c, runId, vsId }: { c: AgentsC; runId: string; vsI
   const r = e.st?.run[runId];
   const [show, setShow] = React.useState<ResultFilter>('all');
   useCrumbs(['Evaluation', r ? `${r.set_name} · ${r.agent_name ?? 'run'}` : 'Run']);
+  const model = runScreen(e, runId, vsId, show, setShow);
+  // the questions as a conversation with their steps, instead of a table of rows
+  const results = r?.results;
+  const qi = model.sections.findIndex((s) => s.title === 'Questions');
+  if (r && results && qi >= 0) {
+    const byId = new Map(results.map((x) => [x.id, x]));
+    const shown = (model.sections[qi].rows ?? []).map((row) => byId.get(row.key.slice(3))).filter((x): x is NonNullable<typeof x> => !!x);
+    const q = model.sections[qi];
+    model.sections[qi] = {
+      title: q.title,
+      badge: q.badge,
+      sacts: q.sacts,
+      custom: (
+        <EvalQuestions
+          run={r}
+          results={shown}
+          tid={e.tid}
+          canEdit={e.canEdit}
+          go={{ trace: e.go.trace, wfRun: e.go.wfRun, playground: e.go.playground, set: () => e.go.set(r.set_id) }}
+          useAnswer={(x) => e.a.useAnswer(r, x)}
+        />
+      ),
+    };
+  }
   return (
     <>
       <Banner e={e} />
-      <ScreenView model={runScreen(e, runId, vsId, show, setShow)} />
+      <ScreenView model={model} />
     </>
   );
 }
