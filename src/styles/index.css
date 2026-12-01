@@ -41,7 +41,7 @@
 
 @layer components {
   .card {
-    @apply rounded-card border border-line-subtle bg-surface;
+    @apply rounded-xl border border-line-subtle bg-surface;
   }
   .eyebrow {
     @apply text-2xs font-semibold uppercase tracking-[.08em] text-ink-subtle;

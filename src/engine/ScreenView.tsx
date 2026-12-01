@@ -439,7 +439,7 @@ const tint = (c: string, pct = 13) => `color-mix(in srgb, ${c} ${pct}%, transpar
 /** Key figures as tiles: an icon in the figure's colour (or a colour mark), the label, the value. */
 function StatsStrip({ stats }: { stats: NonNullable<Section['stats']> }) {
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>
+    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>
       {stats.map((x) => (
         <div key={x.k} className="card flex items-center gap-3.5 rounded-xl px-4 py-3.5">
           <span aria-hidden className="grid h-10 w-10 flex-none place-items-center rounded-lg" style={{ background: tint(x.c), color: x.c }}>
@@ -613,10 +613,10 @@ function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }
   // a section with only a message (callout) or a title is not an empty table
   const isTable = !s.form && !s.dgm && !s.tl && !s.stats && !s.custom && !s.cards && (!!s.cols || !!s.rows);
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5">
       {s.group && <h2 className="mb-0.5 mt-3.5 text-lg font-semibold text-ink-strong">{s.group}</h2>}
       {hasTitle && (
-        <div className="mt-1 flex items-center justify-between gap-3">
+        <div className="flex min-h-[32px] items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-[15px] font-semibold text-ink-strong">
             {s.title}
             {s.badge && <DsPill p={[s.badgeP ?? 'draft', s.badge]} />}
@@ -655,7 +655,7 @@ function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }
         </div>
       )}
       {s.callout && (
-        <div className="flex items-start gap-2 rounded-card bg-info-bg px-3.5 py-2.5 text-[13px] text-info">
+        <div className="flex items-start gap-2 rounded-lg bg-info-bg px-4 py-3 text-[13px] text-info">
           <Info size={15} className="mt-px flex-none" />
           <span>{s.callout}</span>
         </div>
@@ -682,7 +682,7 @@ export function ScreenView({ model }: { model: ScreenModel }) {
       }
     : null;
   return (
-    <div className="flex max-w-[1440px] flex-col gap-4 px-8 pb-12 pt-3">
+    <div className="flex max-w-[1440px] flex-col gap-5 px-8 pb-12 pt-3">
       <PageHeadView head={model.head} />
       {model.denied ? (
         <EmptyState title="You don't have access to this page" body={model.denied} />

@@ -67,7 +67,7 @@ export function AgentOverview(p: OverviewProps) {
   const [more, setMore] = React.useState(false);
   const tools = more ? p.tools : p.tools.slice(0, 6);
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* what it is and what it uses */}
       <section className="card rounded-xl p-5">
         <div className="flex items-center justify-between">
@@ -242,9 +242,9 @@ const BLOCK_TONE = { instructions: 'var(--brand)', model: 'var(--info)', search:
 
 export function Blocks({ items }: { items: BlockItem[] }) {
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))' }}>
+    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))' }}>
       {items.map((b) => (
-        <div key={b.label} className="card flex flex-col gap-3 rounded-xl p-4">
+        <div key={b.label} className="card flex flex-col gap-3 p-5">
           <div className="flex items-start gap-3">
             <Tile icon={BLOCK_ICON[b.icon]} tone={BLOCK_TONE[b.icon]} />
             <div className="min-w-0 flex-1">
@@ -283,7 +283,7 @@ export function Blocks({ items }: { items: BlockItem[] }) {
 export function LimitsGrid({ items }: { items: { l: string; v: string | null }[] }) {
   const set = items.filter((x) => x.v != null);
   return (
-    <div className="card rounded-xl p-4">
+    <div className="card p-5">
       <div className="mb-3 flex items-center gap-2 text-[13px] text-ink-muted">
         <Gauge size={15} />
         {set.length ? `${set.length} of ${items.length} limits changed; the rest use KAP’s defaults.` : 'Every limit uses KAP’s defaults.'}
@@ -325,9 +325,9 @@ export function CollectionCards({ items, empty }: { items: { n: string; kind: st
 }
 
 export function ToolChips({ tools, empty }: { tools: string[]; empty: string }) {
-  if (!tools.length) return <div className="card rounded-xl p-6 text-center text-[13px] text-ink-muted">{empty}</div>;
+  if (!tools.length) return <div className="card p-5 text-center text-[13px] text-ink-muted">{empty}</div>;
   return (
-    <div className="card flex flex-wrap gap-2 rounded-xl p-4">
+    <div className="card flex flex-wrap gap-2 p-5">
       {tools.map((t) => (
         <span key={t} className="inline-flex items-center gap-1.5 rounded-lg border border-line-subtle bg-surface-sunken px-2.5 py-1.5 font-mono text-[12.5px] text-ink-strong">
           <Wrench size={13} className="text-warning-fg" />
