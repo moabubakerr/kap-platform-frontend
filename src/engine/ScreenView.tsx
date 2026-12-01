@@ -79,6 +79,12 @@ export function PageHeadView({ head: h }: { head: PageHead }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3.5">
+          {head.icon && (
+            <span aria-hidden className="grid h-11 w-11 flex-none place-items-center rounded-xl text-white shadow-sm" style={{ background: 'linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 70%, #000))' }}>
+              <head.icon size={21} strokeWidth={1.75} />
+            </span>
+          )}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="h1">{head.title}</h1>
@@ -102,6 +108,7 @@ export function PageHeadView({ head: h }: { head: PageHead }) {
             </div>
           )}
         </div>
+        </div>
         {(head.add || (head.acts && head.acts.length > 0)) && (
           <div className="flex flex-wrap items-center gap-2">
             {head.acts?.map((a) => <ActButton key={a.l} a={a} />)}
@@ -110,6 +117,11 @@ export function PageHeadView({ head: h }: { head: PageHead }) {
         )}
       </div>
       {head.tabs && head.tabs.length > 0 && <Tabs items={head.tabs} value={head.tab ?? head.tabs[0].value} onChange={(v) => head.setTab?.(v)} />}
+      {head.stats && head.stats.length > 0 && (
+        <div className="mt-1">
+          <StatsStrip stats={head.stats} />
+        </div>
+      )}
     </div>
   );
 }
@@ -422,15 +434,22 @@ function FormSection({ s }: { s: Section }) {
   );
 }
 
-/** Key figures as tiles, each with its colour as a top accent. */
+const tint = (c: string, pct = 13) => `color-mix(in srgb, ${c} ${pct}%, transparent)`;
+
+/** Key figures as tiles: an icon in the figure's colour (or a colour mark), the label, the value. */
 function StatsStrip({ stats }: { stats: NonNullable<Section['stats']> }) {
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))' }}>
+    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))' }}>
       {stats.map((x) => (
-        <div key={x.k} className="card relative overflow-hidden px-4 pb-3.5 pt-4">
-          <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: x.c }} />
-          <div className="whitespace-nowrap text-[12px] font-medium uppercase tracking-[.04em] text-ink-muted">{x.k}</div>
-          <div className="mt-1 text-[26px] font-semibold leading-tight tabular-nums text-ink-strong">{x.v}</div>
+        <div key={x.k} className="card flex items-center gap-3.5 rounded-xl px-4 py-3.5">
+          <span aria-hidden className="grid h-10 w-10 flex-none place-items-center rounded-lg" style={{ background: tint(x.c), color: x.c }}>
+            {x.icon ? <x.icon size={19} strokeWidth={1.75} /> : <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.c }} />}
+          </span>
+          <div className="min-w-0">
+            <div className="ellipsis text-[12.5px] text-ink-muted">{x.k}</div>
+            <div className="text-[22px] font-semibold leading-tight tabular-nums text-ink-strong">{x.v}</div>
+            {x.sub && <div className="ellipsis text-[11.5px] text-ink-subtle">{x.sub}</div>}
+          </div>
         </div>
       ))}
     </div>
@@ -508,27 +527,50 @@ function CardGrid({ s, filtered }: { s: Section; filtered: Filtered }) {
     );
   }
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,300px),1fr))' }}>
-      {items.map((it) => (
+    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,320px),1fr))' }}>
+      {items.map((it) => {
+        const accent = it.accent ?? 'var(--brand)';
+        return (
         <div
           key={it.key}
           onClick={it.onClick}
           tabIndex={it.onClick ? 0 : undefined}
           role={it.onClick ? 'link' : undefined}
           onKeyDown={keyActivate(it.onClick)}
-          className={cn('card flex flex-col gap-3 p-4 transition-colors', it.onClick && 'cursor-pointer hover:border-brand focus-visible:border-brand focus-visible:shadow-focus focus-visible:outline-none')}
+          className={cn(
+            'card group relative flex flex-col gap-3.5 overflow-hidden rounded-xl p-5 transition-all duration-150',
+            it.onClick && 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_24px_-12px_rgba(0,0,0,.25)] focus-visible:shadow-focus focus-visible:outline-none',
+          )}
         >
-          <div className="flex items-start gap-2">
+          <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] opacity-0 transition-opacity group-hover:opacity-100" style={{ background: accent }} />
+          <div className="flex items-start gap-3">
+            {it.icon && (
+              <span aria-hidden className="grid h-10 w-10 flex-none place-items-center rounded-lg" style={{ background: tint(accent), color: accent }}>
+                <it.icon size={19} strokeWidth={1.75} />
+              </span>
+            )}
             <div className="min-w-0 flex-1">
-              <div className="ellipsis text-[15px] font-semibold text-ink-strong">{it.title}</div>
-              {it.sub && <div className="mt-0.5 line-clamp-2 text-[12.5px] text-ink-muted">{it.sub}</div>}
+              <div className="flex items-center gap-2">
+                <span className="ellipsis text-[15.5px] font-semibold text-ink-strong">{it.title}</span>
+                {it.tag && <span className="whitespace-nowrap rounded-full border border-line-subtle px-2 py-px text-[11px] font-medium text-ink-muted">{it.tag}</span>}
+              </div>
+              {it.sub && <div className="mt-1 line-clamp-2 text-[13px] leading-snug text-ink-muted">{it.sub}</div>}
             </div>
-            {it.tag && <span className="whitespace-nowrap rounded-sm bg-surface-sunken px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">{it.tag}</span>}
           </div>
+          {it.figures && it.figures.length > 0 && (
+            <div className="grid rounded-lg bg-surface-sunken" style={{ gridTemplateColumns: `repeat(${it.figures.length},minmax(0,1fr))` }}>
+              {it.figures.map((f, i) => (
+                <div key={f.k} className={cn('flex min-w-0 flex-col px-3 py-2.5', i > 0 && 'border-l border-line-subtle')}>
+                  <span className="ellipsis text-[17px] font-semibold tabular-nums text-ink-strong">{f.v}</span>
+                  <span className="ellipsis text-[11.5px] text-ink-muted">{f.k}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {it.chips && it.chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {it.chips.map((ch) => (
-                <span key={ch} className="max-w-full truncate rounded-[10px] bg-brand-tint px-2 py-0.5 text-[11.5px] font-medium text-brand">
+                <span key={ch} className="max-w-full truncate rounded-full px-2.5 py-0.5 text-[11.5px] font-medium" style={{ background: tint(accent, 10), color: accent }}>
                   {ch}
                 </span>
               ))}
@@ -560,7 +602,8 @@ function CardGrid({ s, filtered }: { s: Section; filtered: Filtered }) {
             ))}
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

@@ -7,6 +7,7 @@
  * The designer itself is a React component passed in as a custom section.
  */
 import type * as React from 'react';
+import { Bot, CheckCircle2, GitBranch, PencilLine, Workflow as WorkflowIcon } from 'lucide-react';
 import { act, cell, fr } from '@/engine/build';
 import type { Action, CardItem, DiagramSpec, DsStatus, Filters, Row, ScreenModel, Section } from '@/engine/types';
 import type { WfTenant, WfTenantKey, Workflow } from './types';
@@ -105,11 +106,23 @@ export function workflowsScreen(c: WfCtx, F: ListFilters, setF: (f: ListFilters)
     clear: () => setF({}),
     count: vis.length + ' of ' + D.workflows.length + ' workflows',
   };
+  const nPub = D.workflows.filter((w) => !!pubOf(w)).length;
+  const nDraft = D.workflows.filter((w) => !!draftOf(w)).length;
+  const nAgents = new Set(D.workflows.flatMap((w) => agentsInG(cfgOf(w)))).size;
   return {
     head: {
       title: 'Agent Workflows',
+      icon: WorkflowIcon,
       acts: [act('Agents map', c.go.map), act('Evaluations', c.go.evalsets)],
       add: c.canCreate ? act('Create workflow', c.a.create, 'primary') : undefined,
+      stats: D.workflows.length
+        ? [
+            { k: 'Workflows', v: String(D.workflows.length), c: 'var(--brand)', icon: WorkflowIcon },
+            { k: 'Published', v: String(nPub), c: 'var(--success)', icon: CheckCircle2 },
+            { k: 'With a draft', v: String(nDraft), c: 'var(--warning)', icon: PencilLine },
+            { k: 'Agents used', v: String(nAgents), c: 'var(--info)', icon: Bot },
+          ]
+        : undefined,
     },
     filters,
     sections: [{
@@ -125,6 +138,13 @@ export function workflowsScreen(c: WfCtx, F: ListFilters, setF: (f: ListFilters)
           title: w.n,
           sub: w.purpose || 'No description',
           tag: cfg.mode || undefined,
+          icon: cfg.mode && /route|branch|parallel/i.test(cfg.mode) ? GitBranch : WorkflowIcon,
+          accent: pubOf(w) ? 'var(--brand)' : 'var(--neutral-500)',
+          figures: [
+            { k: 'Steps', v: String(Math.max(0, steps)) },
+            { k: 'Agents', v: String(agentsInG(cfg).length) },
+            { k: 'Runs', v: String(runs.length) },
+          ],
           chips: agentsInG(cfg),
           facts: [
             { k: 'Version', v: pv.v + (dv && dv.v !== pv.v ? ` · draft ${dv.v}` : '') },

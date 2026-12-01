@@ -4,6 +4,7 @@
  * per question (and the comparison with an earlier run), and the Evaluation
  * tab of a KAP agent. Pure: context in, model out.
  */
+import { ClipboardCheck, ListChecks, MessageSquareText, Target, TrendingDown } from 'lucide-react';
 import { act, cell, fr } from '@/engine/build';
 import type { Action, CardItem, KV, Row, ScreenModel, Section } from '@/engine/types';
 import type { EvalCase, EvalResult, EvalRun, EvalSchedule, EvalSet } from '@/api/platformEval';
@@ -117,6 +118,7 @@ function runsSection(c: EvalCtx, runs: EvalRun[], title: string, opts: { showSet
 export function setsScreen(c: EvalCtx): ScreenModel {
   const head = {
     title: 'Evaluations',
+    icon: ClipboardCheck,
     sub: 'Questions with known answers, run against agents and workflows.',
     acts: c.canRun ? [act('Run evaluation', () => c.a.run({}))] : [],
     add: c.canEdit ? act('New test set', c.a.newSet, 'primary') : undefined,
@@ -137,10 +139,10 @@ export function setsScreen(c: EvalCtx): ScreenModel {
         ? [
             {
               stats: [
-                { k: 'Test sets', v: String(sets.length), c: 'var(--brand)' },
-                { k: 'Questions', v: String(sets.reduce((n, s) => n + s.case_count, 0)), c: 'var(--neutral-500)' },
-                { k: 'Latest pass rate', v: latest ? pct(latest.summary!.pass_rate) : '—', c: latest && (latest.summary!.pass_rate ?? 0) >= 0.8 ? 'var(--success)' : 'var(--warning)' },
-                { k: 'Regressions (last 20 runs)', v: String(regressed), c: regressed ? 'var(--danger)' : 'var(--neutral-500)' },
+                { k: 'Test sets', v: String(sets.length), c: 'var(--brand)', icon: ListChecks },
+                { k: 'Questions', v: String(sets.reduce((n, s) => n + s.case_count, 0)), c: 'var(--info)', icon: MessageSquareText },
+                { k: 'Latest pass rate', v: latest ? pct(latest.summary!.pass_rate) : '—', c: latest && (latest.summary!.pass_rate ?? 0) >= 0.8 ? 'var(--success)' : 'var(--warning)', icon: Target, sub: latest ? targetLabel(latest) : undefined },
+                { k: 'Regressions (last 20 runs)', v: String(regressed), c: regressed ? 'var(--danger)' : 'var(--neutral-500)', icon: TrendingDown },
               ],
             } as Section,
           ]
@@ -155,6 +157,8 @@ export function setsScreen(c: EvalCtx): ScreenModel {
             title: s.name,
             sub: s.description || `${s.case_count} ${s.case_count === 1 ? 'question' : 'questions'}`,
             tag: `${s.case_count} ${s.case_count === 1 ? 'question' : 'questions'}`,
+            icon: ListChecks,
+            accent: !lr?.summary || lr.summary.pass_rate == null ? 'var(--brand)' : lr.summary.pass_rate >= 0.8 ? 'var(--success)' : lr.summary.pass_rate >= 0.5 ? 'var(--warning)' : 'var(--danger)',
             meter: s.last_run ? { label: 'Last pass rate', v: lr?.summary?.pass_rate ?? null } : undefined,
             facts: [{ k: 'Last run', v: s.last_run ? `${s.last_run.agent_name ?? '—'} · ${relTime(s.last_run.created_at, c.now)}` : 'Never run' }],
             status: s.last_run ? runPill(s.last_run as EvalRun) : undefined,
@@ -310,12 +314,6 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null, show:
   if (r.status === 'failed') sections.push({ callout: `The run stopped: ${r.error ?? 'unknown error'}. Results so far are kept below.` });
   if (r.regressed) sections.push({ callout: `Regressed against the previous run: ${r.regress_reason ?? 'the pass rate fell'}. Use Compare with… to see every question.` });
   if (active) sections.push({ callout: `Running: ${runOutcome(r)}.` });
-  const timedOut = (results ?? []).filter((x) => /time limit|timed? ?out/i.test(`${x.error ?? ''} ${x.reason ?? ''}`)).length;
-  if (timedOut)
-    sections.push({
-      callout: `${timedOut} of ${results!.length} questions hit a time limit, so they were not really answered. ${wf ? 'Raise the workflow’s Max duration or its agent step timeouts (Designer)' : `Raise the agent’s Timeout (Configuration → Limits)`}, or run fewer questions at a time (this run: ${o.parallel}).`,
-      sacts: wf ? (r.workflow_id ? [act('Open workflow', () => c.go.workflow(r.workflow_id!))] : []) : r.agent_name ? [act('Open agent', () => c.go.agent(r.agent_name!))] : [],
-    });
   sections.push({ stats: summaryStats(r.summary, o.judge), statsCompact: true });
   const all = results ?? [];
   const nWrong = all.filter(isWrong).length;

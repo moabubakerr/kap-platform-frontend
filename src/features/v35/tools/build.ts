@@ -6,6 +6,7 @@
  * `tlt.assign`) and `reports()` (~135–179). Pure: data, filters, permissions
  * and callbacks in; model out.
  */
+import { AlertTriangle, Bot, CheckCircle2, Globe, Plug, Server, Wrench } from 'lucide-react';
 import { act, cell, kv } from '@/engine/build';
 import type { Action, DsStatus, Filters, PageHead, Row, ScreenModel, Section } from '@/engine/types';
 import type { FormField, FormValues } from '@/engine/dialogs';
@@ -50,7 +51,7 @@ export const SCHEDULE_TABS = [
   { value: 'schedules', label: 'Triggers' },
   { value: 'reports', label: 'Scheduled Reports' },
 ];
-export const modHead = (title: string, tabs: { value: string; label: string }[], tab: string, setTab: (v: string) => void): PageHead => ({ title, tabs, tab, setTab });
+export const modHead = (title: string, tabs: { value: string; label: string }[], tab: string, setTab: (v: string) => void, icon?: PageHead['icon']): PageHead => ({ title, tabs, tab, setTab, icon });
 
 const qOk = (q: string | undefined, hay: string) => !q || hay.toLowerCase().includes(q.toLowerCase());
 const uniq = <T,>(a: T[]) => [...new Set(a)];
@@ -245,7 +246,15 @@ export function toolsScreen(c: ToolsCtx, F: ListFilters, setF: (f: ListFilters) 
   const anyUpd = c.D.agents.some((a) => canUpd(c, a.id));
   const ops = canOps(c, '*');
   return {
-    head: modHead('AI Agent Tools', TOOLS_TABS, 'tools', c.go.tab),
+    head: {
+      ...modHead('AI Agent Tools', TOOLS_TABS, 'tools', c.go.tab, Plug),
+      stats: [
+        { k: 'Tools', v: String(L.length), c: 'var(--brand)', icon: Wrench, sub: `${L.filter((t) => t.src === 'Native').length} built in · ${L.filter((t) => t.src !== 'Native').length} from MCP` },
+        { k: 'Available', v: String(L.filter((t) => t.stF === 'Available').length), c: 'var(--success)', icon: CheckCircle2 },
+        { k: 'Assigned to agents', v: String(L.filter((t) => t.pub.length + t.dIn.length > 0).length), c: 'var(--info)', icon: Bot },
+        { k: 'Need attention', v: String(L.filter((t) => t.stF !== 'Available' && t.stF !== 'Not enabled').length), c: 'var(--warning)', icon: AlertTriangle },
+      ],
+    },
     filters: filterBar(F, setF, [['src', 'Source', SRC], ['st', 'Status', ST], ['cap', 'Capability', CAP], ['av', 'Availability', AV]], 'Tool name, purpose or server', `${vis.length} of ${L.length} tools`),
     sections: [
       {
@@ -518,7 +527,16 @@ export function mcpScreen(c: McpCtx, F: ListFilters, setF: (f: ListFilters) => v
   };
 
   return {
-    head: { ...modHead('AI Agent Tools', TOOLS_TABS, 'mcpconn', c.go.tab), add: canAdmin ? act('Register MCP server', c.a.register, 'primary') : undefined },
+    head: {
+      ...modHead('AI Agent Tools', TOOLS_TABS, 'mcpconn', c.go.tab, Plug),
+      add: canAdmin ? act('Register MCP server', c.a.register, 'primary') : undefined,
+      stats: [
+        { k: 'Connections', v: String(RW.length), c: 'var(--brand)', icon: Server, sub: `${RW.filter((r) => r.isPlatS).length} shared · ${RW.filter((r) => !r.isPlatS).length} tenant` },
+        { k: 'Enabled', v: String(RW.filter((r) => (live?.info[r.n] ? live.info[r.n].active : r.s.status === 'Enabled')).length), c: 'var(--success)', icon: CheckCircle2 },
+        { k: 'External', v: String(RW.filter((r) => r.kind === 'External').length), c: 'var(--info)', icon: Globe },
+        { k: 'Agents with tools', v: String(agents.filter((a) => ((c.af.mcp.grants[c.t] || {})[a.id] || []).length > 0).length), c: 'var(--warning)', icon: Bot },
+      ],
+    },
     filters: filterBar(F, setF, [['own', 'Managed by', OWN], ['st', 'Status', ST], ['net', 'Network', NET]], 'Server name or description', `${vis.length} of ${RW.length} connections`),
     sections: [{ empty: RW.length ? 'No connections match the filters.' : 'No MCP connections yet.', cols: ['Connection', 'Managed by', 'Network', 'Tools enabled', 'Used by', 'Status', 'Health'], rows, openKey }, assign],
   };

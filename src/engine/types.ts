@@ -7,6 +7,16 @@
  * `crudSections()` and the `iamScr` template), so builders port nearly 1:1.
  */
 import type * as React from 'react';
+import type { LucideIcon } from 'lucide-react';
+
+/** A key figure: label, value, colour; optionally an icon and a short line under the value. */
+export interface Stat {
+  k: string;
+  v: string;
+  c: string;
+  icon?: LucideIcon;
+  sub?: string;
+}
 
 /** Status vocabulary of the design system's StatusPill. */
 export type DsStatus = 'draft' | 'submitted' | 'review' | 'approved' | 'rejected' | 'hold';
@@ -124,7 +134,7 @@ export interface Section {
   /** rows are still loading: show placeholder rows (also assumed when `empty` starts with "Loading") */
   loading?: boolean;
   // ---- kind (exactly one; a table when none of the others is set)
-  stats?: { k: string; v: string; c: string }[];
+  stats?: Stat[];
   /** Show the stats as one slim line instead of tiles. */
   statsCompact?: boolean;
   form?: boolean;
@@ -159,6 +169,11 @@ export interface CardItem {
   chips?: string[];
   /** a labelled meter (0–1), e.g. the latest pass rate; `goal` draws the target mark */
   meter?: { label: string; v: number | null; goal?: number };
+  /** icon in a tinted tile beside the title, in `accent` (a CSS colour) */
+  icon?: LucideIcon;
+  accent?: string;
+  /** two to four headline numbers, shown large in a band (e.g. Questions 12 · Answered 92%) */
+  figures?: { k: string; v: string }[];
   acts?: Action[];
   onClick?: () => void;
 }
@@ -196,6 +211,10 @@ export interface PageHead {
   sub?: string;
   /** what the page is about, as small labelled links under the title (e.g. Test set · Indicators QA) */
   refs?: { k: string; v: string; sub?: string; f?: () => void }[];
+  /** icon tile left of the title */
+  icon?: LucideIcon;
+  /** at-a-glance figures under the header (and its tabs) */
+  stats?: Stat[];
 }
 
 export interface ScreenModel {

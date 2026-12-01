@@ -4,6 +4,7 @@
  * configuration per agent), and what it does not have is said plainly.
  * Pure: context in, sections out. `build.ts` calls these when `c.live` is set.
  */
+import { Bot, Database, MessagesSquare, Wrench, Zap } from 'lucide-react';
 import { act, cell, fr } from '@/engine/build';
 import type { Action, CardItem, Filters, Row, ScreenModel, Section } from '@/engine/types';
 import { wfUsing, type Agent } from '@/v35/data/agentFactory';
@@ -60,8 +61,25 @@ export function liveAgentsScreen(c: AgentsCtx, F: ListFilters, setF: (f: ListFil
     clear: () => setF({}),
     count: rows.length + ' of ' + all.length + ' agents',
   };
+  const asked = all.reduce((n, a) => n + (a.m[0] || 0), 0);
+  const toolSet = new Set(all.flatMap((a) => kapOf(a)?.agent.allowed_tools ?? []));
+  const collSet = new Set(all.flatMap((a) => kapOf(a)?.agent.collections ?? []));
+  const assistants = all.filter((a) => kapOf(a)?.agent.type === 'planner_and_executor').length;
   return {
-    head: { title: 'Agents', acts: [act('Evaluations', c.go.evalsets)], add: c.can('agent:create', 'agent', '*') ? act('Create agent', c.a.create, 'primary') : undefined },
+    head: {
+      title: 'Agents',
+      icon: Bot,
+      acts: [act('Evaluations', c.go.evalsets)],
+      add: c.can('agent:create', 'agent', '*') ? act('Create agent', c.a.create, 'primary') : undefined,
+      stats: all.length
+        ? [
+            { k: 'Agents', v: String(all.length), c: 'var(--brand)', icon: Bot, sub: `${assistants} ${TYPE_SHORT.planner_and_executor.toLowerCase()} · ${all.length - assistants} ${TYPE_SHORT.workflow.toLowerCase()}` },
+            { k: 'Questions · 7 days', v: String(asked), c: 'var(--info)', icon: MessagesSquare },
+            { k: 'Collections used', v: String(collSet.size), c: 'var(--success)', icon: Database },
+            { k: 'Tools used', v: String(toolSet.size), c: 'var(--warning)', icon: Wrench },
+          ]
+        : undefined,
+    },
     filters,
     sections: [
       {
@@ -70,11 +88,19 @@ export function liveAgentsScreen(c: AgentsCtx, F: ListFilters, setF: (f: ListFil
           const k = kapOf(a)!;
           const last = k.jobs[0];
           const tools = k.agent.allowed_tools.length;
+          const assistant = k.agent.type === 'planner_and_executor';
           return {
             key: 'a:' + a.id,
             title: a.id,
             sub: a.purpose || 'No description',
             tag: TYPE_SHORT[k.agent.type] ?? k.agent.type,
+            icon: assistant ? Bot : Zap,
+            accent: assistant ? 'var(--brand)' : 'var(--info)',
+            figures: [
+              { k: 'Questions · 7 d', v: String(a.m[0] || 0) },
+              { k: 'Answered', v: a.m[0] && a.m[1] ? `${a.m[1]}%` : '—' },
+              { k: 'Tools', v: String(tools) },
+            ],
             chips: k.agent.collections,
             facts: [
               { k: 'Model', v: k.agent.model_ref },
