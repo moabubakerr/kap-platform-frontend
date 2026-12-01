@@ -80,14 +80,12 @@ export function caseFields(x?: EvalCase | null): FormField[] {
     { type: 'heading', label: 'A correct answer', sub: 'Key facts are looked for in every answer; the AI judge reads the reference answer.' },
     { type: 'textarea', k: 'expected', label: 'Reference answer', val: x?.expected ?? '', rows: 3, ph: 'The latest inflation rate is 2.62%, for April 2026.', hint: 'A full correct answer, as a sentence.' },
     { type: 'terms', k: 'must_include', label: 'Key facts', val: termsText(x?.must_include), tone: 'ok', ph: 'Type a fact, e.g. 2.62, and press Enter', hint: 'A number or a name. 2.6 also accepts 2.62. "Kuwait | الكويت" accepts either.' },
-    { type: 'terms', k: 'must_not_include', label: 'Must not include (optional)', val: termsText(x?.must_not_include), tone: 'bad', ph: 'e.g. a wrong figure or "I don’t know"' },
-    { type: 'heading', label: 'Organise' },
-    { type: 'terms', k: 'tags', label: 'Tags (optional)', val: termsText(x?.tags), ph: 'e.g. inflation' },
   ];
 }
 
-export function caseOf(v: FormValues): EvalCaseIn {
-  return { question: String(v.question ?? '').trim(), expected: String(v.expected ?? '').trim(), must_include: parseTerms(v.must_include), must_not_include: parseTerms(v.must_not_include), tags: parseTerms(v.tags) };
+/** The question from the form; what the form does not show (must not include, tags) is kept from `x0`. */
+export function caseOf(v: FormValues, x0?: EvalCase | null): EvalCaseIn {
+  return { question: String(v.question ?? '').trim(), expected: String(v.expected ?? '').trim(), must_include: parseTerms(v.must_include), must_not_include: x0?.must_not_include ?? [], tags: x0?.tags ?? [] };
 }
 
 export function useEvals(c: AgentsC, pageReload?: () => Promise<void>): EvalCtx & { tid: string | null; reloadAll: () => Promise<void> } {
@@ -164,7 +162,7 @@ export function useEvals(c: AgentsC, pageReload?: () => Promise<void>): EvalCtx 
         }),
       editCase: (s, x0) =>
         d.form('Edit question', caseFields(x0), 'Save', (v) => {
-          const x = caseOf(v);
+          const x = caseOf(v, x0);
           return caseProblem(x) || save(() => patchEvalCase(tid!, s.id, x0.id, x));
         }),
       deleteCase: (s, x0) => d.confirm('Delete question', x0.question, [], 'Delete', async () => (await save(() => deleteEvalCase(tid!, s.id, x0.id))) || undefined),

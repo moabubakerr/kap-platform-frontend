@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { agentFactoryInit } from '@/v35/data/agentFactory';
 import { initialBusinessData } from '@/v35/data/businessData';
+import * as React from 'react';
+import type { AgentItem, Fact, RunRow, StepItem, VersionItem } from './WfParts';
 import { agentsMapScreen, corrSec, evalSec, versionsSec, wfTabOf, workflowScreen, workflowsScreen, type WfCtx } from './build';
 import { cfgOf, gateL, gateOf, hashC, simAgent, simEval, wfKey } from './logic';
 import { wfCheck } from './model';
@@ -79,15 +81,21 @@ describe('workflow details', () => {
     const m = workflowScreen(c, 'ask_ai', 'overview', noop, () => null);
     expect(m.head.title).toBe('Ask AI');
     expect(m.head.tabs!.map((x) => x.label)).toEqual(['Designer', 'Overview', 'Evaluation', 'Versions', 'Metrics']);
-    const rows = m.sections[0].rows!;
-    expect(rows.map((r) => r.cells[0].v)).toEqual(['Purpose', 'Lifecycle', 'Entry point', 'Orchestration', 'Operational state', 'Fallback and error handling', 'Execution limits']);
-    expect(rows[3].cells[1]).toMatchObject({ v: 'Conditional routing · Parallel · Delegation', sub: '10 steps · 7 agents' });
-    expect(labels(rows[4].acts)).toEqual(['Emergency disable']);
-    expect(m.sections[1].rows!.find((r) => r.key === 'pa:sceai_indicators_agent')!.cells[3].p).toEqual(['approved', 'Published · draft open']);
+    expect(m.head.sub).toBeTruthy(); // the purpose, under the title
+    expect(m.sections[0].stats!.map((s) => s.k)).toEqual(['Runs · 7 days', 'Success rate', 'Latency (p95)', 'Fallback rate']);
+    const panels = (mm: typeof m) => {
+      const kids = React.Children.toArray((mm.sections[1].custom as React.ReactElement<{ children: React.ReactNode }>).props.children) as React.ReactElement<any>[];
+      return { facts: kids[0].props.facts as Fact[], agents: kids[1].props.items as AgentItem[] };
+    };
+    const { facts, agents } = panels(m);
+    expect(facts.map((f) => f.label)).toEqual(['Lifecycle', 'Entry point', 'Orchestration', 'Operational state', 'Fallback and error handling', 'Execution limits']);
+    expect(facts[2]).toMatchObject({ value: 'Conditional routing · Parallel · Delegation', sub: '10 steps · 7 agents' });
+    expect(labels(facts[3].acts)).toEqual(['Emergency disable']);
+    expect(agents.find((a) => a.name === 'sceai_indicators_agent')!.pill).toEqual(['approved', 'Published · draft open']);
     const ro = workflowScreen(ctx(view(), { canOps: false }), 'ask_ai', 'overview', noop, () => null);
     // no tab: the designer
     expect(workflowScreen(c, 'ask_ai', undefined, noop, () => 'canvas').head.tab).toBe('designer');
-    expect(ro.sections[0].rows!.some((r) => r.cells[0].v === 'Operational state')).toBe(false);
+    expect(panels(ro).facts.some((f) => f.label === 'Operational state')).toBe(false);
   });
 
   it('renders the designer as a custom section', () => {
@@ -103,10 +111,9 @@ describe('workflow details', () => {
   it('lists recent runs with replay on the metrics tab', () => {
     const c = ctx(view());
     const m = workflowScreen(c, 'ask_ai', 'metrics', noop, () => null);
-    const r = m.sections[1].rows![1];
-    expect(r.cells[0].v).toBe('w-77d0b912');
-    expect(labels(r.acts)).toEqual(['Open', 'Replay']);
-    r.acts![1].f();
+    const r = (m.sections[1].custom as React.ReactElement<{ items: RunRow[] }>).props.items[1];
+    expect(r.id).toBe('w-77d0b912');
+    r.replay!();
     expect(c.a.replay).toHaveBeenCalled();
   });
 });
@@ -135,8 +142,9 @@ describe('evaluation and versions', () => {
     expect(gateL(D, w, 'v10')).toEqual(['hold', 'Changed · re-evaluate']);
     const cp = corrSec(ctx(D), w)[0];
     expect(cp.title).toBe('Release progress · v10');
-    expect(cp.rows!.map((r) => r.cells[1].p![1])).toEqual(['Done', 'Next', 'To do']);
-    expect(labels(cp.rows![1].acts)).toEqual(['Run evaluation']);
+    const steps = (cp.custom as React.ReactElement<{ steps: StepItem[] }>).props.steps;
+    expect(steps.map((s) => s.pill[1])).toEqual(['Done', 'Next', 'To do']);
+    expect(labels(steps[1].acts)).toEqual(['Run evaluation']);
   });
 
   it('simulates evaluations from the previous result', () => {
@@ -154,7 +162,7 @@ describe('evaluation and versions', () => {
     const c = ctx(D);
     const s = versionsSec(c, w).find((x) => x.title === 'Versions')!;
     expect(labels(s.sacts)).toEqual(['Create draft', 'Compare versions']);
-    expect(labels(s.rows![1].acts)).toEqual(['Roll back', 'Compare with v9']);
+    expect(labels((s.custom as React.ReactElement<{ items: VersionItem[] }>).props.items[1].acts)).toEqual(['Roll back', 'Compare with v9']);
     const ro = versionsSec(ctx(D, { canUpd: false }), w).find((x) => x.title === 'Versions')!;
     expect(labels(ro.sacts)).toEqual(['Compare versions']);
   });

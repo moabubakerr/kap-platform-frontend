@@ -6,8 +6,9 @@
  * `versionsSec`, `killRows`). Pure: data, permissions and callbacks in; model out.
  * The designer itself is a React component passed in as a custom section.
  */
-import type * as React from 'react';
-import { Bot, CheckCircle2, GitBranch, PencilLine, Workflow as WorkflowIcon } from 'lucide-react';
+import * as React from 'react';
+import { Activity, Bot, CheckCircle2, GitBranch, PencilLine, Shuffle, Timer, Workflow as WorkflowIcon } from 'lucide-react';
+import { AgentCards, FactsPanel, Split, Stepper, VersionList, WfRunFeed, type Btn, type Fact, type StepItem } from './WfParts';
 import { act, cell, fr } from '@/engine/build';
 import type { Action, CardItem, DiagramSpec, DsStatus, Filters, Row, ScreenModel, Section } from '@/engine/types';
 import type { WfTenant, WfTenantKey, Workflow } from './types';
@@ -175,12 +176,23 @@ export const wfTabOf = (tab?: string) => {
   return WF_TABS.some((x) => x.value === t0) ? t0! : 'designer';
 };
 
-const killRows = (c: WfCtx, w: Workflow): Row[] => {
-  if (!c.canOps) return w.dis ? [fr('Operational state', 'Disabled (emergency)', w.dis.by + ' · ' + w.dis.at + ' · ' + w.dis.reason)] : [];
+/** The operational state as a fact of the overview (only shown to operators, or when disabled). */
+const killFacts = (c: WfCtx, w: Workflow): Fact[] => {
+  const off: Fact = { icon: 'ops', tone: 'var(--danger)', label: 'Operational state', value: 'Disabled (emergency)', sub: w.dis ? w.dis.by + ' · ' + w.dis.at + ' · ' + w.dis.reason : '' };
+  if (!c.canOps) return w.dis ? [off] : [];
   return w.dis
-    ? [fr('Operational state', 'Disabled (emergency)', w.dis.by + ' · ' + w.dis.at + ' · ' + w.dis.reason + ' · audit ' + w.dis.ref, [act('View audit record', c.go.audit), act('Re-enable', () => c.a.reenable(w))])]
-    : [fr('Operational state', 'Enabled', 'Emergency disable stops all executions at once', [act('Emergency disable', () => c.a.disable(w), 'ghost')])];
+    ? [{ ...off, sub: off.sub + ' · audit ' + w.dis.ref, acts: [{ l: 'View audit record', f: c.go.audit, v: 'ghost' }, { l: 'Re-enable', f: () => c.a.reenable(w) }] }]
+    : [{ icon: 'ops', tone: 'var(--success)', label: 'Operational state', value: 'Enabled', acts: [{ l: 'Emergency disable', f: () => c.a.disable(w), v: 'ghost' }] }];
 };
+const toBtns = (a: Action[]): Btn[] => a.map((x) => ({ l: x.l, f: x.f, v: x.v === 'secondary' ? 'outline' : x.v }));
+
+/** The workflow's 7-day figures (runs, success, latency, fallbacks). */
+const wfStats = (w: Workflow) => [
+  { k: 'Runs · 7 days', v: String(w.m[0]), c: 'var(--brand)', icon: Activity },
+  { k: 'Success rate', v: w.m[1] ? w.m[1] + '%' : '—', c: 'var(--success)', icon: CheckCircle2 },
+  { k: 'Latency (p95)', v: w.m[2] || '—', c: 'var(--info)', icon: Timer },
+  { k: 'Fallback rate', v: w.m[3] || '—', c: 'var(--warning)', icon: Shuffle },
+];
 
 const PS: Record<string, [DsStatus, string]> = { done: ['approved', 'Done'], next: ['submitted', 'Next'], fail: ['rejected', 'Failed'], todo: ['draft', 'To do'], na: ['draft', 'Not required'], wait: ['hold', 'Waiting'] };
 
@@ -216,12 +228,12 @@ export function corrSec(c: WfCtx, w: Workflow): Section[] {
   ];
   if (!base) { S.shift(); S[0][0] = 'Change drafted'; }
   let nx = false;
-  const rows = S.map(([l, s0, d0, a0], i): Row => {
-    let p = PS[s0];
-    if (!nx && (s0 === 'todo' || s0 === 'fail' || s0 === 'wait')) { nx = true; if (s0 === 'todo') p = PS.next; }
-    return { key: 'cp:' + i, cells: [cell(i + 1 + '. ' + l), cell('', { p }), cell(d0)], acts: a0 };
+  const steps = S.map(([l, s0, d0, a0]): StepItem => {
+    let st = s0 as StepItem['state'];
+    if (!nx && (s0 === 'todo' || s0 === 'fail' || s0 === 'wait')) { nx = true; if (s0 === 'todo') st = 'next'; }
+    return { label: l, state: st, pill: PS[st], detail: d0, acts: toBtns(a0) };
   });
-  return [{ title: (base ? 'Correction progress · ' : 'Release progress · ') + tv.v, cols: ['Step', 'Status', 'Detail'], mode: 'inline', rows }];
+  return [{ title: (base ? 'Correction progress · ' : 'Release progress · ') + tv.v, custom: React.createElement(Stepper, { steps }) }];
 }
 
 function cmpSec(c: WfCtx, w: Workflow): Section[] {
@@ -337,18 +349,23 @@ export function versionsSec(c: WfCtx, w: Workflow): Section[] {
     ...corrSec(c, w),
     {
       title: 'Versions',
+      badge: String(w.vers.length),
       sacts: [...(upd && !dv ? [act('Create draft', () => c.a.createDraft(w, ''))] : []), ...(w.vers.length > 1 ? [act('Compare versions', () => c.a.compareF(w))] : [])],
-      cols: ['Version', 'Status', 'Created', 'Change note', 'Evaluation gate'],
-      mode: 'inline',
-      rows: w.vers.map((v): Row => ({
-        key: 'v:' + v.v,
-        cells: [cell(v.v, { m: true }), cell('', { p: verP(v.st) }), cell(v.by + ' · ' + v.at), cell(v.note || '—'), cell('', { p: gateL(c.D, w, v.v) })],
-        acts: [
-          ...(v.st === 'Draft' && upd ? [act('Publish', () => c.a.publish(w))] : []),
-          ...(v.st === 'Superseded' && upd && v.cfg ? [act('Roll back', () => c.a.rollback(w, v.v))] : []),
-          ...(pv && v.v !== pv.v && v.cfg ? [act('Compare with ' + pv.v, () => c.a.compare(w, pv.v, v.v), 'ghost')] : []),
-        ],
-      })),
+      custom: React.createElement(VersionList, {
+        items: w.vers.map((v) => ({
+          v: v.v,
+          pill: verP(v.st),
+          by: v.by + ' · ' + v.at,
+          note: v.note,
+          gate: gateL(c.D, w, v.v),
+          current: v.st === 'Published',
+          acts: [
+            ...(v.st === 'Draft' && upd ? [{ l: 'Publish', f: () => c.a.publish(w), v: 'primary' as const }] : []),
+            ...(v.st === 'Superseded' && upd && v.cfg ? [{ l: 'Roll back', f: () => c.a.rollback(w, v.v) }] : []),
+            ...(pv && v.v !== pv.v && v.cfg ? [{ l: 'Compare with ' + pv.v, f: () => c.a.compare(w, pv.v, v.v), v: 'ghost' as const }] : []),
+          ],
+        })),
+      }),
     },
   ];
 }
@@ -392,7 +409,7 @@ export function workflowScreen(c: WfCtx, id: string, tab0: string | undefined, s
   const w = D.workflows.find((x) => x.id === id);
   if (!w) return notFound(id, act('Back to workflows', c.go.list), c.tn);
   const tab = wfTabOf(tab0);
-  const head = { title: w.n, status: wfLifeP(w), tabs: WF_TABS, tab, setTab };
+  const head = { title: w.n, icon: WorkflowIcon, sub: tab === 'designer' ? undefined : w.purpose || undefined, status: wfLifeP(w), tabs: WF_TABS, tab, setTab };
   const pv = pubOf(w), dv = draftOf(w);
   const vsel = versionOf(c, w);
   const cfg = cfgOf(w, vsel);
@@ -411,53 +428,67 @@ export function workflowScreen(c: WfCtx, id: string, tab0: string | undefined, s
             rows: waiting.map((r): Row => ({ key: 'wt:' + r.id, cells: [cell(r.id.slice(0, 8), { m: true }), cell(r.q), cell(r.v), cell(r.at)], acts: [act('Open', () => c.go.run(r.id))], onClick: () => c.go.run(r.id) })),
           }]
         : []),
+      { stats: wfStats(w) },
       {
-        form: true,
-        sacts: [act('Open designer', () => setTab('designer'))],
-        rows: [
-          fr('Purpose', w.purpose),
-          fr('Lifecycle', wfLifeP(w)[1], pv ? 'Published ' + pv.v + ' · ' + pv.at + (dv ? ' · draft ' + dv.v : '') : 'Not published'),
-          fr('Entry point', w.entry),
-          fr('Orchestration', cfg.mode, cfg.nodes.length - 2 + ' steps · ' + agentsIn.length + ' agents'),
-          ...killRows(c, w),
-          fr('Fallback and error handling', cfg.fail),
-          fr('Execution limits', cfg.limits.dur + ' · ' + cfg.limits.steps + ' steps'),
-        ],
-      },
-      {
-        title: 'Participating agents',
-        empty: 'No agents on the canvas yet.',
-        cols: ['Agent', 'Role in this workflow', 'Published version', 'Status'],
-        mode: 'inline',
-        rows: agentsIn.map((a0): Row => {
-          const ag = agentOf(D, a0);
-          const n = cfg.nodes.find((x) => x[2] === a0);
-          return {
-            key: 'pa:' + a0,
-            cells: [cell(a0, { m: true }), cell(n && n[3] ? n[3] : '—'), cell(ag && ag.st !== 'Draft' ? ag.v : 'None'), cell('', { p: !ag ? ['rejected', 'Not found'] : ag.dis ? ['rejected', 'Disabled'] : agentLifeP(ag) })],
-            acts: ag ? [act('Open agent', () => c.go.agent(a0))] : [],
-          };
-        }),
+        custom: React.createElement(
+          Split,
+          null,
+          React.createElement(FactsPanel, {
+            title: 'How it runs',
+            head: [{ l: 'Open designer', f: () => setTab('designer') }],
+            facts: [
+              { icon: 'life', label: 'Lifecycle', value: wfLifeP(w)[1], sub: pv ? 'Published ' + pv.v + ' · ' + pv.at + (dv ? ' · draft ' + dv.v : '') : 'Not published' },
+              { icon: 'entry', tone: 'var(--info)', label: 'Entry point', value: w.entry },
+              { icon: 'mode', tone: 'var(--info)', label: 'Orchestration', value: cfg.mode, sub: cfg.nodes.length - 2 + ' steps · ' + agentsIn.length + ' agents' },
+              ...killFacts(c, w),
+              { icon: 'fail', tone: 'var(--warning)', label: 'Fallback and error handling', value: cfg.fail },
+              { icon: 'limits', tone: 'var(--neutral-500)', label: 'Execution limits', value: cfg.limits.dur + ' · ' + cfg.limits.steps + ' steps' },
+            ] satisfies Fact[],
+          }),
+          React.createElement(AgentCards, {
+            empty: 'No agents on the canvas yet.',
+            items: agentsIn.map((a0) => {
+              const ag = agentOf(D, a0);
+              const n = cfg.nodes.find((x) => x[2] === a0);
+              return {
+                name: a0,
+                role: n && n[3] ? n[3] : 'No role written',
+                version: ag && ag.st !== 'Draft' ? 'Published ' + ag.v : 'Not published',
+                pill: (!ag ? ['rejected', 'Not found'] : ag.dis ? ['rejected', 'Disabled'] : agentLifeP(ag)) as [DsStatus, string],
+                open: ag ? () => c.go.agent(a0) : undefined,
+              };
+            }),
+          }),
+        ),
       },
     ];
   if (tab === 'designer') sections = [{ custom: designer(w, vsel) }, ...execStepsSec(c, w, vsel)];
   if (tab === 'eval') sections = evalSec(c, w);
   if (tab === 'versions') sections = versionsSec(c, w);
   if (tab === 'metrics') {
-    const m = w.m;
     const runs = D.wfruns.filter((r) => r.wf === w.id);
     sections = [
-      { form: true, title: 'Last 7 days', rows: [fr('Runs', String(m[0])), fr('Success rate', m[1] ? m[1] + '%' : '—'), fr('Latency p95', m[2]), fr('Fallback rate', m[3])] },
+      { stats: wfStats(w) },
       {
         title: 'Recent runs',
-        empty: 'No runs yet.',
-        cols: ['Run', 'Version', 'Caller', 'Status', 'When'],
-        mode: 'inline',
-        rows: runs.map((r): Row => ({
-          key: 'wr:' + r.id,
-          cells: [cell(r.id, { m: true, sub: r.q }), cell(r.v), cell(r.caller, { m: true }), cell('', { p: stP(r.st), tip: r.reason || '' }), cell(r.at)],
-          acts: [act('Open', () => c.go.run(r.id)), act('Replay', () => c.a.replay(w, r.id, r.v))],
-        })),
+        badge: String(runs.length),
+        custom: React.createElement(WfRunFeed, {
+          empty: 'No runs yet. Try the workflow from the Designer or the Evaluation tab.',
+          items: runs.map((r) => {
+            const p = stP(r.st);
+            return {
+              id: r.id,
+              q: r.q || r.id,
+              sub: [r.id.slice(0, 10), r.v, r.caller].filter(Boolean).join(' · '),
+              st: p[0] === 'approved' ? ('ok' as const) : p[0] === 'rejected' ? ('bad' as const) : /wait|review/i.test(r.st) ? ('wait' as const) : ('busy' as const),
+              pill: p,
+              reason: r.reason || undefined,
+              when: r.at,
+              open: () => c.go.run(r.id),
+              replay: () => c.a.replay(w, r.id, r.v),
+            };
+          }),
+        }),
       },
     ];
   }

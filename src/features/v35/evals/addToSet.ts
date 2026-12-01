@@ -48,9 +48,7 @@ export function useAddToTestSet(tenantId: string | null | undefined) {
               ] as FormField[])
             : []),
           { type: 'textarea', k: 'expected', label: 'Reference answer', rows: 4, ph: 'A full correct answer, as a sentence.' },
-          { type: 'terms', k: 'must_include', label: 'Key facts', tone: 'ok', ph: 'Type a fact and press Enter', hint: 'Suggested from the answer: remove any that are wrong.' },
-          { type: 'terms', k: 'must_not_include', label: 'Must not include (optional)', tone: 'bad', ph: 'e.g. a wrong figure' },
-        ],
+          { type: 'terms', k: 'must_include', label: 'Key facts', tone: 'ok', ph: 'Type a fact and press Enter', hint: 'Suggested from the answer: remove any that are wrong.' },        ],
         validate: () => '',
         finish: async (v) => {
           const c = {
