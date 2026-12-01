@@ -4,10 +4,13 @@
  * and one dataset opened (route tab `dataset-<id>`) with its preview and runs.
  */
 import * as React from 'react';
-import { AlertTriangle, Bot, Loader2 } from 'lucide-react';
-import { act, cell, fr } from '@/engine/build';
+import {
+  AlertTriangle, BarChart3, Bot, CalendarDays, CheckCircle2, CircleDashed, Database as DatabaseIcon, FileText, Layers, ListChecks, Loader2, Lock, Server, Table2, User, XCircle,
+} from 'lucide-react';
+import { FactsPanel, Split } from '@/components/common/panels';
+import { act, fr } from '@/engine/build';
 import { ScreenView } from '@/engine/ScreenView';
-import type { Row, ScreenModel, Section } from '@/engine/types';
+import type { CardItem, DsStatus, ScreenModel, Section } from '@/engine/types';
 import { Button } from '@/components/ui/button';
 import { PG_FEATURE_MISSING, type PgDataset, type PgMapping, type PgQueries, type PgRecordDoc, type PgRecords, type PgSource } from '@/api/platformPg';
 import { exampleId, mappingRows, mappingSummary } from './pgMapping';
@@ -18,7 +21,7 @@ import { srcP } from './logic';
 import { datasetOfTab } from './pgActions';
 import { pgPreviewStore, pgTestStore, type PreviewState } from './pgLive';
 import {
-  cellText, countsText, EXPORT_STATUS_LABEL, exportStatus, fmtCount, fmtRowsEstimate, lastRunText, nextRunText, pgOfSource, pgRunId, presetName, previewFiles, scheduleLabel, SSL_HINT, testSummary, triggerLabel,
+  cellText, countsText, EXPORT_STATUS_LABEL, exportStatus, fmtCount, fmtRowsEstimate, lastRunText, nextRunText, pgOfSource, pgRunId, presetName, previewFiles, scheduleLabel, SSL_HINT, triggerLabel,
 } from './pgView';
 import type { PgCtx, useIngest } from './useIngest';
 
@@ -339,75 +342,94 @@ export function AgentCtaCard({ c, cta }: { c: Ctx; cta: NonNullable<ReturnType<t
 }
 
 // ------------------------------------------------------------------ page
-function connectionSection(c: Ctx, s: PgSource, st: Source['st']): Section {
-  const A = c.pg.a;
+/** Connection (left) and the tables the user can read (right). */
+function connectionSection(s: PgSource, st: Source['st'], tests: ReturnType<typeof pgTestStore.get>): Section {
   const t = s.last_test;
+  const r = tests[s.id];
+  const now = Date.now();
   return {
-    form: true,
-    title: 'Connection settings',
-    sacts: c.canData ? [act('Test connection', () => A.testSource(s.id)), act('Edit', () => A.editSource(s.id)), act('Delete', () => A.deleteSource(s.id))] : [],
-    rows: [
-      fr('Name', s.name),
-      fr('Type', 'PostgreSQL'),
-      fr('Host', s.host),
-      fr('Port', s.port),
-      fr('Database', s.database),
-      fr('User name', s.username),
-      fr('Password', s.password_set ? 'Stored by the platform' : 'Not set', '', [], { lock: 'Never displayed' }),
-      fr('SSL mode', s.sslmode, SSL_HINT[s.sslmode] ?? ''),
-      {
-        ...fr('Last test', ''),
-        cells: [
-          cell('Last test'),
-          t ? cell(t.ok ? 'OK' : 'Failed', { sub: `${t.message}${t.at ? ` · ${rel(t.at, Date.now())}` : ''}`, p: t.ok ? ['approved', 'OK'] : ['rejected', 'Failed'] }) : cell('Not tested', { sub: 'Run Test connection', p: srcP(st) }),
-        ],
-      },
-      fr('Created', rel(s.created_at, Date.now()), s.updated_at !== s.created_at ? `Changed ${rel(s.updated_at, Date.now())}` : ''),
-    ],
+    custom: (
+      <Split>
+        <FactsPanel
+          title="Connection"
+          facts={[
+            {
+              icon: t ? (t.ok ? CheckCircle2 : XCircle) : CircleDashed,
+              tone: t ? (t.ok ? 'var(--success)' : 'var(--danger)') : 'var(--neutral-500)',
+              label: 'Last test',
+              value: t ? (t.ok ? 'Connected' : 'Failed') : srcP(st)[1],
+              sub: t ? `${t.message}${t.at ? ` · ${rel(t.at, now)}` : ''}` : 'Run Test connection',
+            },
+            { icon: Server, tone: 'var(--info)', label: 'Server', value: `${s.host}:${s.port}`, mono: true },
+            { icon: DatabaseIcon, label: 'Database', value: s.database, mono: true },
+            { icon: User, tone: 'var(--neutral-500)', label: 'User', value: s.username, mono: true, sub: s.password_set ? 'Password stored by the platform, never displayed' : 'No password set' },
+            { icon: Lock, tone: 'var(--neutral-500)', label: 'SSL mode', value: s.sslmode, sub: SSL_HINT[s.sslmode] },
+            { icon: CalendarDays, tone: 'var(--neutral-500)', label: 'Created', value: rel(s.created_at, now), sub: s.updated_at !== s.created_at ? `Changed ${rel(s.updated_at, now)}` : undefined },
+          ]}
+        />
+        <section className="card flex flex-col">
+          <div className="flex items-center gap-2 px-5 pb-2 pt-5">
+            <h3 className="m-0 text-[15px] font-semibold text-ink-strong">Tables it can read</h3>
+            {r?.ok && <span className="rounded-full bg-surface-sunken px-2 text-[12px] tabular-nums text-ink-muted">{r.tables.length}</span>}
+          </div>
+          {!r ? (
+            <div className="px-5 pb-6 pt-2 text-[13px] text-ink-muted">Run Test connection to list them.</div>
+          ) : !r.ok ? (
+            <div className="px-5 pb-6 pt-2 text-[13px] text-danger-fg">The last test failed: {r.message}</div>
+          ) : !r.tables.length ? (
+            <div className="px-5 pb-6 pt-2 text-[13px] text-ink-muted">The user cannot read any table.</div>
+          ) : (
+            <ul className="m-0 max-h-[340px] list-none overflow-auto p-0">
+              {r.tables.map((x) => (
+                <li key={`${x.schema}.${x.name}`} className="flex items-center gap-3 border-t border-line-subtle px-5 py-2.5">
+                  <Table2 size={15} className="flex-none text-ink-muted" />
+                  <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-strong">
+                    <span className="text-ink-muted">{x.schema}.</span>
+                    {x.name}
+                  </span>
+                  <span className="flex-none text-[12px] tabular-nums text-ink-muted">{fmtRowsEstimate(x.rows_estimate)} rows</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {r?.ok && <div className="mt-auto border-t border-line-subtle px-5 py-2.5 text-[11.5px] text-ink-muted">From the test {rel(new Date(r.at).toISOString(), now)} · row counts are estimates</div>}
+        </section>
+      </Split>
+    ),
   };
 }
 
-function tablesSection(srcId: string, tests: ReturnType<typeof pgTestStore.get>): Section {
-  const r = tests[srcId];
-  return {
-    title: 'Tables',
-    badge: r?.ok ? String(r.tables.length) : undefined,
-    note: r ? (r.ok ? `From the connection test ${rel(new Date(r.at).toISOString(), Date.now())} · ${testSummary(r)}. Row counts are the database’s estimates.` : `The last test failed: ${r.message}`) : '',
-    cols: ['Schema', 'Table', 'Rows (estimate)'],
-    empty: r ? 'The user cannot read any table.' : 'Run Test connection to list the tables this user can read.',
-    rows: (r?.ok ? r.tables : []).map((x): Row => ({ key: `t:${x.schema}.${x.name}`, cells: [cell(x.schema, { m: true }), cell(x.name, { m: true }), cell(fmtRowsEstimate(x.rows_estimate))] })),
-  };
-}
+const exportTone = (st: string): DsStatus => (exportStatus(st) === 'Succeeded' ? 'approved' : exportStatus(st) === 'Failed' ? 'rejected' : 'submitted');
 
-function datasetsSection(c: Ctx, s: PgSource, datasets: PgDataset[], selId: string | null): Section {
+/** The datasets exported from this database, as cards. */
+function datasetsSection(c: Ctx, datasets: PgDataset[], selId: string | null): Section {
   const A = c.pg.a;
   const now = Date.now();
   return {
     title: 'Datasets',
     badge: String(datasets.length),
-    note: 'Each dataset exports into its own KAP collection: three indicator files (registry, observations, narratives), or one searchable document per record.',
-    sacts: c.canData ? [act('New dataset', () => A.addDataset(s.id), 'primary')] : [],
-    cols: ['Dataset', 'Mapping', 'Target collection', 'Schedule', 'Last run'],
-    mode: 'inline',
-    empty: 'No datasets yet. Create one to export indicators from this database to KAP.',
-    rows: datasets.map(
-      (x): Row => ({
+    empty: 'No datasets yet. Create one to export data from this database to KAP.',
+    cards: datasets.map((x): CardItem => {
+      const rec = x.preset === 'records';
+      const table = x.preset === 'mapped' ? x.mapping?.table : rec ? x.records?.table : undefined;
+      return {
         key: `ds:${x.id}`,
-        cells: [
-          cell(x.name, { m: true, sub: x.id === selId ? 'Open below' : undefined }),
-          cell(presetName(x.preset), { sub: x.preset === 'scai_indicators' ? (x.published_only ? 'Published indicators only' : 'All indicators') : x.preset === 'mapped' ? (x.mapping ? `Table ${x.mapping.table}` : 'One table') : x.preset === 'records' ? (x.records ? `Table ${x.records.table}` : 'One table') : 'Three SQL queries' }),
-          cell(x.collection_name, { sub: `${x.preset === 'records' ? 'Documents · ' : ''}${x.kap?.provisioned_at ? 'Created in KAP' : 'Created at the first run'}` }),
-          cell(scheduleLabel(x.schedule_minutes), { sub: x.schedule_minutes ? nextRunText(x.next_run_at, now) : undefined }),
-          x.last_run ? cell('', { p: [exportStatus(x.last_run.status) === 'Succeeded' ? 'approved' : exportStatus(x.last_run.status) === 'Failed' ? 'rejected' : 'submitted', lastRunText(x, now)] }) : cell('Never run'),
+        title: x.name,
+        sub: x.id === selId ? 'Open below' : table ? `From table ${table}` : x.preset === 'scai_indicators' ? (x.published_only ? 'Published indicators only' : 'All indicators') : 'Three SQL queries',
+        tag: presetName(x.preset),
+        icon: rec ? FileText : BarChart3,
+        accent: rec ? 'var(--info)' : 'var(--success)',
+        figures: [
+          { k: 'Schedule', v: scheduleLabel(x.schedule_minutes) },
+          { k: 'Last run', v: x.last_run ? (x.last_run.finished_at ? rel(x.last_run.finished_at, now) : 'Running') : 'Never' },
         ],
-        acts: [
-          act('Open', () => A.openDataset(x.id)),
-          ...(c.canRun ? [act('Run now', () => A.runDataset(x.id))] : []),
-          ...(c.canData ? [act('Edit', () => A.editDataset(x.id)), act('Delete', () => A.deleteDataset(x.id))] : []),
-        ],
+        chips: [x.collection_name],
+        facts: x.schedule_minutes ? [{ k: 'Next run', v: nextRunText(x.next_run_at, now) }] : [],
+        status: x.last_run ? [exportTone(x.last_run.status), EXPORT_STATUS_LABEL[x.last_run.status] ?? x.last_run.status] : ['draft', 'Not run yet'],
+        acts: c.canRun ? [act('Run now', () => A.runDataset(x.id), 'primary')] : [],
         onClick: () => A.openDataset(x.id),
-      }),
-    ),
+      };
+    }),
   };
 }
 
@@ -479,22 +501,31 @@ function datasetSections(c: Ctx, s: PgSource, x: PgDataset, preview: PreviewStat
     {
       title: 'Export runs',
       badge: String(runs.length),
-      cols: ['Run', 'Status', 'Trigger', 'Started', records ? 'Documents' : 'Rows exported'],
-      mode: 'inline',
-      empty: 'No export runs yet.',
-      rows: runs.map(
-        (r): Row => ({
-          key: `x:${r.id}`,
-          cells: [
-            cell(pgRunId(r.id), { m: true }),
-            cell('', { p: [r.status === 'succeeded' ? 'approved' : r.status === 'failed' ? 'rejected' : 'submitted', EXPORT_STATUS_LABEL[r.status] ?? r.status] }),
-            cell(triggerLabel(r.trigger)),
-            cell(rel(r.created_at, now)),
-            cell(countsText(r.counts), { sub: r.error ?? undefined }),
-          ],
-          acts: [act('Open', () => c.go.run(pgRunId(r.id)))],
-          onClick: () => c.go.run(pgRunId(r.id)),
-        }),
+      custom: !runs.length ? (
+        <div className="card px-5 py-8 text-center text-[13px] text-ink-muted">No export runs yet.</div>
+      ) : (
+        <ul className="card m-0 list-none p-0">
+          {runs.map((r, i) => {
+            const st = exportStatus(r.status);
+            return (
+              <li key={r.id}>
+                <button type="button" onClick={() => c.go.run(pgRunId(r.id))} className={`flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-surface-hover ${i ? 'border-t border-line-subtle' : ''}`}>
+                  {st === 'Succeeded' ? <CheckCircle2 size={16} className="flex-none text-success" /> : st === 'Failed' ? <XCircle size={16} className="flex-none text-danger-fg" /> : <CircleDashed size={16} className="flex-none text-info" />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13.5px] font-semibold text-ink-strong">
+                      {countsText(r.counts)} <span className="font-normal text-ink-muted">{records ? 'documents' : 'exported'}</span>
+                    </span>
+                    <span className="ellipsis block text-[12px] text-ink-muted">
+                      {EXPORT_STATUS_LABEL[r.status] ?? r.status} · {triggerLabel(r.trigger)} · <span className="font-mono">{pgRunId(r.id)}</span>
+                    </span>
+                    {r.error && <span className="ellipsis block text-[12px] text-danger-fg">{r.error}</span>}
+                  </span>
+                  <span className="flex-none text-[12px] text-ink-muted">{rel(r.created_at, now)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       ),
     },
   ];
@@ -504,11 +535,28 @@ export function pgSourceModel(c: Ctx, s: Source, src: PgSource, tab: string | un
   const datasets = (c.pg.state?.datasets ?? []).filter((d) => d.source_id === src.id);
   const dsId = datasetOfTab(tab);
   const sel = dsId ? datasets.find((d) => d.id === dsId) ?? null : null;
-  const sections: Section[] = [connectionSection(c, src, s.st), tablesSection(src.id, tests), datasetsSection(c, src, datasets, sel?.id ?? null)];
+  const A = c.pg.a;
+  const exports = (c.pg.state?.exports ?? []).filter((r) => datasets.some((d) => d.id === r.dataset_id));
+  const failed = exports.filter((r) => exportStatus(r.status) === 'Failed').length;
+  const r = tests[src.id];
+  const sections: Section[] = [connectionSection(src, s.st, tests), datasetsSection(c, datasets, sel?.id ?? null)];
   if (dsId && !sel) sections.push({ callout: 'This dataset no longer exists. It may have been deleted.' });
   if (sel) sections.push(...datasetSections(c, src, sel, previews[sel.id]));
   return {
-    head: { title: s.id, status: srcP(s.st), sub: `PostgreSQL · ${src.host}:${src.port} / ${src.database}`, acts: [act('Back to data sources', c.go.sources)] },
+    head: {
+      title: s.id,
+      icon: DatabaseIcon,
+      status: srcP(s.st),
+      sub: `PostgreSQL · ${src.host}:${src.port} / ${src.database}`,
+      acts: c.canData ? [act('Test connection', () => A.testSource(src.id)), act('Edit', () => A.editSource(src.id)), act('Delete', () => A.deleteSource(src.id), 'ghost')] : [],
+      add: c.canData ? act('New dataset', () => A.addDataset(src.id), 'primary') : undefined,
+      stats: [
+        { k: 'Datasets', v: String(datasets.length), c: 'var(--brand)', icon: Layers },
+        { k: 'Readable tables', v: r?.ok ? String(r.tables.length) : '—', c: 'var(--info)', icon: Table2 },
+        { k: 'Exports', v: String(exports.length), c: 'var(--success)', icon: ListChecks },
+        { k: 'Failed exports', v: String(failed), c: failed ? 'var(--danger)' : 'var(--neutral-500)', icon: XCircle },
+      ],
+    },
     sections,
   };
 }

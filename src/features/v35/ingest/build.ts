@@ -5,10 +5,12 @@
  * permissions and callbacks in; model out.
  */
 import * as React from 'react';
-import { Cable, CheckCircle2, CircleDashed, Database, FileText, MapPin, XCircle } from 'lucide-react';
+import { Cable, CheckCircle2, CircleDashed, Clock, Database, FileText, Globe, HardDrive, History, KeyRound, Layers, ListChecks, MapPin, Settings2, ShieldCheck, Workflow, XCircle } from 'lucide-react';
+import { countByDay, DayBars } from '@/features/v35/platform/LiveDashboard';
+import { LiveRunsTable } from './LiveRunView';
 import { FactsPanel, LinkList, Split, StepChain, type PanelFact } from '@/components/common/panels';
 import { act, cell, fr } from '@/engine/build';
-import type { Action, Filters, PageHead, Row, ScreenModel, Section } from '@/engine/types';
+import type { Action, DsStatus, Filters, PageHead, Row, ScreenModel, Section } from '@/engine/types';
 import type { IngestTenant, Pipeline, Run, Source } from '@/v35/data/ingest';
 import {
   blockedBy, IMPL, IMPL_SUB, ihLoc, isDb, isFile, kindOf, nodeLabel, onP, outOf, pipeDgm, pipeOf, runsOf, SRC_TYPES, srcName, srcOf, srcP,
@@ -153,6 +155,7 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
   const K = kapOfSource(s);
   const head: PageHead = {
     title: s.id,
+    ...(c.live ? { icon: K?.type === 's3' ? Cable : HardDrive, sub: `${s.type} · ${ihLoc(s)}` } : {}),
     status: K ? srcP(s.st) : implP(s),
     // KAP does not list what a data source sees: no Browse tab for KAP sources
     tabs: K ? SOURCE_TABS.filter((t) => t.value !== 'browse') : SOURCE_TABS,
@@ -219,7 +222,21 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
         callout: undefined,
       },
     ];
-  if (tab === 'conn')
+  if (tab === 'conn' && c.live && K)
+    sections = [
+      {
+        sacts: SA.slice(0, 1),
+        custom: React.createElement(FactsPanel, {
+          title: 'Connection settings',
+          facts: [
+            ...Object.entries(s.cfg).map(([k, val]): PanelFact => ({ icon: k === 'bucket' ? Database : k === 'endpoint' ? Globe : Settings2, tone: 'var(--info)', label: CFG_LABEL[k] ?? k, value: val || '—', mono: !!val })),
+            { icon: ShieldCheck, tone: 'var(--neutral-500)', label: 'Authentication', value: s.auth || '—' },
+            { icon: KeyRound, tone: 'var(--neutral-500)', label: 'Credentials', value: s.cred || '—', sub: 'Stored in the secret store, never displayed' },
+          ],
+        }),
+      },
+    ];
+  else if (tab === 'conn')
     sections = [
       {
         form: true,
@@ -245,7 +262,18 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
         rows: (s.st === 'Connected' ? s.browse : []).map((b): Row => ({ key: `b:${b[0]}`, cells: [cell(b[0], { m: true }), cell(b[1]), cell(b[2])] })),
       },
     ];
-  if (tab === 'pipes')
+  if (tab === 'pipes' && c.live && K)
+    sections = [
+      {
+        custom: React.createElement(LinkList, {
+          title: 'Pipelines that process its files',
+          icon: Workflow,
+          empty: 'No pipeline uses this data source. Create a collection from it to process its files.',
+          items: used.map((p) => ({ key: p.id, name: p.id, sub: [outOf(c.H, p.v), (p.v.colls ?? []).length ? `for ${(p.v.colls ?? []).join(', ')}` : ''].filter(Boolean).join(' · '), pill: onP(p.on), open: () => c.go.pipe(p.id) })),
+        }),
+      },
+    ];
+  else if (tab === 'pipes')
     sections = [
       {
         sacts: c.canData && s.st === 'Connected' ? [act('Create pipeline from this source', () => c.a.addPipe(s))] : [],
@@ -263,7 +291,9 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
       },
     ];
   if (tab === 'activity')
-    sections = [{ cols: ['When', 'Who', 'Event'], empty: 'No activity yet.', rows: s.act.map((a, i): Row => ({ key: `a:${i}`, cells: [cell(a[0]), cell(a[1], { m: true }), cell(a[2])] })) }];
+    sections = c.live
+      ? [{ custom: React.createElement(StepChain, { steps: s.act.map((a) => ({ title: a[2], detail: `${a[0]} · ${a[1]}` })), empty: 'No activity yet.', numbered: false }) }]
+      : [{ cols: ['When', 'Who', 'Event'], empty: 'No activity yet.', rows: s.act.map((a, i): Row => ({ key: `a:${i}`, cells: [cell(a[0]), cell(a[1], { m: true }), cell(a[2])] })) }];
   return { head, sections };
 }
 
@@ -367,7 +397,29 @@ export function pipeScreen(c: IngestCtx, id: string, tab0: string | undefined, s
   const tab = PIPE_TABS.some((x) => x.value === tab0) ? tab0! : 'overview';
   const K = kapOfPipe(p);
   // KAP reports no pipeline dependencies: the tab would only say so
-  const head: PageHead = { title: p.id, status: inKap(p) ? undefined : implP(p), tabs: inKap(p) ? PIPE_TABS.filter((t) => t.value !== 'deps') : PIPE_TABS, tab, setTab };
+  const runs0 = runsOf(H, p.id);
+  const r7 = runs0.filter((r) => ageDays(r.start) <= 7);
+  const bad7 = r7.filter((r) => r.st === 'Failed' || r.st === 'Partially succeeded').length;
+  const live = !!(c.live && K);
+  const head: PageHead = {
+    title: p.id,
+    status: inKap(p) ? (live ? (p.on ? ['approved', 'Active'] : ['draft', 'Deleted']) : undefined) : implP(p),
+    tabs: inKap(p) ? PIPE_TABS.filter((t) => t.value !== 'deps') : PIPE_TABS,
+    tab,
+    setTab,
+    ...(live
+      ? {
+          icon: Workflow,
+          sub: p.desc || undefined,
+          stats: [
+            { k: 'Runs · 7 days', v: String(r7.length), c: 'var(--brand)', icon: ListChecks },
+            { k: 'Failed · 7 days', v: String(bad7), c: bad7 ? 'var(--danger)' : 'var(--neutral-500)', icon: XCircle },
+            { k: 'Last run', v: runs0[0] ? runs0[0].start : 'Never', c: 'var(--info)', icon: Clock, sub: runs0[0]?.st },
+            { k: 'Steps', v: String((p.v.sSteps ?? []).length + (p.v.uSteps ?? []).length), c: 'var(--success)', icon: Layers },
+          ],
+        }
+      : {}),
+  };
   const v = p.v;
   const kind = kindOf(H, v);
   const ra = runActs(c, p);
@@ -406,7 +458,35 @@ export function pipeScreen(c: IngestCtx, id: string, tab0: string | undefined, s
   });
   const srcOpen = v.src !== 'manual' ? [act('Open', () => c.go.source(v.src))] : [];
   let sections: Section[] = [];
-  if (tab === 'overview')
+  if (tab === 'overview' && live)
+    sections = [
+      flow(),
+      {
+        sacts: PA,
+        custom: React.createElement(
+          Split,
+          null,
+          React.createElement(FactsPanel, {
+            title: 'Setup',
+            facts: [
+              { icon: Cable, tone: 'var(--info)', label: 'Data sources', value: K!.conns.join(', ') || 'None yet', mono: !!K!.conns.length, sub: K!.conns.length ? undefined : 'A collection links a pipeline to its data sources', acts: K!.conns.length ? [{ l: 'Open', f: () => c.go.source(K!.conns[0]), v: 'ghost' }] : undefined },
+              { icon: FileText, label: 'Input', value: `${kind} files`, sub: incL },
+              { icon: Database, tone: 'var(--success)', label: 'Publishes to', value: outOf(H, v) + (v.dsName ? ` · ${v.dsName}` : ''), sub: kind !== 'Unstructured' ? `Mode: ${v.mode}${v.keys ? ` · keys ${v.keys}` : ''}` : 'A new file version for each changed object' },
+              { icon: Layers, tone: 'var(--success)', label: 'Collections', value: (v.colls || []).join(', ') || 'None', mono: !!(v.colls || []).length, acts: (v.colls || []).length ? [{ l: 'Open', f: () => c.go.collection(v.colls![0]), v: 'ghost' }] : undefined },
+              { icon: Clock, tone: 'var(--neutral-500)', label: 'Runs', value: 'When a data source scan finds new files, or by hand', sub: p.on ? undefined : 'Deleted in KAP' },
+            ] satisfies PanelFact[],
+          }),
+          React.createElement(LinkList, {
+            title: 'Recent runs',
+            icon: ListChecks,
+            tone: 'var(--info)',
+            empty: 'No runs yet.',
+            items: runs0.slice(0, 6).map((r) => ({ key: r.id, name: kapOfRun(r)?.collection || r.id, sub: `${r.trig} · ${r.inN} → ${r.outN}${r.errN ? ` · ${r.errN} errors` : ''}`, pill: [stP(r.st), r.st] as [DsStatus, string], side: r.start, open: () => c.go.run(r.id) })),
+          }),
+        ),
+      },
+    ];
+  else if (tab === 'overview')
     sections = [
       flow(),
       {
@@ -428,7 +508,18 @@ export function pipeScreen(c: IngestCtx, id: string, tab0: string | undefined, s
     const stepRows = (path: string, steps: string[] | undefined) => (steps || []).map((s0, i): Row => ({ key: `${path}${i}`, cells: [cell(String(i + 1)), cell(path), cell(s0), cell(stageCfg(s0, v))] }));
     sections = [
       flow(),
-      { form: true, title: 'Input', sacts: c.canData && (!K || p.on) ? [act('Edit pipeline', () => c.a.editPipe(p))] : [], rows: [fr('Source type', ty), fr('Selection', inputL), fr('Incremental strategy', incL, incLim)] },
+      live
+        ? {
+            sacts: c.canData && p.on ? [act('Edit pipeline', () => c.a.editPipe(p))] : [],
+            custom: React.createElement(FactsPanel, {
+              title: 'Input',
+              facts: [
+                { icon: Cable, tone: 'var(--info)', label: 'Files from', value: inputL },
+                { icon: History, tone: 'var(--neutral-500)', label: 'Changed files', value: incL, sub: incLim },
+              ],
+            }),
+          }
+        : { form: true, title: 'Input', sacts: c.canData && (!K || p.on) ? [act('Edit pipeline', () => c.a.editPipe(p))] : [], rows: [fr('Source type', ty), fr('Selection', inputL), fr('Incremental strategy', incL, incLim)] },
       c.live && K
         ? {
             title: 'Processing steps',
@@ -449,14 +540,36 @@ export function pipeScreen(c: IngestCtx, id: string, tab0: string | undefined, s
               ...stepRows('Documents', kind === 'Structured' ? [] : v.uSteps),
             ],
           },
-      {
-        form: true,
-        title: 'Output and execution',
-        rows: [fr('Publishes to', outOf(H, v)), fr('Dataset', v.dsName || '—', kind !== 'Unstructured' ? v.mode : ''), fr('Collections', (v.colls || []).join(', ') || 'None (optional)'), fr('Run', trigOf(v), K ? 'Schedules and event triggers are not available in KAP' : v.trig === 'Event' ? 'Needs bucket notifications' : '')],
-      },
+      live
+        ? {
+            custom: React.createElement(FactsPanel, {
+              title: 'Output',
+              facts: [
+                { icon: Database, tone: 'var(--success)', label: 'Publishes to', value: outOf(H, v) + (v.dsName ? ` · ${v.dsName}` : ''), sub: kind !== 'Unstructured' ? v.mode : undefined },
+                { icon: Layers, tone: 'var(--success)', label: 'Collections', value: (v.colls || []).join(', ') || 'None', mono: !!(v.colls || []).length },
+              ],
+            }),
+          }
+        : {
+            form: true,
+            title: 'Output and execution',
+            rows: [fr('Publishes to', outOf(H, v)), fr('Dataset', v.dsName || '—', kind !== 'Unstructured' ? v.mode : ''), fr('Collections', (v.colls || []).join(', ') || 'None (optional)'), fr('Run', trigOf(v), K ? 'Schedules and event triggers are not available in KAP' : v.trig === 'Event' ? 'Needs bucket notifications' : '')],
+          },
     ];
   }
-  if (tab === 'runs')
+  if (tab === 'runs' && live) {
+    const at = (r: Run) => (kapOfRun(r)?.createdAt ? Date.parse(kapOfRun(r)!.createdAt!) : null);
+    const state = (r: Run) => (r.st === 'Succeeded' ? 'ok' : r.st === 'Failed' || r.st === 'Partially succeeded' ? 'bad' : 'other') as 'ok' | 'bad' | 'other';
+    sections = [
+      { title: 'Runs per day', custom: React.createElement('div', { className: 'card pt-4' }, React.createElement(DayBars, { days: countByDay(runs0, at, state, 14), labels: ['Succeeded', 'Failed', 'Running or cancelled'] })) },
+      {
+        title: 'Runs',
+        badge: String(runs0.length),
+        sacts: ra.acts,
+        custom: React.createElement(LiveRunsTable, { runs: runs0, srcOf: (r: Run) => srcOfRun(H, r), go: c.go, canCancel: (r: Run) => canCancel(c, r), cancel: (r: Run) => c.a.cancelRun?.(r), empty: 'No runs yet.' }),
+      },
+    ];
+  } else if (tab === 'runs')
     sections = [
       {
         sacts: ra.acts,

@@ -339,6 +339,9 @@ describe('builders on live records', () => {
     expect(labels(pipeScreen(c, 'docs_pipeline', 'overview', noop, null, noop).sections[1].sacts)).toEqual(['Edit pipeline', 'Run now', 'Delete', 'View runs']);
     expect(labels(pipeScreen(c, 'indicator_pipeline', 'overview', noop, null, noop).sections[1].sacts)).toEqual(['Restore', 'View runs']);
     expect(kapOfPipe(H.pipelines[0])!.conns).toEqual(['sbx_docs']);
+    const runsTab = pipeScreen(c, 'docs_pipeline', 'runs', noop, null, noop);
+    expect(runsTab.sections.map((s) => s.title)).toEqual(['Runs per day', 'Runs']);
+    expect(runsTab.head.stats!.map((s) => s.k)).toEqual(['Runs · 7 days', 'Failed · 7 days', 'Last run', 'Steps']);
   });
 
   it('runs can be cancelled while active and run again when finished', () => {

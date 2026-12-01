@@ -141,14 +141,14 @@ export function ChecksList({ items, icons }: { items: CheckItem[]; icons: Record
 }
 
 /** Processing steps in order, as numbered cards joined by a line. */
-export function StepChain({ steps }: { steps: { title: string; detail?: string; tag?: string }[] }) {
-  if (!steps.length) return <div className="card px-5 py-8 text-center text-[13px] text-ink-muted">No steps.</div>;
+export function StepChain({ steps, empty = 'No steps.', numbered = true }: { steps: { title: string; detail?: string; tag?: string }[]; empty?: string; numbered?: boolean }) {
+  if (!steps.length) return <div className="card px-5 py-8 text-center text-[13px] text-ink-muted">{empty}</div>;
   return (
     <ol className="card m-0 list-none p-5">
       {steps.map((s, i) => (
         <li key={i} className="relative flex gap-3.5 pb-4 last:pb-0">
           {i < steps.length - 1 && <span aria-hidden className="absolute left-[13px] top-8 h-[calc(100%-24px)] w-px bg-line" />}
-          <span className="relative z-[1] grid h-7 w-7 flex-none place-items-center rounded-full bg-brand-tint text-[12.5px] font-semibold text-brand">{i + 1}</span>
+          <span className="relative z-[1] grid h-7 w-7 flex-none place-items-center rounded-full bg-brand-tint text-[12.5px] font-semibold text-brand">{numbered ? i + 1 : <span className="h-2 w-2 rounded-full bg-brand" />}</span>
           <div className="min-w-0 flex-1 pt-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[14px] font-semibold text-ink-strong">{s.title}</span>
