@@ -5,7 +5,7 @@
  */
 import * as React from 'react';
 import {
-  AlertTriangle, BarChart3, Bot, CalendarDays, CheckCircle2, CircleDashed, Database as DatabaseIcon, FileText, Layers, ListChecks, Loader2, Lock, Server, Table2, User, XCircle,
+  AlertTriangle, BarChart3, Bot, CalendarDays, CheckCircle2, CircleDashed, Database as DatabaseIcon, Clock, FileText, Layers, ListChecks, Lock, Server, Table2, User, XCircle,
 } from 'lucide-react';
 import { FactsPanel, Split } from '@/components/common/panels';
 import { act, fr } from '@/engine/build';
@@ -59,7 +59,7 @@ function PreviewPanel({ ds, st, canRun, onPreview, onRun }: { ds: PgDataset; st:
   if (st.loading)
     return (
       <div className="card flex items-center gap-2 px-4 py-5 text-[13px] text-ink-muted">
-        <Loader2 size={16} className="animate-spin" /> Reading {ds.name} from the database…
+        <Clock size={16} className="text-ink-subtle" /> Reading {ds.name} from the database…
       </div>
     );
   if (st.error)
@@ -261,7 +261,7 @@ function RecordsPreviewPanel({ ds, st, canRun, onPreview, onRun }: { ds: PgDatas
   if (st.loading)
     return (
       <div className="card flex items-center gap-2 px-4 py-5 text-[13px] text-ink-muted">
-        <Loader2 size={16} className="animate-spin" /> Reading {ds.records?.table ?? ds.name} and writing sample documents…
+        <Clock size={16} className="text-ink-subtle" /> Reading {ds.records?.table ?? ds.name} and writing sample documents…
       </div>
     );
   if (st.error)

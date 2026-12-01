@@ -4,7 +4,7 @@
  * (pure) over the records `liveIngest.ts` reads.
  */
 import * as React from 'react';
-import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Circle, CircleDashed, Clock, FileText, Info, Loader2, MinusCircle, XCircle } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Circle, CircleDashed, Clock, FileText, Info, MinusCircle, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { clickable } from '@/lib/a11y';
 import type { Section } from '@/engine/types';
@@ -46,19 +46,22 @@ export function StatusBadge({ st }: { st: RunStatus }) {
 
 const STEP_ICON: Record<StepState, { icon: React.ElementType; cls: string; label: string }> = {
   done: { icon: CheckCircle2, cls: 'text-success', label: 'Done' },
-  current: { icon: Loader2, cls: 'text-info animate-spin', label: 'In progress' },
+  current: { icon: CircleDashed, cls: 'text-info', label: 'In progress' },
   failed: { icon: XCircle, cls: 'text-danger', label: 'Failed' },
   pending: { icon: Circle, cls: 'text-ink-subtle', label: 'Not reached yet' },
   skipped: { icon: MinusCircle, cls: 'text-ink-subtle', label: 'Skipped' },
 };
 
-/** Progress bar: determinate, or a moving stripe while the total is unknown. */
+/** Progress bar: determinate, or still diagonal stripes while the total is unknown (no animation). */
 export function ProgressBar({ percent, indeterminate, tone = 'info', thin }: { percent: number | null; indeterminate?: boolean; tone?: 'info' | 'ok' | 'bad' | 'warn'; thin?: boolean }) {
   const bg = tone === 'ok' ? 'bg-success' : tone === 'bad' ? 'bg-danger' : tone === 'warn' ? 'bg-warning' : 'bg-info';
   return (
     <div className={cn('relative w-full overflow-hidden rounded-full bg-surface-sunken', thin ? 'h-1.5' : 'h-2.5')} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={indeterminate ? undefined : (percent ?? 0)}>
       {indeterminate ? (
-        <div className={cn('absolute inset-y-0 w-1/3 animate-pulse rounded-full', bg)} style={{ left: '33%' }} />
+        <div
+          className="absolute inset-0 rounded-full opacity-40"
+          style={{ background: `repeating-linear-gradient(135deg, var(--${tone === 'ok' ? 'success' : tone === 'bad' ? 'danger' : tone === 'warn' ? 'warning' : 'info'}) 0 6px, transparent 6px 12px)` }}
+        />
       ) : (
         <div className={cn('h-full rounded-full transition-[width] duration-500', bg)} style={{ width: `${Math.max(0, Math.min(100, percent ?? 0))}%` }} />
       )}
@@ -275,11 +278,11 @@ function WhatNext({ D, srcs }: { D: LiveRunData; srcs: { name: string; interval:
         {after.map(row)}
         {later === undefined || later === null ? (
           <li className="flex items-center gap-2 text-[13.5px] text-ink-muted">
-            <Loader2 size={16} className="animate-spin" /> Checking for later runs…
+            <Clock size={16} className="text-ink-subtle" /> Checking for later runs…
           </li>
         ) : !fs.some((f) => f.job.connector_id && !isEmptyScan(f.job, D.ours(f.job.id))) ? (
           <li className="flex items-center gap-2 text-[13.5px] text-ink-muted">
-            <Loader2 size={16} className="animate-spin text-info" /> Waiting for the next scan of {scanNames}…
+            <Clock size={16} className="text-info" /> Waiting for the next scan of {scanNames}…
           </li>
         ) : null}
       </ul>
@@ -299,7 +302,7 @@ function EmptyScansRow({ jobs, name }: { jobs: KapJob[]; name: string }) {
 function FollowRow({ f, D }: { f: FollowUp; D: LiveRunData }) {
   return (
     <li className="flex flex-wrap items-center gap-2 text-[13.5px]">
-      {f.active ? <Loader2 size={16} className="animate-spin text-info" /> : f.outcome === 'found nothing new' ? <MinusCircle size={16} className="text-ink-subtle" /> : <CheckCircle2 size={16} className={f.job.state === 'failed' ? 'text-danger' : 'text-success'} />}
+      {f.active ? <CircleDashed size={16} className="text-info" /> : f.outcome === 'found nothing new' ? <MinusCircle size={16} className="text-ink-subtle" /> : <CheckCircle2 size={16} className={f.job.state === 'failed' ? 'text-danger' : 'text-success'} />}
       <span className="text-ink-strong">
         {f.label} {f.outcome}
       </span>
@@ -318,7 +321,7 @@ export function LiveRunItems({ D }: { D: LiveRunData }) {
   if (D.files === undefined)
     return (
       <div className="card flex items-center gap-2 p-6 text-ink-muted">
-        <Loader2 size={16} className="animate-spin" /> Reading the files of {coll || 'the collection'} from KAP…
+        <Clock size={16} className="text-ink-subtle" /> Reading the files of {coll || 'the collection'} from KAP…
       </div>
     );
   if (D.files === null) return <div className="card p-6 text-ink-muted">KAP could not list the files of {coll || 'the collection'}. Open the collection in Business Data Hub to see them.</div>;
@@ -355,7 +358,7 @@ export function LiveRunItems({ D }: { D: LiveRunData }) {
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5">
                   <span className={cn('inline-flex items-center gap-1.5', it.tone === 'ok' ? 'text-success-fg' : it.tone === 'bad' ? 'text-danger-fg' : 'text-info')}>
-                    {it.tone === 'ok' ? <CheckCircle2 size={14} /> : it.tone === 'bad' ? <XCircle size={14} /> : <Loader2 size={14} className="animate-spin" />}
+                    {it.tone === 'ok' ? <CheckCircle2 size={14} /> : it.tone === 'bad' ? <XCircle size={14} /> : <CircleDashed size={14} />}
                     {it.result}
                   </span>
                 </td>
