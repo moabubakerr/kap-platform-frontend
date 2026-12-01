@@ -64,7 +64,7 @@ export function resultPill(r: Pick<EvalResult, 'status' | 'passed'>): [DsStatus,
     case 'pending':
       return ['draft', 'Waiting'];
     case 'submitted':
-      return ['submitted', 'Agent working'];
+      return ['submitted', 'In progress'];
     case 'answered':
       return ['submitted', 'Scoring'];
     case 'error':

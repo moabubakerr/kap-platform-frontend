@@ -5,7 +5,7 @@
  */
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Circle, CircleSlash, Loader2, Send, XCircle } from 'lucide-react';
+import { CheckCircle2, Circle, CircleDashed, CircleSlash, Loader2, Send, XCircle } from 'lucide-react';
 import { getWfRun, startWfRun, type WfRunRec } from '@/api/platformWf';
 import { Button } from '@/components/ui/button';
 import { DsPill } from '@/engine/ScreenView';
@@ -15,7 +15,7 @@ import { stP } from './logic';
 import type { Workflow } from './types';
 import { isActiveWfRun, runSt } from './wfLive';
 
-const STEP_ICON = { done: CheckCircle2, failed: XCircle, running: Loader2, waiting: Loader2, pending: Circle, skipped: CircleSlash } as const;
+const STEP_ICON = { done: CheckCircle2, failed: XCircle, running: CircleDashed, waiting: CircleDashed, pending: Circle, skipped: CircleSlash } as const;
 
 export function WfTryPanel({ w, tid, who, canRun, openRun, addCase }: { w: Workflow; tid: string; who: string; canRun: boolean; openRun: (id: string) => void; addCase?: (q: string, answer: string | null) => void }) {
   const versions = w.vers.filter((v) => v.st === 'Draft' || v.st === 'Published');
@@ -110,7 +110,7 @@ export function WfTryPanel({ w, tid, who, canRun, openRun, addCase }: { w: Workf
             </div>
             {!r || active ? (
               <div className="flex items-center gap-2 rounded-lg bg-surface-sunken px-3 py-3 text-[13px] text-ink-muted">
-                <Loader2 size={14} className="animate-spin" /> Working through the steps…
+                Working through the steps…
               </div>
             ) : r.status === 'failed' ? (
               <div className="rounded-lg border-l-[3px] border-danger-fg bg-danger-bg px-3 py-3 text-[13.5px] text-danger-fg">{friendlyError(r.error ?? 'The run failed.').split('\nDetails:')[0]}</div>
@@ -126,7 +126,7 @@ export function WfTryPanel({ w, tid, who, canRun, openRun, addCase }: { w: Workf
               const Icon = STEP_ICON[s.status] ?? Circle;
               return (
                 <div key={s.node_id} className="flex items-center gap-2 text-[13px]">
-                  <Icon size={15} className={cn('flex-none', s.status === 'done' ? 'text-success' : s.status === 'failed' ? 'text-danger-fg' : s.status === 'running' || s.status === 'waiting' ? 'animate-spin text-brand' : 'text-ink-subtle')} />
+                  <Icon size={15} className={cn('flex-none', s.status === 'done' ? 'text-success' : s.status === 'failed' ? 'text-danger-fg' : s.status === 'running' || s.status === 'waiting' ? 'text-brand' : 'text-ink-subtle')} />
                   <span className="ellipsis text-ink-strong">{s.label}</span>
                 </div>
               );
