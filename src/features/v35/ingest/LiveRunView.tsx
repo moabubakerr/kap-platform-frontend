@@ -4,7 +4,7 @@
  * (pure) over the records `liveIngest.ts` reads.
  */
 import * as React from 'react';
-import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Circle, Clock, FileText, Info, Loader2, MinusCircle, XCircle } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, ChevronRight, Circle, CircleDashed, Clock, FileText, Info, Loader2, MinusCircle, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { clickable } from '@/lib/a11y';
 import type { Section } from '@/engine/types';
@@ -20,7 +20,7 @@ import {
 // ------------------------------------------------------------------ small parts
 const STATUS_ICON: Record<RunStatus, { icon: React.ElementType; cls: string; spin?: boolean }> = {
   Queued: { icon: Clock, cls: 'text-ink-muted' },
-  Running: { icon: Loader2, cls: 'text-info', spin: true },
+  Running: { icon: CircleDashed, cls: 'text-info', spin: false },
   Succeeded: { icon: CheckCircle2, cls: 'text-success' },
   'Partially succeeded': { icon: AlertTriangle, cls: 'text-warning' },
   Failed: { icon: XCircle, cls: 'text-danger' },
@@ -435,70 +435,63 @@ export function liveRunsSection(p: LiveRunsTableProps): Section {
   return { custom: <LiveRunsTable {...p} /> };
 }
 
+/** Runs as a list: status mark, what ran (pipeline · collection), from where, progress or files, when and how long. */
 export function LiveRunsTable({ runs, srcOf, go, canCancel, cancel, empty }: LiveRunsTableProps) {
+  if (!runs.length) return <div className="card px-5 py-10 text-center text-[13px] text-ink-muted">{empty}</div>;
   return (
-    <div className="card overflow-auto">
-      <table className="w-full min-w-[920px] border-collapse text-[13px]">
-        <thead>
-          <tr className="bg-surface-sunken text-left text-xs text-ink-muted">
-            {['Status', 'Run', 'Pipeline · collection', 'Data source', 'Started', 'Duration', 'Files', ''].map((h, i) => (
-              <th key={i} className="whitespace-nowrap px-3 py-[9px] font-semibold">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((r) => {
-            const K = kapOfRun(r);
-            const pg = pgOfRun(r);
-            return (
-              <tr key={r.id} {...clickable(() => go.run(r.id))} className="cursor-pointer border-t border-line-subtle align-top hover:bg-surface-hover">
-                <td className="whitespace-nowrap px-3 py-2.5">
-                  <span className="inline-flex items-center gap-1.5 text-ink-strong">
-                    <RunStatusIcon st={r.st} />
-                    {r.st}
-                  </span>
-                </td>
-                <td className="px-3 py-2.5">
-                  <div className="font-mono font-semibold text-ink-strong">{r.id}</div>
-                  <div className="text-[12px] text-ink-muted">{r.trig}</div>
-                </td>
-                <td className="px-3 py-2.5">
-                  <div className="text-ink-strong">{r.pipe}</div>
-                  {K && <div className="text-[12px] text-ink-muted">{K.collection}</div>}
-                  {pg && <div className="text-[12px] text-ink-muted">{pg.collection ? `→ ${pg.collection}` : 'PostgreSQL → KAP'}</div>}
-                </td>
-                <td className="px-3 py-2.5 text-ink-body">{srcOf(r) || '—'}</td>
-                <td className="whitespace-nowrap px-3 py-2.5">
-                  <div className="text-ink-body">{r.start}</div>
-                  {(K || pg) && <div className="font-mono text-[12px] text-ink-muted">{hhmm(K?.createdAt ?? pg?.createdAt)}</div>}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-ink-body">{r.dur.replace(' (running)', '')}</td>
-                <td className="px-3 py-2.5">
-                  <RunProgressCell r={r} />
-                </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                  {canCancel(r) && (
-                    <button
-                      type="button"
-                      className="mr-3 font-medium text-brand hover:underline"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        cancel(r);
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  )}
-                  <ChevronRight size={15} className="inline text-ink-muted" />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {!runs.length && <div className="p-7 text-center text-ink-muted">{empty}</div>}
-    </div>
+    <ul className="card m-0 list-none p-0">
+      {runs.map((r, i) => {
+        const K = kapOfRun(r);
+        const pg = pgOfRun(r);
+        const what = K ? K.collection : pg ? pg.collection || 'PostgreSQL → KAP' : '';
+        const bad = r.st === 'Failed' || r.st === 'Partially succeeded';
+        return (
+          <li key={r.id}>
+            <div
+              {...clickable(() => go.run(r.id))}
+              className={cn('group grid cursor-pointer items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors hover:bg-surface-hover', i > 0 && 'border-t border-line-subtle')}
+              style={{ gridTemplateColumns: 'auto minmax(0,1fr) minmax(150px,200px) auto auto' }}
+            >
+              <span className="flex-none">
+                <RunStatusIcon st={r.st} />
+              </span>
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="ellipsis text-[14px] font-semibold text-ink-strong">{what || r.pipe}</span>
+                  <span className={cn('text-[12px] font-medium', bad ? 'text-danger-fg' : r.st === 'Succeeded' ? 'text-success-fg' : 'text-ink-muted')}>{r.st}</span>
+                </span>
+                <span className="ellipsis block text-[12px] text-ink-muted">
+                  {[what ? r.pipe : '', srcOf(r), r.trig].filter(Boolean).join(' · ')} · <span className="font-mono">{r.id}</span>
+                </span>
+                {K?.error && <span className="ellipsis block text-[12px] text-danger-fg">{K.error.message}</span>}
+              </span>
+              <RunProgressCell r={r} />
+              <span className="flex flex-col items-end text-[12px] text-ink-muted">
+                <span className="text-ink-body">{r.start}</span>
+                <span className="tabular-nums">
+                  {hhmm(K?.createdAt ?? pg?.createdAt)}
+                  {r.dur && r.dur !== '—' ? ` · ${r.dur.replace(' (running)', '')}` : ''}
+                </span>
+              </span>
+              <span className="flex items-center gap-2">
+                {canCancel(r) && (
+                  <button
+                    type="button"
+                    className="rounded-md border border-line px-2.5 py-1 text-[12px] font-medium text-ink-strong hover:border-danger hover:text-danger-fg"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cancel(r);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+                <ChevronRight size={15} className="text-ink-subtle group-hover:text-ink-strong" />
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

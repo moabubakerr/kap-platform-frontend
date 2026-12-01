@@ -57,19 +57,48 @@ const Panel = ({ title, to, link, children, className }: { title: string; to?: s
 
 const Empty = ({ children }: { children: React.ReactNode }) => <div className="px-5 pb-6 pt-3 text-[13px] text-ink-muted">{children}</div>;
 
-/** Questions per day, answered and failed stacked; hover a bar for its numbers. */
-function DayBars({ days }: { days: { label: string; full: string; ok: number; bad: number; other: number }[] }) {
+export interface DayCount {
+  label: string;
+  full: string;
+  ok: number;
+  bad: number;
+  other: number;
+}
+
+/** The last `n` days (oldest first) with the items counted by state; `at` gives an item's time, or null to skip it. */
+export function countByDay<T>(items: T[], at: (x: T) => number | null, state: (x: T) => 'ok' | 'bad' | 'other', n = 7, now = Date.now()): DayCount[] {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  return Array.from({ length: n }, (_, i) => {
+    const d0 = start.getTime() - (n - 1 - i) * DAY;
+    const xs = items.filter((x) => {
+      const t = at(x);
+      return t != null && t >= d0 && t < d0 + DAY;
+    });
+    const dt = new Date(d0);
+    return {
+      label: i === n - 1 ? 'Today' : dt.toLocaleDateString('en-GB', n > 7 ? { day: 'numeric', month: 'short' } : { weekday: 'short' }),
+      full: dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }),
+      ok: xs.filter((x) => state(x) === 'ok').length,
+      bad: xs.filter((x) => state(x) === 'bad').length,
+      other: xs.filter((x) => state(x) === 'other').length,
+    };
+  });
+}
+
+/** Items per day, ok and failed stacked; hover a bar for its numbers. */
+export function DayBars({ days, labels = ['Answered', 'Failed', 'Other'] }: { days: DayCount[]; labels?: [string, string, string] }) {
   const [hover, setHover] = React.useState<number | null>(null);
   const max = Math.max(1, ...days.map((d) => d.ok + d.bad + d.other));
   const H = 150;
   return (
     <div className="flex flex-col gap-3 px-5 pb-4">
       <div className="flex items-center gap-4 text-[12px] text-ink-muted">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--success)' }} />Answered</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--danger)' }} />Failed</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--neutral-300, #cfc8ca)' }} />Other</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--success)' }} />{labels[0]}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--danger)' }} />{labels[1]}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--neutral-300, #cfc8ca)' }} />{labels[2]}</span>
       </div>
-      <div className="relative flex items-end gap-3 border-b border-line-subtle" style={{ height: H }} role="img" aria-label={days.map((d) => `${d.full}: ${d.ok} answered, ${d.bad} failed`).join('; ')}>
+      <div className="relative flex items-end gap-3 border-b border-line-subtle" style={{ height: H }} role="img" aria-label={days.map((d) => `${d.full}: ${d.ok} ${labels[0].toLowerCase()}, ${d.bad} ${labels[1].toLowerCase()}`).join('; ')}>
         {/* recessive grid */}
         {[0.5, 1].map((g) => (
           <span key={g} aria-hidden className="absolute inset-x-0 border-t border-dashed border-line-subtle" style={{ bottom: H * g }} />
@@ -88,7 +117,7 @@ function DayBars({ days }: { days: { label: string; full: string; ok: number; ba
               {hover === i && (
                 <span className="pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-md border border-line-subtle bg-surface px-2.5 py-1.5 text-[12px] text-ink-body shadow-menu">
                   <b className="block text-ink-strong">{d.full}</b>
-                  {d.ok} answered · {d.bad} failed{d.other ? ` · ${d.other} other` : ''}
+                  {d.ok} {labels[0].toLowerCase()} · {d.bad} {labels[1].toLowerCase()}{d.other ? ` · ${d.other} ${labels[2].toLowerCase()}` : ''}
                 </span>
               )}
             </div>
@@ -127,20 +156,7 @@ export function LiveTenantDashboard({ name, desc, tenantId }: { name: string; de
   const n = (q: { isLoading: boolean; isError: boolean }, v: string) => (q.isLoading ? '…' : q.isError ? '—' : v);
 
   // questions per day, oldest first
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d0 = start.getTime() - (6 - i) * DAY;
-    const js = week.filter((j) => Date.parse(j.created_at) >= d0 && Date.parse(j.created_at) < d0 + DAY);
-    const dt = new Date(d0);
-    return {
-      label: i === 6 ? 'Today' : dt.toLocaleDateString('en-GB', { weekday: 'short' }),
-      full: dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }),
-      ok: js.filter((j) => j.status === 'succeeded').length,
-      bad: js.filter((j) => j.status === 'failed').length,
-      other: js.filter((j) => j.status !== 'succeeded' && j.status !== 'failed').length,
-    };
-  });
+  const days = countByDay(week, (j) => Date.parse(j.created_at), (j) => (j.status === 'succeeded' ? 'ok' : j.status === 'failed' ? 'bad' : 'other'), 7, now);
 
   // the busiest agents this week
   const byAgent = new Map<string, PlatformJob[]>();

@@ -3,6 +3,7 @@ import { useCrumbs } from '@/app/shell/crumbs';
 import { ScreenView } from '@/engine/ScreenView';
 import { LiveBanner } from '@/v35/live';
 import { sourcesScreen, type ListFilters } from './build';
+import { liveSourcesScreen } from './liveLists';
 import { PgBanner } from './PgSourceView';
 import { useIngest } from './useIngest';
 
@@ -15,7 +16,7 @@ export default function SourcesPage() {
     <>
       <LiveBanner live={c.liveState} what="data sources (KAP connectors)" />
       <PgBanner pg={c.pg} quiet />
-      <ScreenView model={sourcesScreen(c, f, setF)} />
+      <ScreenView model={c.live ? liveSourcesScreen(c, f, setF) : sourcesScreen(c, f, setF)} />
     </>
   );
 }

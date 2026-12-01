@@ -4,6 +4,9 @@
  * (iSources, iSource, iPipes, iPipe, iRuns, iRun). Pure: data, filters,
  * permissions and callbacks in; model out.
  */
+import * as React from 'react';
+import { Cable, CheckCircle2, CircleDashed, Database, FileText, MapPin, XCircle } from 'lucide-react';
+import { FactsPanel, LinkList, Split, StepChain, type PanelFact } from '@/components/common/panels';
 import { act, cell, fr } from '@/engine/build';
 import type { Action, Filters, PageHead, Row, ScreenModel, Section } from '@/engine/types';
 import type { IngestTenant, Pipeline, Run, Source } from '@/v35/data/ingest';
@@ -164,7 +167,43 @@ export function sourceScreen(c: IngestCtx, id: string, tab0: string | undefined,
     ? [act('Edit', () => c.a.editSource(s)), act('Test connection', () => c.a.testSource(s)), act(K ? (s.st === 'Disabled' ? 'Reactivate' : 'Deactivate') : s.st === 'Disabled' ? 'Enable' : 'Disable', () => c.a.toggleSource(s))]
     : [];
   let sections: Section[] = [];
-  if (tab === 'overview')
+  if (tab === 'overview' && c.live && K) {
+    const colls = [...new Set(used.flatMap((p) => p.v.colls ?? []))];
+    sections = [
+      {
+        sacts: SA,
+        custom: React.createElement(
+          Split,
+          null,
+          React.createElement(FactsPanel, {
+            title: 'Connection',
+            facts: [
+              {
+                icon: s.st === 'Connected' ? CheckCircle2 : s.st === 'Failed' ? XCircle : CircleDashed,
+                tone: s.st === 'Connected' ? 'var(--success)' : s.st === 'Failed' ? 'var(--danger)' : 'var(--neutral-500)',
+                label: 'Status',
+                value: srcP(s.st)[1],
+                sub: s.err || `Last check ${s.chk}`,
+              },
+              { icon: Cable, label: 'Type', value: s.type },
+              { icon: MapPin, tone: 'var(--info)', label: 'Location', value: ihLoc(s), mono: true },
+              ...(s.desc ? [{ icon: FileText, tone: 'var(--neutral-500)', label: 'Description', value: s.desc }] : []),
+            ] satisfies PanelFact[],
+          }),
+          React.createElement(LinkList, {
+            title: 'Used by',
+            icon: Database,
+            tone: 'var(--success)',
+            empty: K.type === 's3' ? 'No collection uses this data source yet. Create one to process its files.' : 'Nothing uses this data source.',
+            items: [
+              ...colls.map((cid) => ({ key: `c:${cid}`, name: cid, sub: 'Collection', open: () => c.go.collection(cid) })),
+              ...used.map((p) => ({ key: `p:${p.id}`, name: p.id, sub: 'Pipeline', pill: onP(p.on), open: () => c.go.pipe(p.id) })),
+            ],
+          }),
+        ),
+      },
+    ];
+  } else if (tab === 'overview')
     sections = [
       {
         form: true,
@@ -390,16 +429,26 @@ export function pipeScreen(c: IngestCtx, id: string, tab0: string | undefined, s
     sections = [
       flow(),
       { form: true, title: 'Input', sacts: c.canData && (!K || p.on) ? [act('Edit pipeline', () => c.a.editPipe(p))] : [], rows: [fr('Source type', ty), fr('Selection', inputL), fr('Incremental strategy', incL, incLim)] },
-      {
-        title: 'Processing steps',
-        note: K ? `KAP ${K.kind} pipeline: stages run in this order.` : '',
-        cols: ['#', 'Path', 'Step', 'Settings'],
-        rows: [
-          ...(v.zip === 'Yes' ? [{ key: 'zip', cells: [cell('0'), cell('Input'), cell('Archive extraction'), cell('Extract, then apply the file pattern')] }] : []),
-          ...stepRows('Structured', kind === 'Unstructured' ? [] : v.sSteps),
-          ...stepRows('Documents', kind === 'Structured' ? [] : v.uSteps),
-        ],
-      },
+      c.live && K
+        ? {
+            title: 'Processing steps',
+            custom: React.createElement(StepChain, {
+              steps: [
+                ...(kind === 'Unstructured' ? [] : v.sSteps ?? []).map((s0) => ({ title: s0, detail: stageCfg(s0, v) || undefined, tag: kind === 'Structured' ? undefined : 'Structured' })),
+                ...(kind === 'Structured' ? [] : v.uSteps ?? []).map((s0) => ({ title: s0, detail: stageCfg(s0, v) || undefined, tag: kind === 'Unstructured' ? undefined : 'Documents' })),
+              ],
+            }),
+          }
+        : {
+            title: 'Processing steps',
+            note: K ? `KAP ${K.kind} pipeline: stages run in this order.` : '',
+            cols: ['#', 'Path', 'Step', 'Settings'],
+            rows: [
+              ...(v.zip === 'Yes' ? [{ key: 'zip', cells: [cell('0'), cell('Input'), cell('Archive extraction'), cell('Extract, then apply the file pattern')] }] : []),
+              ...stepRows('Structured', kind === 'Unstructured' ? [] : v.sSteps),
+              ...stepRows('Documents', kind === 'Structured' ? [] : v.uSteps),
+            ],
+          },
       {
         form: true,
         title: 'Output and execution',

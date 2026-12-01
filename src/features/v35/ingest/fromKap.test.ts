@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { IngestTenant } from '@/v35/data/ingest';
 import { pipeScreen, runScreen, runsScreen, sourceScreen, sourcesScreen, type IngestCtx } from './build';
+import { livePipesScreen, liveSourcesScreen } from './liveLists';
 import {
   connectorValues, isSess, KEYS_REF, unsupportedExts, kapOfPipe, NEW_KEYS, pipelineValues, rel, runId, runStatus, span, toIngestTenant, toKapConnectorCreate, toKapConnectorPatch, toKapPipelineCreate, toKapPipelinePatch,
   toKapPipelineRestore, toKapRun, toPipeline, toRun, toSource, validateConnector, validatePipeline,
@@ -321,6 +322,16 @@ describe('builders on live records', () => {
     const f = sourceScreen(ctx(), 'local_fs', 'overview', noop);
     expect(labels(f.sections[0].sacts)).toEqual([]);
     expect(f.sections[0].callout).toBeUndefined();
+  });
+
+  it('shows live sources and pipelines as cards with figures', () => {
+    const s = liveSourcesScreen(ctx(), {}, noop);
+    expect(s.head.stats!.map((x) => x.k)).toEqual(['Data sources', 'Connected', 'Failing checks', 'Disabled']);
+    expect(s.sections[0].cards!.map((x) => x.title)).toEqual(sourcesScreen(ctx(), {}, noop).sections[0].rows!.map((r) => r.key.slice(2)));
+    const p = livePipesScreen(ctx(), {}, noop);
+    const doc = p.sections[0].cards!.find((x) => x.title === 'docs_pipeline')!;
+    expect(doc.tag).toBe('Documents');
+    expect(labels(doc.acts)).toEqual(['Run now']);
   });
 
   it('pipeline actions say what KAP does', () => {
