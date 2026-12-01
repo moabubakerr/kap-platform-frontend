@@ -26,7 +26,9 @@ import type { DiagramSpec } from './types';
 /** Error box: plain-language message, announced to screen readers, scrolled into view. */
 function ErrorBox({ err }: { err: string }) {
   const ref = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => ref.current?.scrollIntoView({ block: 'nearest' }), [err]);
+  React.useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest' });
+  }, [err]);
   return (
     <div ref={ref} role="alert" className="whitespace-pre-line rounded-sm bg-danger-bg px-3 py-2.5 text-[13px] text-danger-fg">
       {friendlyError(err)}

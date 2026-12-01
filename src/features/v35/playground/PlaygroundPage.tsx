@@ -8,7 +8,8 @@ import * as React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { friendlyError } from '@/lib/friendlyError';
 import { useQuery } from '@tanstack/react-query';
-import { FlaskConical, Play, RotateCcw } from 'lucide-react';
+import { Bot, Clock, Copy, FlaskConical, MessageSquarePlus, RotateCcw, Send, Sparkles, User, Wrench } from 'lucide-react';
+import { toast } from 'sonner';
 import { useBase, useScope } from '@/app/shell/AppShell';
 import { useAddToTestSet } from '@/features/v35/evals/addToSet';
 import { useCrumbs } from '@/app/shell/crumbs';
@@ -32,6 +33,64 @@ const EXAMPLES = [
 ];
 
 const TERMINAL = new Set(['succeeded', 'failed', 'cancelled']);
+
+/**
+ * An answer's text with the light formatting models write: **bold**, `code`,
+ * bullet and numbered lists, paragraphs. Built as elements (never as HTML).
+ */
+function Formatted({ text }: { text: string }) {
+  const inline = (s: string, key: string) =>
+    s.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((p, i) =>
+      p.startsWith('**') && p.endsWith('**') ? (
+        <strong key={key + i}>{p.slice(2, -2)}</strong>
+      ) : p.startsWith('`') && p.endsWith('`') ? (
+        <code key={key + i} className="rounded bg-surface-sunken px-1 font-mono text-[12.5px]">
+          {p.slice(1, -1)}
+        </code>
+      ) : (
+        <React.Fragment key={key + i}>{p}</React.Fragment>
+      ),
+    );
+  const blocks: React.ReactNode[] = [];
+  let list: { ordered: boolean; items: string[] } | null = null;
+  const flush = () => {
+    if (!list) return;
+    const L = list;
+    blocks.push(
+      L.ordered ? (
+        <ol key={'b' + blocks.length} className="ml-5 list-decimal space-y-1">{L.items.map((t, i) => <li key={i}>{inline(t, 'o' + i)}</li>)}</ol>
+      ) : (
+        <ul key={'b' + blocks.length} className="ml-5 list-disc space-y-1">{L.items.map((t, i) => <li key={i}>{inline(t, 'u' + i)}</li>)}</ul>
+      ),
+    );
+    list = null;
+  };
+  for (const line of text.split('\n')) {
+    const b = /^\s*[-*•]\s+(.*)$/.exec(line);
+    const n = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (b || n) {
+      const ordered = !!n;
+      if (!list || list.ordered !== ordered) {
+        flush();
+        list = { ordered, items: [] };
+      }
+      list.items.push((b ?? n)![1]);
+      continue;
+    }
+    flush();
+    if (!line.trim()) continue;
+    const h = /^#{1,4}\s+(.*)$/.exec(line);
+    blocks.push(h ? <div key={'b' + blocks.length} className="font-semibold text-ink-strong">{inline(h[1], 'h')}</div> : <p key={'b' + blocks.length}>{inline(line, 'p' + blocks.length)}</p>);
+  }
+  flush();
+  return <div className="flex flex-col gap-2 text-[14px] leading-relaxed text-ink-strong [&_p]:m-0">{blocks}</div>;
+}
+
+const Avatar = ({ who }: { who: 'user' | 'agent' }) => (
+  <span className={cn('grid h-8 w-8 flex-none place-items-center rounded-full', who === 'user' ? 'bg-surface-sunken text-ink-muted' : 'bg-brand text-white')}>
+    {who === 'user' ? <User size={15} /> : <Bot size={15} />}
+  </span>
+);
 
 /** Browser storage may be blocked (private windows): the playground works without it. */
 const store = {
@@ -94,7 +153,9 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
   const [error, setError] = React.useState<string | null>(null);
   const [runs, setRuns] = React.useState<RunRef[]>(() => store.read<RunRef[]>(sessionStorage, `${lastKey}:runs`) ?? []);
   const [current, setCurrent] = React.useState<string | null>(() => runs[0]?.jobId ?? null);
-  React.useEffect(() => store.write(sessionStorage, `${lastKey}:runs`, runs), [runs, lastKey]);
+  React.useEffect(() => {
+    store.write(sessionStorage, `${lastKey}:runs`, runs);
+  }, [runs, lastKey]);
 
   const list = agents.data?.items ?? [];
   const agent: PlatformAgentSummary | undefined = list.find((a) => a.id === agentId) ?? list[0];
@@ -119,11 +180,13 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
   const isWorkflow = agent?.type === 'workflow';
   const mayRun = agent ? access.can('agent:execute', 'agent', agent.name) : false;
 
-  async function run() {
+  /** Send the message box, or `again` (Ask again on an earlier question). */
+  async function run(again?: string) {
     if (!agent) return;
     setError(null);
     const body: { user_prompt?: string; payload?: unknown } = {};
-    if (prompt.trim()) body.user_prompt = prompt.trim();
+    const text = (again ?? prompt).trim();
+    if (text) body.user_prompt = text;
     if (payload.trim()) {
       try {
         body.payload = JSON.parse(payload);
@@ -139,9 +202,9 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
     setSubmitting(true);
     try {
       const job = await submitJob(tenantId, agent.id, body);
-      setRuns((r) => [{ jobId: job.id, agent: agent.name, prompt: body.user_prompt ?? JSON.stringify(body.payload), at: Date.now() }, ...r].slice(0, 10));
+      setRuns((r) => [{ jobId: job.id, agent: agent.name, prompt: body.user_prompt ?? JSON.stringify(body.payload), at: Date.now() }, ...r].slice(0, 20));
       setCurrent(job.id);
-      setPrompt('');
+      if (again === undefined) setPrompt('');
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -152,40 +215,54 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
   // the conversation with the chosen agent, oldest first
   const thread = runs.filter((r) => !agent || r.agent === agent.name).slice().reverse();
   const endRef = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => endRef.current?.scrollIntoView({ block: 'end' }), [thread.length]);
+  React.useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' });
+  }, [thread.length]);
   const open = (id: string, t?: string) => nav(`${base}/monitoring/runs/${id}${t ? `/${t}` : ''}`);
+  const newConversation = () => {
+    if (!agent) return;
+    setRuns((r) => r.filter((x) => x.agent !== agent.name));
+    setCurrent(null);
+  };
 
   return (
-    <div className="flex max-w-[1440px] flex-col gap-4 px-8 pb-8 pt-3">
+    <div className="flex max-w-[1440px] flex-col gap-4 px-8 pb-6 pt-3">
       {/* ---------------- agent */}
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="h1 mr-2">Playground</h1>
-        {agents.isLoading ? (
-          <Skeleton className="h-9 w-64" />
-        ) : agents.isError ? (
-          <div className="text-[13px] text-danger-fg">{friendlyError(errorMessage(agents.error)).split('\nDetails:')[0]}</div>
-        ) : (
-          <label className="flex items-center gap-2 text-[13px] text-ink-muted">
-            Agent
-            <select value={agent?.id ?? ''} onChange={(e) => choose(e.target.value)} className="h-9 min-w-[240px] rounded-card border border-line bg-surface px-2.5 text-[13.5px] font-medium text-ink-strong">
+      <div className="card flex flex-wrap items-center gap-3 px-4 py-3">
+        <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-brand text-white">
+          <Bot size={19} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {agents.isLoading ? (
+            <Skeleton className="h-8 w-64" />
+          ) : agents.isError ? (
+            <div className="text-[13px] text-danger-fg">{friendlyError(errorMessage(agents.error)).split('\nDetails:')[0]}</div>
+          ) : (
+            <select aria-label="Agent" value={agent?.id ?? ''} onChange={(e) => choose(e.target.value)} className="h-8 w-fit min-w-[240px] max-w-full cursor-pointer rounded-md border border-transparent bg-transparent px-1 text-[16px] font-semibold text-ink-strong hover:border-line focus:border-brand focus:shadow-focus focus:outline-none">
               {list.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
               ))}
             </select>
-          </label>
-        )}
-        {agent && (
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[12px]">
-            <span className="rounded-sm bg-surface-sunken px-1.5 py-0.5 text-ink-muted">{TYPE_SHORT[agent.type] ?? agent.type}</span>
-            {agent.collections.map((c0) => (
-              <span key={c0} className="rounded-[10px] bg-brand-tint px-2 py-0.5 font-medium text-brand">
-                {c0}
-              </span>
-            ))}
-            <span className="text-ink-muted">· {agent.allowed_tools.length} tools</span>
-          </div>
+          )}
+          {agent && (
+            <div className="flex flex-wrap items-center gap-1.5 px-1 text-[12px]">
+              <span className="text-ink-muted">{TYPE_SHORT[agent.type] ?? agent.type}</span>
+              {agent.collections.map((c0) => (
+                <span key={c0} className="rounded-full bg-brand-tint px-2 py-0.5 font-medium text-brand">
+                  {c0}
+                </span>
+              ))}
+              <span className="text-ink-muted">· {agent.allowed_tools.length} tools · {agent.model_ref}</span>
+            </div>
+          )}
+        </div>
+        {thread.length > 0 && (
+          <Button size="sm" variant="quiet" onClick={newConversation}>
+            <MessageSquarePlus size={14} />
+            New conversation
+          </Button>
         )}
         {agent && (
           <Button size="sm" variant="quiet" onClick={() => nav(`${base}/agents/${encodeURIComponent(agent.name)}`)}>
@@ -194,21 +271,21 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
         )}
       </div>
 
-      <div className="grid items-start gap-4" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(320px, 440px)' }}>
+      <div className="grid items-start gap-4" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(320px, 420px)' }}>
         {/* ---------------- conversation */}
-        <div className="card flex min-h-[560px] flex-col">
-          <div className="flex max-h-[62vh] flex-1 flex-col gap-4 overflow-auto p-5">
+        <div className="card flex h-[calc(100vh-230px)] min-h-[520px] flex-col overflow-hidden">
+          <div className="flex flex-1 flex-col gap-5 overflow-auto bg-[var(--surface-page)] px-5 py-5">
             {!thread.length && (
-              <div className="m-auto flex max-w-md flex-col items-center gap-3 py-10 text-center">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-brand-tint text-brand">
-                  <FlaskConical size={20} />
+              <div className="m-auto flex max-w-lg flex-col items-center gap-3 py-8 text-center">
+                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-tint text-brand">
+                  <Sparkles size={22} />
                 </span>
-                <div className="text-[15px] font-semibold text-ink-strong">Ask {agent?.name ?? 'an agent'} a question</div>
-                <div className="text-[13px] text-ink-muted">The answer appears here; how the agent got it appears on the right.</div>
+                <div className="text-[17px] font-semibold text-ink-strong">Ask {agent?.name ?? 'an agent'} anything</div>
+                <div className="text-[13px] text-ink-muted">Every answer comes with the steps behind it.</div>
                 {!isWorkflow && examples.length > 0 && (
-                  <div className="mt-1 flex flex-col gap-1.5">
+                  <div className="mt-2 grid w-full gap-2">
                     {examples.map((x) => (
-                      <button key={x} type="button" onClick={() => setPrompt(x)} className="rounded-card border border-line px-3 py-1.5 text-left text-[12.5px] text-ink-body hover:border-brand hover:text-brand">
+                      <button key={x} type="button" onClick={() => setPrompt(x)} className="rounded-lg border border-line bg-surface px-3.5 py-2.5 text-left text-[13px] text-ink-body shadow-sm transition-colors hover:border-brand hover:text-brand">
                         {x}
                       </button>
                     ))}
@@ -223,22 +300,23 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
                 selected={r.jobId === current}
                 onSelect={() => setCurrent(r.jobId)}
                 onOpen={(t) => open(r.jobId, t)}
+                onAgain={mayRun ? () => void run(r.prompt) : undefined}
                 onAddCase={(q, a) => void addCase({ question: q, answer: a, source: 'playground' })}
               />
             ))}
             <div ref={endRef} />
           </div>
           {/* composer */}
-          <div className="flex flex-col gap-2 border-t border-line-subtle p-3">
+          <div className="flex flex-col gap-2 border-t border-line-subtle bg-surface p-3">
             {error && (
-              <div role="alert" className="whitespace-pre-line rounded-card bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">
+              <div role="alert" className="whitespace-pre-line rounded-md border-l-[3px] border-danger-fg bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">
                 {friendlyError(error)}
               </div>
             )}
             {isWorkflow && (
-              <textarea value={payload} onChange={(e) => setPayload(e.target.value)} rows={3} placeholder='Input (JSON), e.g. {"question": "…"}' className="resize-y rounded-card border border-line bg-surface px-3 py-2 font-mono text-[12.5px] outline-none focus-visible:shadow-focus" />
+              <textarea value={payload} onChange={(e) => setPayload(e.target.value)} rows={3} placeholder='Input (JSON), e.g. {"question": "…"}' className="resize-y rounded-md border border-line bg-surface px-3 py-2 font-mono text-[12.5px] outline-none focus:border-brand focus:shadow-focus" />
             )}
-            <div className="flex items-end gap-2">
+            <div className={cn('flex items-end gap-2 rounded-xl border bg-surface px-2 py-1.5 transition-colors', mayRun ? 'border-line focus-within:border-brand focus-within:shadow-focus' : 'border-line bg-surface-sunken')}>
               <textarea
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
@@ -248,16 +326,17 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
                     if (mayRun && !submitting) void run();
                   }
                 }}
-                rows={2}
-                placeholder={mayRun ? 'Ask a question… (Enter to send, Shift+Enter for a new line)' : `Your account may not run ${agent?.name ?? 'this agent'}.`}
+                rows={1}
+                placeholder={mayRun ? `Message ${agent?.name ?? 'the agent'}…` : `Your account may not run ${agent?.name ?? 'this agent'}.`}
                 disabled={!mayRun}
-                className="min-h-[44px] flex-1 resize-y rounded-card border border-line bg-surface px-3 py-2.5 text-[14px] leading-relaxed outline-none focus-visible:shadow-focus disabled:bg-surface-sunken"
+                className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-[14px] leading-relaxed outline-none disabled:cursor-not-allowed"
+                style={{ fieldSizing: 'content' } as React.CSSProperties}
               />
-              <Button size="md" className="h-[44px]" onClick={() => void run()} disabled={!agent || submitting || !mayRun}>
-                <Play size={15} />
-                {submitting ? 'Sending…' : 'Send'}
+              <Button size="icon" className="h-9 w-9 rounded-lg" aria-label="Send" title="Send (Enter)" onClick={() => void run()} disabled={!agent || submitting || !mayRun || (!prompt.trim() && !payload.trim())}>
+                {submitting ? <RotateCcw size={15} className="animate-spin" /> : <Send size={15} />}
               </Button>
             </div>
+            <div className="px-1 text-[11.5px] text-ink-subtle">Enter to send · Shift+Enter for a new line</div>
           </div>
         </div>
 
@@ -266,7 +345,13 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
           {current ? (
             <TracePanel key={current} jobId={current} onOpen={(t) => open(current, t)} />
           ) : (
-            <div className="card p-5 text-[13px] text-ink-muted">How the agent answered (its steps, the tools it called and what they returned) appears here.</div>
+            <div className="card flex flex-col items-center gap-2 p-6 text-center">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-sunken text-ink-muted">
+                <Wrench size={17} />
+              </span>
+              <div className="text-[13.5px] font-semibold text-ink-strong">How it answered</div>
+              <div className="text-[12.5px] text-ink-muted">Send a question to see the agent’s steps and the tools it used.</div>
+            </div>
           )}
         </div>
       </div>
@@ -291,54 +376,89 @@ function useRun(jobId: string) {
 }
 
 /** One question and its answer, chat style. */
-function Exchange({ r, selected, onSelect, onOpen, onAddCase }: { r: RunRef; selected: boolean; onSelect: () => void; onOpen: (tab?: string) => void; onAddCase: (question: string, answer: string | null) => void }) {
+function Exchange({ r, selected, onSelect, onOpen, onAgain, onAddCase }: { r: RunRef; selected: boolean; onSelect: () => void; onOpen: (tab?: string) => void; onAgain?: () => void; onAddCase: (question: string, answer: string | null) => void }) {
   const q = useRun(r.jobId);
   const d = q.data;
   const done = !!d && TERMINAL.has(d.job.status);
   const t = d ? toTrace(d) : null;
+  const stop = (f: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    f();
+  };
+  const tool = 'inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-medium text-ink-muted hover:bg-surface-hover hover:text-ink-strong';
   return (
-    <div className="flex flex-col gap-2">
-      <div className="ml-auto max-w-[80%] whitespace-pre-wrap rounded-[14px] rounded-br-[4px] bg-brand px-3.5 py-2 text-[14px] text-white">{r.prompt}</div>
-      <div
-        role="button"
-        tabIndex={0}
-        aria-pressed={selected}
-        onClick={onSelect}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelect();
-          }
-        }}
-        className={cn('mr-auto flex max-w-[88%] cursor-pointer flex-col gap-2 rounded-[14px] rounded-bl-[4px] border px-3.5 py-2.5 focus-visible:shadow-focus focus-visible:outline-none', selected ? 'border-brand bg-surface' : 'border-line-subtle bg-surface-sunken hover:border-line')}
-      >
-        {!d ? (
-          <span className="text-[13px] text-ink-muted">Sending…</span>
-        ) : !done ? (
-          <span className="inline-flex items-center gap-2 text-[13px] text-ink-muted">
-            <RotateCcw size={13} className="animate-spin" />
-            {d.job.status === 'waiting' ? 'Waiting for a worker…' : 'Thinking: planning and calling tools…'}
-          </span>
-        ) : d.job.status === 'failed' ? (
-          <span className="whitespace-pre-line text-[13.5px] text-danger-fg">{friendlyError(d.job.error ?? 'The agent could not answer.').split('\nDetails:')[0]}</span>
-        ) : (
-          <span className="whitespace-pre-wrap text-[14px] leading-relaxed text-ink-strong">{d.job.result || '(no answer)'}</span>
-        )}
-        {done && t && (
-          <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-muted">
-            <DsPill p={statusPill(t.statusLabel)} />
-            <span>{t.duration}</span>
-            <span className="flex-1" />
-            {d!.job.user_prompt && (
-              <button type="button" onClick={(e) => { e.stopPropagation(); onAddCase(d!.job.user_prompt!, d!.job.status === 'succeeded' ? (d!.job.result ?? null) : null); }} className="font-medium text-brand hover:underline">
-                Add to test set
+    <div className="flex flex-col gap-3">
+      {/* the question */}
+      <div className="flex items-start justify-end gap-2.5">
+        <div className="max-w-[78%] whitespace-pre-wrap rounded-2xl rounded-tr-md bg-brand px-4 py-2.5 text-[14px] leading-relaxed text-white shadow-sm">{r.prompt}</div>
+        <Avatar who="user" />
+      </div>
+      {/* the answer */}
+      <div className="flex items-start gap-2.5">
+        <Avatar who="agent" />
+        <div
+          role="button"
+          tabIndex={0}
+          aria-pressed={selected}
+          title="Show how it answered"
+          onClick={onSelect}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelect();
+            }
+          }}
+          className={cn('flex min-w-0 max-w-[85%] cursor-pointer flex-col gap-2.5 rounded-2xl rounded-tl-md border bg-surface px-4 py-3 shadow-sm transition-colors focus-visible:shadow-focus focus-visible:outline-none', selected ? 'border-brand' : 'border-line-subtle hover:border-line')}
+        >
+          {!d ? (
+            <span className="text-[13px] text-ink-muted">Sending…</span>
+          ) : !done ? (
+            <span className="inline-flex items-center gap-2 text-[13px] text-ink-muted">
+              <span className="flex gap-1">
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" style={{ animationDelay: `${i * 0.2}s` }} />
+                ))}
+              </span>
+              {d.job.status === 'waiting' ? 'Waiting for a worker…' : 'Thinking: planning and calling tools…'}
+            </span>
+          ) : d.job.status === 'failed' ? (
+            <span className="whitespace-pre-line text-[13.5px] text-danger-fg">{friendlyError(d.job.error ?? 'The agent could not answer.').split('\nDetails:')[0]}</span>
+          ) : (
+            <Formatted text={d.job.result || '(no answer)'} />
+          )}
+          {done && t && (
+            <div className="-mx-1.5 flex flex-wrap items-center gap-1 border-t border-line-subtle pt-2 text-[12px] text-ink-muted">
+              <DsPill p={statusPill(t.statusLabel)} />
+              <span className="px-1.5">{t.duration}</span>
+              <span className="flex-1" />
+              {d!.job.result && (
+                <button
+                  type="button"
+                  className={tool}
+                  onClick={stop(() => {
+                    void navigator.clipboard?.writeText(d!.job.result ?? '');
+                    toast.success('Answer copied');
+                  })}
+                >
+                  <Copy size={12} /> Copy
+                </button>
+              )}
+              {onAgain && (
+                <button type="button" className={tool} onClick={stop(onAgain)}>
+                  <RotateCcw size={12} /> Ask again
+                </button>
+              )}
+              {d!.job.user_prompt && (
+                <button type="button" className={tool} onClick={stop(() => onAddCase(d!.job.user_prompt!, d!.job.status === 'succeeded' ? (d!.job.result ?? null) : null))}>
+                  Add to test set
+                </button>
+              )}
+              <button type="button" className={tool} onClick={stop(() => onOpen())}>
+                Details
               </button>
-            )}
-            <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(); }} className="font-medium text-brand hover:underline">
-              Details
-            </button>
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -366,20 +486,41 @@ function TracePanel({ jobId, onOpen }: { jobId: string; onOpen: (tab?: string) =
         <div className="text-[13px] text-ink-muted">The steps appear when the answer is ready.</div>
       ) : linked ? (
         <>
-          <div className="text-[12px] text-ink-muted">
-            {d.trace.totals.model_calls} model calls · {d.trace.totals.tool_calls} tool calls · {d.trace.totals.prompt_tokens.toLocaleString('en-GB')} tokens in
-          </div>
-          <div className="overflow-hidden rounded-card border border-line-subtle">
-            {runSpans(t, selected?.id ?? null, setSel).map((s, i) => (
-              <button key={i} type="button" onClick={s.onClick} className={cn('grid w-full items-center gap-2 border-t border-line-subtle px-3 py-1.5 text-left text-[12.5px] first:border-t-0 hover:bg-surface-hover', s.selected && 'bg-brand-tint')} style={{ gridTemplateColumns: 'minmax(0,1fr) 60px' }}>
-                <div className="min-w-0">
-                  <div className="ellipsis font-semibold text-ink-strong">{s.n}</div>
-                  <div className="ellipsis text-[11px] text-ink-muted">{s.sub}</div>
-                </div>
-                <div className="text-right font-mono text-xs">{s.d}</div>
-              </button>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              ['Model calls', d.trace.totals.model_calls],
+              ['Tool calls', d.trace.totals.tool_calls],
+              ['Tokens in', d.trace.totals.prompt_tokens.toLocaleString('en-GB')],
+            ].map(([k, v]) => (
+              <div key={String(k)} className="rounded-lg bg-surface-sunken px-2.5 py-2">
+                <div className="text-[11px] text-ink-muted">{k}</div>
+                <div className="text-[15px] font-semibold text-ink-strong">{v}</div>
+              </div>
             ))}
           </div>
+          {/* the steps as a timeline: model calls, tool calls, waiting */}
+          <ol className="relative m-0 flex list-none flex-col p-0">
+            {runSpans(t, selected?.id ?? null, setSel).map((s, i, all) => {
+              const span = t.spans[i];
+              const Icon = span?.kind === 'Tool' ? Wrench : span?.kind === 'Queue wait' ? Clock : Sparkles;
+              const bad = span?.state === 'error' || !!span?.error;
+              return (
+                <li key={i} className="relative flex gap-2.5 pb-1">
+                  {i < all.length - 1 && <span aria-hidden className="absolute left-[13px] top-7 h-[calc(100%-20px)] w-px bg-line" />}
+                  <span className={cn('z-[1] grid h-7 w-7 flex-none place-items-center rounded-full border', bad ? 'border-danger-fg bg-danger-bg text-danger-fg' : span?.kind === 'Tool' ? 'border-info bg-info-bg text-info' : 'border-line bg-surface text-brand')}>
+                    <Icon size={13} />
+                  </span>
+                  <button type="button" onClick={s.onClick} className={cn('flex min-w-0 flex-1 items-start gap-2 rounded-md px-2 py-1 text-left text-[12.5px] hover:bg-surface-hover', s.selected && 'bg-brand-tint')}>
+                    <span className="min-w-0 flex-1">
+                      <span className="ellipsis block font-semibold text-ink-strong">{s.n}</span>
+                      <span className="ellipsis block text-[11px] text-ink-muted">{s.sub}</span>
+                    </span>
+                    <span className="whitespace-nowrap font-mono text-[11px] text-ink-muted">{s.d}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
           {selected && (
             <div className="flex flex-col gap-2">
               <div className="text-xs font-semibold text-ink-muted">{selected.kind === 'Tool' ? `${selected.rawName} · input` : 'Input'}</div>

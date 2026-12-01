@@ -44,7 +44,9 @@ export function CommandPalette({ open, onOpenChange, base, groups, tenantId }: {
     return [...job, ...hit].map((h, i) => ({ ...h, head: i === 0 ? 'Results' : undefined }));
   }, [q, all, groups, base]);
 
-  React.useEffect(() => setIdx(0), [q, open]);
+  React.useEffect(() => {
+    setIdx(0);
+  }, [q, open]);
   React.useEffect(() => {
     listRef.current?.querySelector(`#cp-opt-${idx}`)?.scrollIntoView({ block: 'nearest' });
   }, [idx]);
