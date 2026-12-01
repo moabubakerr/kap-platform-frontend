@@ -122,8 +122,11 @@ describe('wfCheck', () => {
     connectNodes(c, 'in', a);
     connectNodes(c, a, 'out');
     c.limits = { ...c.limits, dur: '60 s' };
-    c.np[a] = { ...(c.np[a] || {}), timeout: '60 s', retries: '1' };
-    expect(wfCheck(c, ok)).toEqual([{ id: a, sev: 'error', m: expect.stringMatching(/may wait 1 min for an answer, but the whole workflow stops after 1 min/) }]);
+    c.np[a] = { ...(c.np[a] || {}), timeout: '90 s', retries: '1' };
+    expect(wfCheck(c, ok)).toEqual([{ id: a, sev: 'error', m: expect.stringMatching(/may wait 90 s for an answer, but the whole workflow stops after 1 min/) }]);
+    // as long as the workflow: a warning, publishing is not blocked
+    c.np[a].timeout = '60 s';
+    expect(wfCheck(c, ok)).toEqual([{ id: a, sev: 'warn', m: expect.stringMatching(/may use the whole 1 min of the workflow/) }]);
     c.np[a].timeout = '30 s';
     expect(wfCheck(c, ok)).toEqual([{ id: a, sev: 'warn', m: expect.stringMatching(/with 1 retry can take up to 1 min; the workflow stops after 1 min, so a retry may be cut off/) }]);
     c.limits.dur = '5 min';

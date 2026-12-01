@@ -53,7 +53,7 @@ export function StatusPill({ status, label, className }: { status: Status; label
       className={cn('inline-flex h-[26px] items-center gap-[7px] whitespace-nowrap rounded-card pl-2.5 pr-3 text-xs font-semibold', className)}
       style={{ color: s.fg, background: s.bg }}
     >
-      <span className={cn('h-[7px] w-[7px] flex-none rounded-full', status === 'running' && 'animate-pulse')} style={{ background: s.dot }} />
+      <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: s.dot }} />
       {label ?? s.label}
     </span>
   );

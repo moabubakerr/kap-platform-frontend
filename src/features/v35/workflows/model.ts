@@ -353,7 +353,10 @@ function limitIssues(cfg: Pick<WfCfg, 'nodes' | 'np'> & { limits?: WfCfg['limits
     const p = (cfg.np || {})[n[0]] || {};
     const one = durSeconds(p.timeout, 60);
     const tries = 1 + (Number(p.retries ?? 1) || 0);
-    if (one >= max) I.push({ id: n[0], sev: 'error', m: `${nm(n[0])} may wait ${fmtDur(one)} for an answer, but the whole workflow stops after ${fmtDur(max)}. Raise Max duration in the workflow settings or lower this step's timeout.` });
+    // longer than the whole workflow: the step can never use its time, so publishing is blocked
+    if (one > max) I.push({ id: n[0], sev: 'error', m: `${nm(n[0])} may wait ${fmtDur(one)} for an answer, but the whole workflow stops after ${fmtDur(max)}. Raise Max duration in the workflow settings or lower this step's timeout.` });
+    // as long as the whole workflow: allowed, but a slow answer leaves no time for the other steps
+    else if (one === max) I.push({ id: n[0], sev: 'warn', m: `${nm(n[0])} may use the whole ${fmtDur(max)} of the workflow; a slow answer leaves no time for the other steps.` });
     else if (tries > 1 && one * tries >= max) I.push({ id: n[0], sev: 'warn', m: `${nm(n[0])} with ${tries - 1} ${tries === 2 ? 'retry' : 'retries'} can take up to ${fmtDur(one * tries)}; the workflow stops after ${fmtDur(max)}, so a retry may be cut off.` });
   });
   return I;
