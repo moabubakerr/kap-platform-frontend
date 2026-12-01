@@ -87,7 +87,6 @@ export function connectorWizard({ conn, mode, existing, finish, onPostgres }: Co
             ? [
                 { k: 'ak_value', label: 'Access key', type: 'text', secret: true } as FormField,
                 { k: 'sk_value', label: 'Secret key', type: 'text', secret: true } as FormField,
-                { type: 'note', tone: 'warn', text: 'The keys are sent once and never shown again. If saving is refused because a secret store is required, choose "Secret store reference" instead.' } as FormField,
               ]
             : []),
           ...(set && v.key_mode === KEYS_REF
