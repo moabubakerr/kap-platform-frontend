@@ -125,9 +125,11 @@ describe('screens', () => {
   it('lists test sets and runs', () => {
     const m = setsScreen(ctx());
     expect(m.head.add?.l).toBe('New test set');
-    expect(m.sections.map((s) => s.title)).toEqual(['Test sets', 'Recent runs']);
-    expect(m.sections[0].rows![0].cells[0].v).toBe('Indicators QA');
-    expect(m.sections[1].rows!.map((r) => r.cells[0].v)).toEqual(['after prompt change', 'baseline']);
+    expect(m.sections.map((s) => s.title)).toEqual([undefined, 'Test sets', 'Recent runs']);
+    expect(m.sections[0].stats!.map((s) => s.k)).toEqual(['Test sets', 'Questions', 'Latest pass rate', 'Regressions (last 20 runs)']);
+    expect(m.sections[1].cards![0].title).toBe('Indicators QA');
+    // runs: the agent first, the run's label under it
+    expect(m.sections[2].rows!.map((r) => r.cells[0].sub)).toEqual(['after prompt change', 'baseline']);
     expect(setsScreen(ctx({ canEdit: false, canRun: false })).head.add).toBeUndefined();
     expect(setsScreen(ctx({ st: { ...st, missing: true } })).sections[0].callout).toMatch(/Evaluations are not available on this environment yet/);
   });

@@ -170,17 +170,17 @@ function runConfirm(c: ConfirmState, set: React.Dispatch<React.SetStateAction<Co
  * Dialog frame. Focus starts in the first field (or the button marked data-autofocus),
  * not on the close icon. With `onSubmit`, Enter in a field submits.
  */
-function Shell({ title, width, onClose, footer, children, onSubmit }: { title: string; width: number; onClose: () => void; footer: React.ReactNode; children: React.ReactNode; onSubmit?: () => void }) {
+function Shell({ title, sub, width, onClose, footer, children, onSubmit }: { title: string; sub?: string; width: number; onClose: () => void; footer: React.ReactNode; children: React.ReactNode; onSubmit?: () => void }) {
   const body = (
     <>
-      <div className="flex flex-1 flex-col gap-3.5 overflow-auto px-5 py-4">{children}</div>
-      <div className="flex justify-end gap-2 border-t border-line-subtle px-5 py-3.5">{footer}</div>
+      <div className="flex flex-1 flex-col gap-5 overflow-auto px-6 py-5">{children}</div>
+      <div className="flex items-center justify-end gap-2 border-t border-line-subtle bg-surface-sunken px-6 py-3.5">{footer}</div>
     </>
   );
   return (
     <Dialog.Root open onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[rgba(31,26,28,.35)]" />
+        <Dialog.Overlay className="fixed inset-0 z-[90] bg-[rgba(31,26,28,.45)] backdrop-blur-[2px]" />
         <Dialog.Content
           aria-describedby={undefined}
           onOpenAutoFocus={(e) => {
@@ -191,12 +191,15 @@ function Shell({ title, width, onClose, footer, children, onSubmit }: { title: s
               el.focus();
             }
           }}
-          className="fixed left-1/2 top-1/2 z-[91] flex max-h-[calc(100vh-64px)] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg bg-surface shadow-xl outline-none"
+          className="fixed left-1/2 top-1/2 z-[91] flex max-h-[calc(100vh-64px)] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-subtle bg-surface shadow-2xl outline-none"
           style={{ width }}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-line-subtle px-5 py-4">
-            <Dialog.Title className="text-[17px] font-semibold text-ink-strong">{title}</Dialog.Title>
-            <button type="button" aria-label="Close" onClick={onClose} className="flex rounded p-1 text-ink-muted hover:text-ink-strong">
+          <div className="flex items-start justify-between gap-3 border-b border-line-subtle px-6 pb-4 pt-5">
+            <div className="min-w-0">
+              <Dialog.Title className="text-[18px] font-semibold leading-tight text-ink-strong">{title}</Dialog.Title>
+              {sub && <div className="mt-1 text-[12.5px] text-ink-muted">{sub}</div>}
+            </div>
+            <button type="button" aria-label="Close" onClick={onClose} className="-mr-1 flex rounded-md p-1.5 text-ink-muted hover:bg-surface-hover hover:text-ink-strong">
               <X size={18} />
             </button>
           </div>
@@ -219,34 +222,46 @@ function Shell({ title, width, onClose, footer, children, onSubmit }: { title: s
   );
 }
 
-const inputCls = 'h-9 w-full rounded-card border border-line bg-surface px-3 text-[13.5px] text-ink-body outline-none focus-visible:shadow-focus disabled:bg-surface-sunken disabled:text-ink-muted';
+const inputCls = 'h-10 w-full rounded-md border border-line bg-surface px-3 text-[14px] text-ink-strong outline-none transition-colors placeholder:text-ink-subtle hover:border-[var(--border-strong)] focus:border-brand focus:shadow-focus disabled:bg-surface-sunken disabled:text-ink-muted';
+const areaCls = 'resize-y rounded-md border border-line bg-surface px-3 py-2.5 text-[14px] leading-relaxed text-ink-strong outline-none transition-colors placeholder:text-ink-subtle hover:border-[var(--border-strong)] focus:border-brand focus:shadow-focus';
+
+/** Field label; "(optional)" in a label is shown as a quiet tag. */
+function FieldLabel({ text }: { text: string }) {
+  const opt = /\s*\(optional\)\s*$/i.test(text);
+  return (
+    <span className="flex items-baseline gap-1.5 text-[13px] font-semibold text-ink-strong">
+      {opt ? text.replace(/\s*\(optional\)\s*$/i, '') : text}
+      {opt && <span className="text-[11.5px] font-normal text-ink-subtle">Optional</span>}
+    </span>
+  );
+}
 const TONE: Record<string, [string, string]> = { ok: ['var(--success-bg)', 'var(--success-fg)'], bad: ['var(--danger-bg)', 'var(--danger-fg)'], warn: ['var(--warning-bg)', 'var(--warning-fg)'], info: ['var(--info-bg)', 'var(--info)'] };
 
 function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string, val: any) => void }) {
   // a hint is a short pointer under the field (an example, a format); long explanations are not shown
-  const hint = 'hint' in f && f.hint && f.hint.length <= 120 ? <div className="mt-1 text-xs text-ink-muted">{f.hint}</div> : null;
+  const hint = 'hint' in f && f.hint && f.hint.length <= 120 ? <div className="text-[12px] leading-snug text-ink-muted">{f.hint}</div> : null;
   switch (f.type) {
     case 'text':
     case 'num':
       return (
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-ink-strong">{f.label}</span>
-          <input type={f.type === 'num' ? 'number' : f.secret ? 'password' : 'text'} autoComplete={f.secret ? 'new-password' : undefined} value={v[f.k] ?? ''} placeholder={f.ph} disabled={f.ro} onChange={(e) => set(f.k, e.target.value)} className={inputCls} />
+          <FieldLabel text={f.label} />
+          <input type={f.type === 'num' ? 'number' : f.secret ? 'password' : 'text'} autoComplete={f.secret ? 'new-password' : undefined} value={v[f.k] ?? ''} placeholder={f.ph} disabled={f.ro} onChange={(e) => set(f.k, e.target.value)} className={cn(inputCls, (f.secret || f.type === 'num') && 'font-mono text-[13.5px]')} />
           {hint}
         </label>
       );
     case 'textarea':
       return (
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-ink-strong">{f.label}</span>
-          <textarea value={v[f.k] ?? ''} placeholder={f.ph} rows={f.rows ?? 5} onChange={(e) => set(f.k, e.target.value)} className="resize-y rounded-card border border-line bg-surface px-3 py-2 text-[13px] outline-none focus-visible:shadow-focus" />
+          <FieldLabel text={f.label} />
+          <textarea value={v[f.k] ?? ''} placeholder={f.ph} rows={f.rows ?? 5} onChange={(e) => set(f.k, e.target.value)} className={areaCls} />
           {hint}
         </label>
       );
     case 'file':
       return (
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-ink-strong">{f.label}</span>
+          <FieldLabel text={f.label} />
           <input
             type="file"
             accept={f.accept}
@@ -256,7 +271,7 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
               set(f.k, file.name);
               void file.text().then((text) => set(f.into, text));
             }}
-            className="text-[13px] text-ink-body file:mr-3 file:rounded-card file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-ink-strong hover:file:bg-surface-sunken"
+            className="rounded-md border border-dashed border-line bg-surface-sunken px-3 py-3 text-[13px] text-ink-body file:mr-3 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-[13px] file:font-semibold file:text-ink-strong hover:border-brand hover:file:border-brand"
           />
           {hint}
         </label>
@@ -264,8 +279,8 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
     case 'select':
       return (
         <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-ink-strong">{f.label}</span>
-          <select value={v[f.k] || f.opts[0] || ''} onChange={(e) => set(f.k, e.target.value)} className={inputCls}>
+          <FieldLabel text={f.label} />
+          <select value={v[f.k] || f.opts[0] || ''} onChange={(e) => set(f.k, e.target.value)} className={cn(inputCls, 'cursor-pointer pr-8')}>
             {f.opts.map((o) => (
               <option key={o} value={o}>
                 {f.labels?.[o] ?? o}
@@ -278,18 +293,25 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
     case 'chips': {
       const val: string[] = v[f.k] ?? [];
       return (
-        <div>
-          <div className="mb-1.5 text-[13px] font-medium text-ink-strong">{f.label}</div>
-          <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-col gap-1.5">
+          <FieldLabel text={f.label} />
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={f.label}>
             {f.opts.map((o) => {
               const on = val.includes(o);
               return (
-                <button key={o} type="button" onClick={() => set(f.k, on ? val.filter((x) => x !== o) : [...val, o])} className={cn('inline-flex h-[30px] select-none items-center gap-1.5 rounded-sm border px-2.5 text-[12.5px]', on ? 'border-brand bg-brand-tint' : 'border-line bg-surface')}>
-                  <span className={on ? 'text-brand' : 'text-ink-muted'}>{on ? <Check size={12} /> : <Plus size={12} />}</span>
+                <button
+                  key={o}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => set(f.k, on ? val.filter((x) => x !== o) : [...val, o])}
+                  className={cn('inline-flex h-8 select-none items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors focus-visible:shadow-focus focus-visible:outline-none', on ? 'border-brand bg-brand-tint font-medium text-brand' : 'border-line bg-surface text-ink-body hover:border-[var(--border-strong)]')}
+                >
+                  {on ? <Check size={13} /> : <Plus size={13} className="text-ink-subtle" />}
                   {o}
                 </button>
               );
             })}
+            {!f.opts.length && <span className="text-[13px] text-ink-muted">None available</span>}
           </div>
           {hint}
         </div>
@@ -301,7 +323,7 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
       if (!f.tone || f.tone === 'info') return null;
       const [bg, fg] = TONE[f.tone];
       return (
-        <div className="rounded-sm px-3 py-2.5 text-[13px] leading-[1.45]" style={{ background: bg, color: fg }}>
+        <div className="whitespace-pre-line rounded-md border-l-[3px] px-3.5 py-2.5 text-[13px] leading-[1.5]" style={{ background: bg, color: fg, borderColor: fg }}>
           {f.label && <div className="mb-0.5 font-semibold">{f.label}</div>}
           {f.text}
         </div>
@@ -318,12 +340,12 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
       );
     case 'kv':
       return (
-        <div className="rounded-sm border border-line-subtle">
-          {f.label && <div className="border-b border-line-subtle bg-surface-sunken px-3 py-2 text-[13px] font-semibold">{f.label}</div>}
+        <div className="overflow-hidden rounded-md border border-line-subtle">
+          {f.label && <div className="border-b border-line-subtle bg-surface-sunken px-4 py-2.5 text-[13px] font-semibold text-ink-strong">{f.label}</div>}
           {f.rows.map(([k, val], i) => (
-            <div key={i} className="grid gap-3 border-t border-line-subtle px-3 py-1.5 text-[13px] first:border-t-0" style={{ gridTemplateColumns: '170px minmax(0,1fr)' }}>
+            <div key={i} className="grid gap-4 border-t border-line-subtle px-4 py-2 text-[13px] first:border-t-0" style={{ gridTemplateColumns: 'minmax(120px,170px) minmax(0,1fr)' }}>
               <span className="text-ink-muted">{k}</span>
-              <span className="[overflow-wrap:anywhere]">{val == null || val === '' ? '—' : String(val)}</span>
+              <span className="font-medium text-ink-strong [overflow-wrap:anywhere]">{val == null || val === '' ? '—' : String(val)}</span>
             </div>
           ))}
         </div>
@@ -356,7 +378,7 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
   const fields = isWiz ? state.wiz.fields(state.step, state.v, setQuiet) : state.fields;
   const title = isWiz ? state.wiz.title : state.title;
   const simple = !isWiz && fields.length <= 4 && !fields.some((f) => f.type === 'chips');
-  const width = simple ? 480 : isWiz ? (fields.some((f) => f.type === 'dgm') ? 920 : 700) : 600;
+  const width = simple ? 520 : isWiz ? (fields.some((f) => f.type === 'dgm') ? 920 : 760) : 640;
   const last = isWiz && state.step === state.wiz.steps.length - 1;
   const saveL = isWiz ? (last ? state.wiz.finishL : 'Next') : state.saveL;
 
@@ -387,6 +409,7 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
   return (
     <Shell
       title={title}
+      sub={isWiz && state.wiz.steps.length > 1 ? `Step ${state.step + 1} of ${state.wiz.steps.length} · ${state.wiz.steps[state.step]}` : undefined}
       width={width}
       onClose={close}
       onSubmit={save}
@@ -418,21 +441,31 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
         )
       }
     >
-      {isWiz && (
-        <ol className="mb-0.5 flex flex-wrap gap-1.5" aria-label="Steps">
+      {isWiz && state.wiz.steps.length > 1 && (
+        // stepper: done steps are clickable (go back), the current one is filled, later ones are muted
+        <ol className="-mt-1 flex flex-wrap items-center gap-y-2" aria-label="Steps">
           {state.wiz.steps.map((l, i) => {
-            const cls = cn('inline-flex h-[26px] items-center gap-1.5 rounded-[13px] px-2.5 text-xs', i === state.step ? 'bg-brand font-semibold text-white' : i < state.step ? 'bg-brand-tint font-medium text-brand' : 'bg-surface-sunken font-medium text-ink-muted');
+            const done = i < state.step, cur = i === state.step;
+            const dot = (
+              <span className={cn('grid h-6 w-6 flex-none place-items-center rounded-full text-[11.5px] font-semibold', cur ? 'bg-brand text-white' : done ? 'bg-brand-tint text-brand' : 'border border-line bg-surface text-ink-subtle')}>
+                {done ? <Check size={12} /> : i + 1}
+              </span>
+            );
+            const label = <span className={cn('whitespace-nowrap text-[12.5px]', cur ? 'font-semibold text-ink-strong' : done ? 'text-ink-body' : 'text-ink-subtle')}>{l}</span>;
             return (
-              <li key={l} aria-current={i === state.step ? 'step' : undefined}>
-                {i < state.step ? (
-                  <button type="button" title={`Back to ${l}`} onClick={() => set({ ...state, step: i, err: '' })} className={cn(cls, 'hover:bg-brand-tint2')}>
-                    {i + 1} · {l}
+              <li key={l} aria-current={cur ? 'step' : undefined} className="flex items-center">
+                {done ? (
+                  <button type="button" title={`Back to ${l}`} onClick={() => set({ ...state, step: i, err: '' })} className="flex items-center gap-2 rounded-full pr-1 hover:underline focus-visible:shadow-focus focus-visible:outline-none">
+                    {dot}
+                    {label}
                   </button>
                 ) : (
-                  <span className={cls}>
-                    {i + 1} · {l}
+                  <span className="flex items-center gap-2">
+                    {dot}
+                    {label}
                   </span>
                 )}
+                {i < state.wiz.steps.length - 1 && <span aria-hidden className={cn('mx-2.5 h-px w-6', done ? 'bg-brand' : 'bg-line')} />}
               </li>
             );
           })}

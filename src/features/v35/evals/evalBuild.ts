@@ -5,7 +5,7 @@
  * tab of a KAP agent. Pure: context in, model out.
  */
 import { act, cell, fr } from '@/engine/build';
-import type { Action, KV, Row, ScreenModel, Section } from '@/engine/types';
+import type { Action, CardItem, KV, Row, ScreenModel, Section } from '@/engine/types';
 import type { EvalCase, EvalResult, EvalRun, EvalSchedule, EvalSet } from '@/api/platformEval';
 import { EVAL_FEATURE_MISSING } from '@/api/platformEval';
 import { relTime } from '@/features/v35/agents/fromKap';
@@ -98,21 +98,16 @@ function runsSection(c: EvalCtx, runs: EvalRun[], title: string, opts: { showSet
     sacts: opts.sacts,
     mode: 'inline',
     empty: opts.empty ?? (c.loading ? 'Loading runs…' : 'No evaluation runs yet.'),
-    cols: ['Run', ...(showSet ? ['Test set'] : []), ...(showAgent ? ['Agent or workflow'] : []), 'Result', 'Pass rate', 'Correctness', 'Started'],
+    cols: [...(showAgent ? ['Agent or workflow'] : []), ...(showSet ? ['Test set'] : []), 'Result', 'Pass rate', 'Judge', 'When'],
     rows: runs.map((r) => ({
-      ...row(
-        'er:' + r.id,
-        [
-          cell(runLabel(r, c.now), { sub: r.trigger && r.trigger !== 'manual' ? TRIGGER_L[r.trigger] : r.label ? relTime(r.created_at, c.now) : undefined }),
-          ...(showSet ? [cell(r.set_name)] : []),
-          ...(showAgent ? [cell(targetLabel(r), { m: r.target_kind !== 'workflow', sub: r.target_kind === 'workflow' ? 'Workflow' : r.agent?.model_ref })] : []),
-          cell('', { p: runPill(r), sub: r.regressed && r.regress_reason ? trunc(r.regress_reason, 90) : runOutcome(r) }),
-          cell(pct(r.summary?.pass_rate)),
-          cell(score5(r.summary?.correctness)),
-          cell(relTime(r.started_at ?? r.created_at, c.now)),
-        ],
-        [act('Open', () => c.go.run(r.id))],
-      ),
+      ...row('er:' + r.id, [
+        ...(showAgent ? [cell(targetLabel(r), { sub: r.label || (r.target_kind === 'workflow' ? 'Workflow' : undefined) })] : []),
+        ...(showSet ? [cell(r.set_name)] : []),
+        cell('', { p: runPill(r), sub: r.regressed && r.regress_reason ? trunc(r.regress_reason, 90) : runOutcome(r) }),
+        cell(pct(r.summary?.pass_rate)),
+        cell(r.options?.judge ? score5(r.summary?.correctness) : 'Off'),
+        cell(relTime(r.started_at ?? r.created_at, c.now), { sub: r.trigger && r.trigger !== 'manual' ? TRIGGER_L[r.trigger] : undefined }),
+      ]),
       onClick: () => c.go.run(r.id),
     })),
   };
@@ -121,7 +116,8 @@ function runsSection(c: EvalCtx, runs: EvalRun[], title: string, opts: { showSet
 // ================================================================ test sets
 export function setsScreen(c: EvalCtx): ScreenModel {
   const head = {
-    title: 'Evaluation',
+    title: 'Evaluations',
+    sub: 'Questions with known answers, run against agents and workflows.',
     acts: c.canRun ? [act('Run evaluation', () => c.a.run({}))] : [],
     add: c.canEdit ? act('New test set', c.a.newSet, 'primary') : undefined,
   };
@@ -129,28 +125,47 @@ export function setsScreen(c: EvalCtx): ScreenModel {
   if (blocked) return { head, sections: blocked };
   const sets = c.st?.sets ?? [];
   const runs = c.st?.runs ?? [];
+  const done = runs.filter((r) => r.summary?.pass_rate != null);
+  const latest = done[0];
+  const regressed = runs.slice(0, 20).filter((r) => r.regressed).length;
+  const fullRun = (s: EvalSet) => runs.find((r) => r.id === s.last_run?.id);
   return {
     head,
     sections: [
+      // at a glance
+      ...(sets.length
+        ? [
+            {
+              stats: [
+                { k: 'Test sets', v: String(sets.length), c: 'var(--brand)' },
+                { k: 'Questions', v: String(sets.reduce((n, s) => n + s.case_count, 0)), c: 'var(--neutral-500)' },
+                { k: 'Latest pass rate', v: latest ? pct(latest.summary!.pass_rate) : '—', c: latest && (latest.summary!.pass_rate ?? 0) >= 0.8 ? 'var(--success)' : 'var(--warning)' },
+                { k: 'Regressions (last 20 runs)', v: String(regressed), c: regressed ? 'var(--danger)' : 'var(--neutral-500)' },
+              ],
+            } as Section,
+          ]
+        : []),
       {
         title: 'Test sets',
-        badge: String(sets.length),
-        mode: 'inline',
-        empty: c.loading ? 'Loading test sets…' : 'No test sets yet. Create one, add the questions you checked by hand, and run it against an agent.',
-        cols: ['Test set', 'Questions', 'Last run', 'Changed'],
-        rows: sets.map((s) => ({
-          ...row(
-            'es:' + s.id,
-            [
-              cell(s.name, { sub: s.description ? trunc(s.description, 90) : undefined }),
-              cell(String(s.case_count)),
-              s.last_run ? cell('', { p: runPill(s.last_run as EvalRun), sub: `${s.last_run.agent_name ?? ''} · ${relTime(s.last_run.created_at, c.now)}` }) : cell('Never run'),
-              cell(relTime(s.updated_at, c.now)),
-            ],
-            [act('Open', () => c.go.set(s.id)), ...(c.canRun && s.case_count ? [act('Run', () => c.a.run({ setId: s.id }))] : [])],
-          ),
-          onClick: () => c.go.set(s.id),
-        })),
+        empty: c.loading ? 'Loading test sets…' : 'No test sets yet. Create one with the questions you checked by hand, or import them from a CSV file.',
+        cards: sets.map((s): CardItem => {
+          const lr = fullRun(s);
+          return {
+            key: 'es:' + s.id,
+            title: s.name,
+            sub: s.description || `${s.case_count} ${s.case_count === 1 ? 'question' : 'questions'}`,
+            tag: `${s.case_count} ${s.case_count === 1 ? 'question' : 'questions'}`,
+            facts: s.last_run
+              ? [
+                  { k: 'Last run', v: `${s.last_run.agent_name ?? '—'} · ${relTime(s.last_run.created_at, c.now)}` },
+                  { k: 'Pass rate', v: lr?.summary ? pct(lr.summary.pass_rate) : '—' },
+                ]
+              : [{ k: 'Last run', v: 'Never run' }],
+            status: s.last_run ? runPill(s.last_run as EvalRun) : undefined,
+            acts: c.canRun && s.case_count ? [act('Run', () => c.a.run({ setId: s.id }), 'primary')] : [],
+            onClick: () => c.go.set(s.id),
+          };
+        }),
       },
       runsSection(c, runs.slice(0, 50), 'Recent runs'),
     ],
