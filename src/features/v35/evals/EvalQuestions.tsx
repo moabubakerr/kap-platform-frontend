@@ -17,7 +17,7 @@ import { JsonViewer } from '@/components/common/JsonViewer';
 import { Button } from '@/components/ui/button';
 import { Diagram } from '@/engine/Diagram';
 import { DsPill } from '@/engine/ScreenView';
-import type { DiagramSpec } from '@/engine/types';
+import type { Action, DiagramSpec } from '@/engine/types';
 import { friendlyError } from '@/lib/friendlyError';
 import { cn } from '@/lib/utils';
 import { runSpans } from '@/features/v35/monitoring/build';
@@ -30,6 +30,8 @@ import { fmtMs, resultPill, score5 } from './evalView';
 export interface EvalQuestionsProps {
   run: EvalRun;
   results: EvalResult[];
+  /** All / Wrong answers / Errors, shown at the top of the list */
+  filters?: Action[];
   tid: string | null;
   canEdit: boolean;
   go: { trace: (jobId: string) => void; wfRun: (wf: string, id: string) => void; playground?: (agent: string, q: string) => void; set: () => void };
@@ -49,15 +51,31 @@ function ResultIcon({ x }: { x: EvalResult }) {
 
 const Label = ({ children }: { children: React.ReactNode }) => <div className="mb-2 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{children}</div>;
 
-export function EvalQuestions({ run, results, tid, canEdit, go, useAnswer }: EvalQuestionsProps) {
+export function EvalQuestions({ run, results, filters, tid, canEdit, go, useAnswer }: EvalQuestionsProps) {
   const firstProblem = results.find((x) => x.passed === false) ?? results[0];
   const [sel, setSel] = React.useState<string | null>(null);
   const x = results.find((r) => r.id === sel) ?? firstProblem;
-  if (!results.length) return <div className="card p-8 text-center text-[13px] text-ink-muted">No questions to show.</div>;
   return (
-    <div className="card flex h-[calc(100vh-190px)] min-h-[600px] overflow-hidden">
-      {/* ---------------- questions */}
-      <nav aria-label="Questions" className="flex w-[300px] flex-none flex-col overflow-auto border-r border-line-subtle bg-surface-sunken">
+    <div className="flex items-start gap-6">
+      {/* ---------------- questions: stays in view while the page scrolls */}
+      <nav aria-label="Questions" className="sticky top-4 flex max-h-[calc(100vh-120px)] w-[300px] flex-none flex-col overflow-hidden rounded-xl border border-line-subtle bg-surface">
+        {filters && filters.length > 0 && (
+          <div className="flex gap-1 border-b border-line-subtle p-1.5">
+            {filters.map((f) => (
+              <button
+                key={f.l}
+                type="button"
+                aria-pressed={f.v === 'primary'}
+                onClick={f.f}
+                className={cn('flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors', f.v === 'primary' ? 'bg-brand-tint text-brand' : 'text-ink-muted hover:bg-surface-hover')}
+              >
+                {f.l}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-col overflow-auto">
+        {!results.length && <div className="px-4 py-6 text-center text-[13px] text-ink-muted">No questions to show.</div>}
         {results.map((r) => {
           const on = x?.id === r.id;
           return (
@@ -82,6 +100,7 @@ export function EvalQuestions({ run, results, tid, canEdit, go, useAnswer }: Eva
             </button>
           );
         })}
+        </div>
       </nav>
       {x && <QuestionDetail key={x.id} x={x} run={run} tid={tid} canEdit={canEdit} go={go} useAnswer={useAnswer} />}
     </div>
@@ -102,9 +121,9 @@ function QuestionDetail({ x, run, tid, canEdit, go, useAnswer }: { x: EvalResult
   const wf = run.target_kind === 'workflow';
   const failed = x.passed === false || isErr(x);
   return (
-    <div className="flex min-w-0 flex-1 flex-col overflow-auto">
+    <div className="flex min-w-0 flex-1 flex-col">
       {/* the question, its result and the actions */}
-      <header className="flex flex-col gap-2 border-b border-line-subtle px-6 py-4">
+      <header className="flex flex-col gap-2 pb-3">
         <div className="flex items-center gap-2 text-[12px] text-ink-muted">
           <span>Question {x.position + 1}</span>
           <DsPill p={resultPill(x)} />
@@ -137,7 +156,7 @@ function QuestionDetail({ x, run, tid, canEdit, go, useAnswer }: { x: EvalResult
         </div>
       </header>
 
-      <div className="flex flex-col gap-5 px-6 py-5">
+      <div className="flex flex-col gap-5">
         {/* the exchange, as a conversation */}
         <section className="flex flex-col gap-4 rounded-xl bg-surface-sunken px-5 py-5">
           {/* the question */}

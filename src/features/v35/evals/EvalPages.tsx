@@ -73,13 +73,11 @@ export function EvalRunLive({ c, runId, vsId }: { c: AgentsC; runId: string; vsI
     const shown = (model.sections[qi].rows ?? []).map((row) => byId.get(row.key.slice(3))).filter((x): x is NonNullable<typeof x> => !!x);
     const q = model.sections[qi];
     model.sections[qi] = {
-      title: q.title,
-      badge: q.badge,
-      sacts: q.sacts,
       custom: (
         <EvalQuestions
           run={r}
           results={shown}
+          filters={q.sacts}
           tid={e.tid}
           canEdit={e.canEdit}
           go={{ trace: e.go.trace, wfRun: e.go.wfRun, playground: e.go.playground, set: () => e.go.set(r.set_id) }}
