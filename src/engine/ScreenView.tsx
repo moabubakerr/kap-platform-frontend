@@ -513,7 +513,8 @@ function CardGrid({ s, filtered }: { s: Section; filtered: Filtered }) {
 
 function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }) {
   const hasTitle = !!(s.title || s.badge || (s.sacts && s.sacts.length));
-  const isTable = !s.form && !s.dgm && !s.tl && !s.stats && !s.custom && !s.cards;
+  // a section with only a message (callout) or a title is not an empty table
+  const isTable = !s.form && !s.dgm && !s.tl && !s.stats && !s.custom && !s.cards && (!!s.cols || !!s.rows);
   return (
     <div className="flex flex-col gap-2">
       {s.group && <h2 className="mb-0.5 mt-3.5 text-lg font-semibold text-ink-strong">{s.group}</h2>}
@@ -567,7 +568,7 @@ function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }
 }
 
 // ------------------------------------------------------------------ screen
-const isTableSection = (s: Section) => !s.form && !s.dgm && !s.tl && !s.stats && !s.custom;
+const isTableSection = (s: Section) => !s.form && !s.dgm && !s.tl && !s.stats && !s.custom && (!!s.cols || !!s.rows || !!s.cards);
 // (card grids count as the page's list too: they get the "nothing matches" state)
 
 export function ScreenView({ model }: { model: ScreenModel }) {

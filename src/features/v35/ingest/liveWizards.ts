@@ -53,7 +53,7 @@ export function connectorWizard({ conn, mode, existing, finish, onPostgres }: Co
     title: mode === 'create' ? 'Create data source' : mode === 'restore' ? `Reactivate ${conn!.name}` : `Edit ${conn!.name}`,
     steps: ['Source', 'Connection', 'Credentials', 'Review'],
     finishL: mode === 'create' ? 'Create data source' : mode === 'restore' ? 'Reactivate' : 'Save changes',
-    initial: { ...connectorValues(conn), type: KAP_TYPE, keys: needKeys ? NEW_KEYS : KEEP_KEYS },
+    initial: { ...connectorValues(conn), type: KAP_TYPE, keys: needKeys ? NEW_KEYS : KEEP_KEYS, ...(mode === 'create' ? { addressing_style: 'auto' } : {}) },
     fields: (step, v) => {
       let f: FormField[];
       if (step === 0)
@@ -76,7 +76,7 @@ export function connectorWizard({ conn, mode, existing, finish, onPostgres }: Co
           })(),
           { k: 'use_ssl', label: 'Use SSL', type: 'select', opts: yesNo },
           { k: 'verify_tls', label: 'Verify TLS certificates', type: 'select', opts: yesNo },
-          { k: 'addressing_style', label: 'Addressing style', type: 'select', opts: ['auto', 'path', 'virtual'], labels: { auto: 'Automatic', path: 'Path (most self-hosted S3 servers)', virtual: 'Virtual host (AWS S3)' } },
+          // addressing style is not offered: always Automatic (set in `initial`)
         ];
       else if (step === 2) {
         const set = needKeys || v.keys === NEW_KEYS;
@@ -114,7 +114,7 @@ export function connectorWizard({ conn, mode, existing, finish, onPostgres }: Co
               ['Endpoint', v.endpoint_url],
               ['Bucket', v.bucket_name],
               ['Checks for new files', intervalL(v.interval)],
-              ['TLS', `SSL ${v.use_ssl} · verify ${v.verify_tls} · ${v.addressing_style} addressing`],
+              ['TLS', `SSL ${v.use_ssl} · verify certificates ${v.verify_tls}`],
               ['Keys', needKeys || v.keys === NEW_KEYS ? (v.key_mode === KEYS_REF ? `New references in ${v.backend}` : 'New key values (hidden)') : 'Unchanged'],
               ['Connection check', v.check === 'Yes' ? 'After saving' : 'Not now'],
               ...(mode === 'edit' ? ([['Changes', patch ? Object.keys(patch).join(', ') : 'None']] as [string, unknown][]) : []),
