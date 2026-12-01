@@ -5,7 +5,7 @@
  */
 import type { FormField, FormValues, WizardSpec } from '@/engine/dialogs';
 import {
-  connectorValues, DOC_EXTS, IMG_EXTS, intervalL, INTERVALS, KEEP_KEYS, KEYS_REF, KEYS_TYPED, NEW_KEYS, NO_MODEL, pipelineValues, TASKS, toKapConnectorPatch, toKapPipelinePatch, unsupportedExts, validateConnector, validatePipeline,
+  connectorValues, DOC_EXTS, IMG_EXTS, intervalL, INTERVALS, KEEP_KEYS, KEYS_REF, KEYS_TYPED, NEW_KEYS, NO_MODEL, pipelineValues, TASKS, toKapConnectorPatch, toKapPipelinePatch, validateConnector, validatePipeline,
   type KapConnector, type KapModel, type KapPipeline,
 } from './fromKap';
 
@@ -36,37 +36,40 @@ export interface ConnWizardArgs {
   /** names of KAP connectors (active and deactivated) */
   existing: string[];
   finish: (v: FormValues) => Promise<string>;
+  /** create mode: PostgreSQL was picked as the source type (its own wizard takes over) */
+  onPostgres?: () => void;
 }
 
 const yesNo = ['Yes', 'No'];
 
-export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs): WizardSpec {
+/**
+ * Steps: Source (type and name) · Connection · Credentials · Check · Review.
+ * `validateConnector` numbers them 1–3 for name, connection, credentials (+1 here).
+ */
+export function connectorWizard({ conn, mode, existing, finish, onPostgres }: ConnWizardArgs): WizardSpec {
   const edit = mode !== 'create';
   const needKeys = mode !== 'edit';
   return {
     title: mode === 'create' ? 'Create data source' : mode === 'restore' ? `Reactivate ${conn!.name}` : `Edit ${conn!.name}`,
-    steps: ['Source type', 'Name', 'Connection', 'Credentials', 'Check', 'Review'],
+    steps: ['Source', 'Connection', 'Credentials', 'Check', 'Review'],
     finishL: mode === 'create' ? 'Create data source' : mode === 'restore' ? 'Reactivate' : 'Save changes',
-    initial: { ...connectorValues(conn), keys: needKeys ? NEW_KEYS : KEEP_KEYS },
-    initialStep: 1,
+    initial: { ...connectorValues(conn), type: KAP_TYPE, keys: needKeys ? NEW_KEYS : KEEP_KEYS },
     fields: (step, v) => {
       let f: FormField[];
-      if (step === 0) f = [{ type: 'kv', rows: [['Source type', 'S3']] }];
-      else if (step === 1)
+      if (step === 0)
         f = [
-          { k: 'name', label: 'Name', type: 'text', ro: edit, ph: 'e.g. sales_bucket', hint: edit ? 'Collections refer to the connector by name.' : '4–32 letters, digits and underscores. Collections refer to the connector by name.' },
-          ...(mode === 'restore' ? [{ type: 'note', tone: 'info', text: 'Creating a data source with the name of a deactivated one brings it back with its files and collections. The keys are needed again.' } as FormField] : []),
+          ...(mode === 'create' && onPostgres ? [{ k: 'type', label: 'Source type', type: 'select', opts: SOURCE_TYPE_OPTS, labels: { [KAP_TYPE]: 'S3 bucket', [PG_CHOICE]: 'PostgreSQL database' } } as FormField] : []),
+          ...(v.type === PG_CHOICE
+            ? []
+            : [
+                { k: 'name', label: 'Name', type: 'text', ro: edit, ph: 'e.g. sales_bucket', hint: edit ? '' : 'Letters, digits and underscores (4–32).' } as FormField,
+                ...(mode === 'restore' ? [{ type: 'note', tone: 'info', text: 'The keys are needed again.' } as FormField] : []),
+              ]),
         ];
-      else if (step === 2)
+      else if (step === 1)
         f = [
           { k: 'endpoint_url', label: 'Endpoint URL', type: 'text', ph: 'https://s3.example.internal' },
           { k: 'bucket_name', label: 'Bucket', type: 'text', ph: 'bucket-name' },
-          { k: 'prefix', label: 'Prefix (optional)', type: 'text', ph: 'e.g. exports/', hint: 'Only objects whose key starts with the prefix are selected.' },
-          { k: 'include', label: 'Include patterns (optional)', type: 'text', ph: '**/*.pdf, **/*.docx', hint: 'Comma-separated globs. Empty selects every object.' },
-          ...(unsupportedExts(v.include).length
-            ? [{ type: 'note', tone: 'warn', text: `KAP pipelines cannot read ${unsupportedExts(v.include).map((x) => `.${x}`).join(', ')} files, so they will be skipped. Documents: PDF, DOC, DOCX; images go through a vision model; indicator packages: CSV.` } as FormField]
-            : []),
-          { k: 'exclude', label: 'Exclude patterns (optional)', type: 'text', ph: '*.log, temp/*' },
           (() => {
             const opts = [...new Set([...INTERVALS, v.interval].filter(Boolean))] as string[];
             return { k: 'interval', label: 'Check the bucket for new files', type: 'select', opts, labels: Object.fromEntries(opts.map((o) => [o, intervalL(o)])), hint: 'New and changed files are processed after each check.' } as FormField;
@@ -75,7 +78,7 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
           { k: 'verify_tls', label: 'Verify TLS certificates', type: 'select', opts: yesNo },
           { k: 'addressing_style', label: 'Addressing style', type: 'select', opts: ['auto', 'path', 'virtual'], labels: { auto: 'Automatic', path: 'Path (most self-hosted S3 servers)', virtual: 'Virtual host (AWS S3)' } },
         ];
-      else if (step === 3) {
+      else if (step === 2) {
         const set = needKeys || v.keys === NEW_KEYS;
         f = [
           ...(needKeys ? [] : [{ k: 'keys', label: 'Access key and secret key', type: 'select', opts: [KEEP_KEYS, NEW_KEYS] } as FormField]),
@@ -98,7 +101,7 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
               ]
             : []),
         ];
-      } else if (step === 4)
+      } else if (step === 3)
         f = [
           { k: 'check', label: 'Check the connection after saving', type: 'select', opts: yesNo },
           { type: 'note', tone: 'info', text: 'The check reaches the endpoint and the bucket, tries the keys, then writes and removes a temporary file. The result is shown on the data source.' },
@@ -114,10 +117,7 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
               ['Name', v.name],
               ['Endpoint', v.endpoint_url],
               ['Bucket', v.bucket_name],
-              ['Prefix', v.prefix || '—'],
-              ['Include', v.include || 'All objects'],
-              ['Exclude', v.exclude || 'None'],
-              ['Sync', intervalL(v.interval)],
+              ['Checks for new files', intervalL(v.interval)],
               ['TLS', `SSL ${v.use_ssl} · verify ${v.verify_tls} · ${v.addressing_style} addressing`],
               ['Keys', needKeys || v.keys === NEW_KEYS ? (v.key_mode === KEYS_REF ? `New references in ${v.backend}` : 'New key values (hidden)') : 'Unchanged'],
               ['Connection check', v.check === 'Yes' ? 'After saving' : 'Not now'],
@@ -129,7 +129,14 @@ export function connectorWizard({ conn, mode, existing, finish }: ConnWizardArgs
       }
       return withDefaults(f, v);
     },
-    validate: (step, v) => validateConnector(step, v, existing, edit, needKeys),
+    validate: (step, v) => {
+      if (step === 0 && v.type === PG_CHOICE && onPostgres) {
+        // the PostgreSQL wizard replaces this one
+        setTimeout(onPostgres, 0);
+        return '';
+      }
+      return step <= 2 ? validateConnector(step + 1, v, existing, edit, needKeys) : '';
+    },
     finish: (v) => {
       for (const s of [1, 2, 3]) {
         const e = validateConnector(s, v, existing, edit, needKeys);

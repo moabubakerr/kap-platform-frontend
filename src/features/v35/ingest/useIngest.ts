@@ -26,7 +26,7 @@ import {
 import { markConsoleRun } from './consoleRuns';
 import { FAILED_FILE_STATES, IN_PROGRESS_STATES, runNowDecision, type RunNowDecision } from './runView';
 import { ACTIVE_REFRESH_MS, ensureJobDetail, hasActiveRun, liveIngestStore, loadIngest, setCheck } from './liveIngest';
-import { connectorWizard, kapPipeWizard, PG_CHOICE, sourceTypeFields, type ConnMode } from './liveWizards';
+import { connectorWizard, kapPipeWizard, type ConnMode } from './liveWizards';
 import { finishRun, pipeOf, queueRun, srcOf, startRun, testConn, trigOf, type RunOpts } from './logic';
 import { pipeWizard, SAMPLE_FILES, sourceWizard, type PipeSaved, type SourceSaved } from './wizards';
 import { hasActiveExport, loadPg, PG_ACTIVE_REFRESH_MS, pgStore } from './pgLive';
@@ -151,12 +151,13 @@ export function useIngest(): IngestCtx & { tenant: IngestTenantKey | null; liveS
     };
     const checkToast = (name: string, r: KapConnectorCheck) => (r.status === 'ok' ? d.toast(`${name}: connection check succeeded.`) : toast.error(`${name}: connection check failed. ${checkMessage(r)}`));
 
-    const kapSourceWizard = (mode: ConnMode, name?: string) => {
+    const kapSourceWizard = (mode: ConnMode, name?: string, onPostgres?: () => void) => {
       const c = name ? conn(name) : null;
       d.wizard(
         connectorWizard({
           conn: c,
           mode,
+          onPostgres,
           existing: (kapNow()?.conns ?? []).map((x) => x.name).concat(fresh().sources.filter(isSess).map((s) => s.id)),
           finish: async (v) => {
             const nm = String(v.name).trim();
@@ -380,13 +381,9 @@ export function useIngest(): IngestCtx & { tenant: IngestTenantKey | null; liveS
     const a: IngestCtx['a'] = {
       addSource: () => {
         if (!live.on) return d.wizard(sourceWizard(fresh(), null, actor, saveSource));
-        d.form('Create data source', sourceTypeFields(), 'Next', (v) => {
-          if (v.type === PG_CHOICE) {
-            window.setTimeout(() => !pgMissing() && pgA.addSource(), 0);
-            return '';
-          }
-          window.setTimeout(() => kapSourceWizard('create'), 0); // S3: a KAP connector
-          return '';
+        // one wizard: source type and name on the first step; PostgreSQL switches to its own wizard
+        kapSourceWizard('create', undefined, () => {
+          if (!pgMissing()) pgA.addSource();
         });
       },
       editSource: (s: Source) => {
