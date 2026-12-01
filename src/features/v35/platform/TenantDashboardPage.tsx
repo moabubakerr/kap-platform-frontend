@@ -6,12 +6,8 @@
  * The shell only opens this page for accounts allowed on the tenant's
  * dashboard; links go to the tenant's screens, which apply their own access.
  */
-import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { fetchAgents, fetchJobs } from '@/api/platformLive';
-import { listWfRuns } from '@/api/platformWf';
-import { listEvalRuns } from '@/api/platformEval';
-import { friendlyError } from '@/lib/friendlyError';
+import { useNavigate } from 'react-router-dom';
+import { LiveTenantDashboard } from './LiveDashboard';
 import {
   Bot, CalendarClock, CircleX, Cpu, Database, Languages, Layers, MessageSquare, MessageSquarePlus, MessagesSquare, Play, Plug, Search, Table2, TriangleAlert, Upload, User, UserPlus, Users, Workflow, type LucideIcon,
 } from 'lucide-react';
@@ -37,121 +33,7 @@ export default function TenantDashboardPage() {
   return <SceaiDashboard />;
 }
 
-// ------------------------------------------------------------------ live tenant
-const DAY = 86_400_000;
-const pctOf = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 
-/** A number that links to where it comes from. */
-function LiveKpi({ to, k, v, d, tone }: { to: string; k: string; v: string; d: string; tone?: 'bad' | 'warn' | 'ok' }) {
-  const fg = tone === 'bad' ? 'text-danger-fg' : tone === 'warn' ? 'text-warning-fg' : 'text-ink-strong';
-  return (
-    <Link to={to} className="rounded-card border border-line-subtle bg-surface px-4 py-3.5 hover:border-brand focus-visible:shadow-focus focus-visible:outline-none">
-      <div className="text-[12.5px] text-ink-muted">{k}</div>
-      <div className={`mt-1 text-[28px] font-semibold ${fg}`}>{v}</div>
-      <div className="mt-0.5 text-xs text-ink-muted">{d}</div>
-    </Link>
-  );
-}
-
-/**
- * The live tenant's home: real figures (agents, jobs of the last 7 days,
- * workflow runs waiting for a person, the latest evaluation), each linking to
- * its page, the recent failures, and the steps to build an assistant.
- */
-function LiveTenantDashboard({ name, desc, tenantId }: { name: string; desc: string; tenantId: string }) {
-  const base = useBase();
-  const openPalette = useOpenPalette();
-  const opt = { staleTime: 30_000, retry: false } as const;
-  const agents = useQuery({ queryKey: ['pg-agents', tenantId], queryFn: () => fetchAgents(tenantId), ...opt });
-  const jobs = useQuery({ queryKey: ['dash-jobs', tenantId], queryFn: () => fetchJobs(tenantId, 200), ...opt });
-  const wf = useQuery({ queryKey: ['dash-wf', tenantId], queryFn: () => listWfRuns(tenantId, { limit: 100 }), ...opt });
-  const ev = useQuery({ queryKey: ['dash-ev', tenantId], queryFn: () => listEvalRuns(tenantId, { limit: 20 }), ...opt });
-  const now = Date.now();
-  const week = (jobs.data?.items ?? []).filter((j) => now - Date.parse(j.created_at) < 7 * DAY);
-  const ok = week.filter((j) => j.status === 'succeeded').length;
-  const failed = week.filter((j) => j.status === 'failed');
-  const running = week.filter((j) => j.status === 'running' || j.status === 'waiting').length;
-  const waiting = (wf.data?.items ?? []).filter((r) => r.status === 'waiting');
-  const lastEval = (ev.data?.items ?? []).find((r) => r.status === 'succeeded' || r.status === 'failed');
-  const n = (q: { isLoading: boolean; isError: boolean }, v: string) => (q.isLoading ? '…' : q.isError ? '—' : v);
-  const to = (p: string) => `${base}/${p}`;
-  const steps: [string, string, string][] = [
-    ['Connect a data source', 'Where the files are (an S3 bucket).', 'sources'],
-    ['Create a collection', 'The files processed: documents made searchable, or indicator values.', 'collections?create=1'],
-    ['Create an agent', 'Give it the collection and the tools to use it.', 'agents?create=1'],
-    ['Ask it questions', 'In the Playground, with the trace of every answer.', 'playground'],
-    ['Evaluate it', 'A test set of questions with their key facts, run on every change.', 'agents/evaluation'],
-  ];
-  return (
-    <div className="flex max-w-[1320px] flex-col gap-6 px-8 pb-12 pt-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="min-w-[240px] flex-1">
-          <h1 className="h1">{name}</h1>
-          <div className="mt-0.5 text-ink-muted">{desc}</div>
-        </div>
-        <button type="button" onClick={openPalette} className="flex h-[38px] min-w-[220px] flex-[0_1_360px] items-center gap-2.5 rounded-card border border-line bg-surface px-3 text-left text-[13px] text-ink-subtle">
-          <Search size={15} />
-          <span className="flex-1 truncate">Go to a page, agent or job</span>
-          <span className="rounded-[3px] border border-line px-1.5 py-px font-mono text-[11px]">Ctrl K</span>
-        </button>
-      </div>
-
-      <section className="flex flex-col gap-2.5">
-        <h2 className="m-0 text-[15px] font-semibold text-ink-strong">Last 7 days</h2>
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))' }}>
-          <LiveKpi to={to('agents')} k="Agents" v={n(agents, String(agents.data?.items.length ?? 0))} d="In this tenant" />
-          <LiveKpi to={to('monitoring')} k="Agent jobs" v={n(jobs, String(week.length))} d={`${pctOf(ok, week.length - running)} succeeded${running ? ` · ${running} running` : ''}`} />
-          <LiveKpi to={to('monitoring')} k="Failed jobs" v={n(jobs, String(failed.length))} d={failed.length ? 'Open them for the reason' : 'None'} tone={failed.length ? 'bad' : undefined} />
-          <LiveKpi to={to('workflows')} k="Waiting for a person" v={n(wf, String(waiting.length))} d="Workflow steps to review" tone={waiting.length ? 'warn' : undefined} />
-          <LiveKpi
-            to={lastEval ? to(`agents/evaluation/runs/${encodeURIComponent(lastEval.id)}`) : to('agents/evaluation')}
-            k="Latest evaluation"
-            v={n(ev, lastEval?.summary?.pass_rate != null ? `${Math.round(lastEval.summary.pass_rate * 100)}%` : '—')}
-            d={lastEval ? `${lastEval.set_name} · ${lastEval.agent_name ?? 'run'}${lastEval.regressed ? ' · regressed' : ''}` : 'No evaluation yet'}
-            tone={lastEval?.regressed ? 'bad' : undefined}
-          />
-        </div>
-      </section>
-
-      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,420px),1fr))' }}>
-        <section className={`${card} flex flex-col`}>
-          <h2 className="m-0 border-b border-line-subtle px-4 py-3 text-[15px] font-semibold text-ink-strong">Recent failures</h2>
-          {jobs.isLoading ? (
-            <div className="px-4 py-6 text-[13px] text-ink-muted">Loading…</div>
-          ) : !failed.length ? (
-            <div className="px-4 py-6 text-[13px] text-ink-muted">No failed jobs in the last 7 days.</div>
-          ) : (
-            failed.slice(0, 6).map((j) => (
-              <Link key={j.id} to={to(`monitoring/runs/${j.id}`)} className="flex items-start gap-3 border-t border-line-subtle px-4 py-2.5 text-[13px] first:border-t-0 hover:bg-surface-hover">
-                <CircleX size={15} className="mt-0.5 flex-none text-danger-fg" />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-mono text-[12.5px] text-ink-strong">{j.agent_name ?? j.agent_id}</span>
-                  <span className="ellipsis block text-xs text-ink-muted">{friendlyError(j.error ?? 'Failed').split('\nDetails:')[0]}</span>
-                </span>
-              </Link>
-            ))
-          )}
-        </section>
-        <section className={`${card} flex flex-col`}>
-          <h2 className="m-0 border-b border-line-subtle px-4 py-3 text-[15px] font-semibold text-ink-strong">Build an assistant</h2>
-          <ol className="m-0 list-none p-0">
-            {steps.map(([t, d, p], i) => (
-              <li key={t} className="border-t border-line-subtle first:border-t-0">
-                <Link to={to(p)} className="flex items-start gap-3 px-4 py-2.5 hover:bg-surface-hover">
-                  <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-brand-tint text-xs font-semibold text-brand">{i + 1}</span>
-                  <span className="min-w-0">
-                    <span className="block text-[13.5px] font-medium text-ink-strong">{t}</span>
-                    <span className="block text-xs text-ink-muted">{d}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </section>
-      </div>
-    </div>
-  );
-}
 
 function KpiCard({ k, v, d }: { k: string; v: string; d: string }) {
   return (
