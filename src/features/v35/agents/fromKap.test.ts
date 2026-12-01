@@ -247,9 +247,9 @@ describe('live screens', () => {
     const m = agentScreen(c, 'sandbox_indicators_agent', 'config', () => {});
     expect(m.head.tabs!.map((t) => t.label)).toEqual(['Overview', 'Configuration', 'Evaluation', 'Activity']);
     expect(m.head.add!.l).toBe('Try in Playground');
-    expect(m.sections.map((s) => s.title)).toEqual(expect.arrayContaining(['Identity', 'Instructions and model', 'Limits']));
+    expect(m.sections.map((s) => s.title)).toEqual(expect.arrayContaining(['Identity', 'Instructions, model and knowledge', 'Limits']));
     // knowledge and tools are part of the configuration
-    expect(m.sections.map((s) => s.title)).toEqual(expect.arrayContaining(['Knowledge', 'Tools']));
+    expect(m.sections.map((s) => s.title)).toEqual(expect.arrayContaining(['Tools']));
     // workflow-only section only for workflow agents
     expect(m.sections.some((s) => s.title === 'Input and output')).toBe(false);
     expect(agentScreen(c, 'intent_agent', 'config', () => {}).sections.some((s) => s.title === 'Input and output')).toBe(true);
@@ -271,8 +271,9 @@ describe('live screens', () => {
     expect(ov.sections.find((s) => s.stats)!.stats!.map((s) => s.k)).toEqual(['Questions · 7 days', 'Answered', 'Answer time (p95)', 'Failed recently']);
     const act0 = agentScreen(c, 'sandbox_indicators_agent', 'activity', () => {});
     const q = act0.sections.find((s) => s.title === 'Questions')!;
-    expect(q.rows).toHaveLength(2);
-    q.rows![0].onClick!();
+    const feed = (q.custom as React.ReactElement<{ questions: { open: () => void }[] }>).props.questions;
+    expect(feed).toHaveLength(2);
+    feed[0].open();
     expect(go.run).toHaveBeenCalled();
   });
 

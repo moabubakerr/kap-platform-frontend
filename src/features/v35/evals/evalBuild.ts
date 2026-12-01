@@ -4,8 +4,10 @@
  * per question (and the comparison with an earlier run), and the Evaluation
  * tab of a KAP agent. Pure: context in, model out.
  */
+import * as React from 'react';
 import { ClipboardCheck, ListChecks, MessageSquareText, Target, TrendingDown } from 'lucide-react';
-import { act, cell, fr } from '@/engine/build';
+import { EvalHero, RunList } from './EvalAgentParts';
+import { act, cell } from '@/engine/build';
 import type { Action, CardItem, KV, Row, ScreenModel, Section } from '@/engine/types';
 import type { EvalCase, EvalResult, EvalRun, EvalSchedule, EvalSet } from '@/api/platformEval';
 import { EVAL_FEATURE_MISSING } from '@/api/platformEval';
@@ -416,26 +418,49 @@ export function agentEvalSections(c: EvalCtx, kapId: string): Section[] {
   const sets = c.st?.sets ?? [];
   const last = runs.find((r) => r.status === 'succeeded');
   const sections: Section[] = [];
-  if (last?.regressed) sections.push({ callout: `The latest evaluation regressed: ${last.regress_reason ?? 'the pass rate fell'}.` });
-  if (last?.summary)
+  const runIt = c.canRun && sets.length ? { l: 'Run evaluation', f: () => c.a.run({ agentId: kapId }) } : undefined;
+  if (last?.summary) {
+    const s = last.summary;
     sections.push({
-      form: true,
       title: 'Latest result',
-      rows: [
-        fr('Test set', last.set_name, relTime(last.finished_at ?? last.created_at, c.now), [act('Open run', () => c.go.run(last.id))]),
-        fr('Passed', `${last.summary.passed} of ${last.summary.total}`, `Pass rate ${pct(last.summary.pass_rate)}`),
-        ...(last.options.judge ? [fr('Judge', `Correctness ${score5(last.summary.correctness)}`, `Grounding ${score5(last.summary.grounding)} · completeness ${score5(last.summary.completeness)}`)] : []),
-        fr('Latency', `p95 ${fmtMs(last.summary.latency_ms_p95)}`, `Average ${fmtMs(last.summary.latency_ms_avg)}`),
-      ],
+      custom: React.createElement(EvalHero, {
+        rate: s.pass_rate,
+        passed: s.passed,
+        total: s.total,
+        set: last.set_name,
+        when: `Finished ${relTime(last.finished_at ?? last.created_at, c.now)}`,
+        regressed: last.regressed ? `Regressed: ${last.regress_reason ?? 'the pass rate fell'}` : undefined,
+        judge: last.options.judge ? { correctness: score5(s.correctness), grounding: score5(s.grounding), completeness: score5(s.completeness) } : null,
+        p95: fmtMs(s.latency_ms_p95),
+        avg: fmtMs(s.latency_ms_avg),
+        trend: passTrend(runs).slice(-12),
+        open: { l: 'Open run', f: () => c.go.run(last.id) },
+        run: runIt,
+      }),
     });
-  sections.push(
-    runsSection(c, runs, 'Evaluation runs', {
-      showAgent: false,
-      empty: sets.length ? 'This agent has not been evaluated yet. Run a test set against it.' : 'No test sets yet. Create one under Evaluation datasets.',
-      sacts: [...(c.canRun && sets.length ? [act('Run evaluation', () => c.a.run({ agentId: kapId }), 'primary')] : []), act('Test sets', c.go.sets)],
+  }
+  sections.push({
+    title: 'Evaluation runs',
+    badge: String(runs.length),
+    sacts: [...(runIt ? [act(runIt.l, runIt.f, last ? 'outline' : 'primary')] : []), act('Test sets', c.go.sets)],
+    custom: React.createElement(RunList, {
+      empty: sets.length ? 'This agent has not been evaluated yet.' : 'No test sets yet. Create one under Evaluations.',
+      run: runIt,
+      runs: runs.map((r) => ({
+        id: r.id,
+        set: r.set_name,
+        label: r.label || undefined,
+        pill: runPill(r),
+        outcome: runOutcome(r),
+        rate: r.summary?.pass_rate ?? null,
+        judge: r.options?.judge && r.summary?.correctness != null ? score5(r.summary.correctness) : undefined,
+        when: relTime(r.started_at ?? r.created_at, c.now),
+        trigger: r.trigger && r.trigger !== 'manual' ? TRIGGER_L[r.trigger] : undefined,
+        regressed: r.regressed && r.regress_reason ? trunc(r.regress_reason, 110) : undefined,
+        open: () => c.go.run(r.id),
+      })),
     }),
-  );
-  sections[sections.length - 1].note = trendNote(runs);
+  });
   sections.push(schedulesSection(c, (c.st?.schedules ?? []).filter((s) => s.agent_id === kapId), { agentId: kapId }));
   return sections;
 }

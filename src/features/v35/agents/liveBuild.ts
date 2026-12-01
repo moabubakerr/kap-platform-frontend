@@ -6,9 +6,9 @@
  */
 import * as React from 'react';
 import { Bot, CheckCircle2, Database, MessagesSquare, Timer, Wrench, XCircle, Zap } from 'lucide-react';
-import { act, cell, fr } from '@/engine/build';
-import type { Action, CardItem, Filters, Row, ScreenModel, Section, Stat } from '@/engine/types';
-import { AgentOverview, Blocks, CollectionCards, IdentityCard, LimitsGrid, ToolChips, type Btn } from './LiveAgentParts';
+import { act, fr } from '@/engine/build';
+import type { Action, CardItem, Filters, ScreenModel, Section, Stat } from '@/engine/types';
+import { AgentOverview, Blocks, IdentityCard, LimitsGrid, QuestionFeed, ToolChips, type Btn, type FeedQ } from './LiveAgentParts';
 import { wfUsing, type Agent } from '@/v35/data/agentFactory';
 import type { AgentsCtx, ListFilters } from './build';
 import { fmtSecs, JOB_ST, KAP_LIMITS, kapOf, relTime, TYPE_L, TYPE_SHORT, type KapEdit, type KapJob, type LiveOpts, type LiveTest } from './fromKap';
@@ -38,7 +38,6 @@ export const SESSION_VERSIONS =
 export const SESSION_EVAL =
   'Session only. KAP has no evaluation or evaluation gate. Evaluation runs here are simulated in this browser session; they do not change KAP and do not block changes. To run the agent for real, use the Testing tab.';
 
-const row = (key: string, cells: Row['cells'], acts: Action[] = []): Row => ({ key, cells, acts });
 const canUpd = (c: AgentsCtx, a: string) => c.can('agent:update', 'agent', a);
 const canDel = (c: AgentsCtx, a: string) => c.can('agent:delete', 'agent', a) || canUpd(c, a);
 const canExec = (c: AgentsCtx, a: string) => c.can('agent:execute', 'agent', a) || canUpd(c, a);
@@ -150,15 +149,7 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
           changed: relTime(K.updated_at, L.now),
           openCollection: (n: string) => c.go.collection(n),
           edit: upd ? { l: 'Edit', f: () => setTab('config') } : undefined,
-          questions: k.jobs.slice(0, 6).map((j) => ({
-            id: j.id,
-            q: jobQ(j),
-            st: j.status === 'failed' ? ('bad' as const) : j.status === 'succeeded' ? ('ok' as const) : ('busy' as const),
-            err: j.error ? friendlyError(j.error).split('\nDetails:')[0] : undefined,
-            when: relTime(j.created_at, L.now),
-            took: jobDur(j, L.now),
-            open: () => c.go.run(j.id),
-          })),
+          questions: feedOf(c, k.jobs.slice(0, 6)),
           all: { l: 'All activity', f: () => setTab('activity') },
           tryIt: canExec(c, a.id) ? { l: 'Try in Playground', f: () => c.go.playground(K.name) } : undefined,
         }),
@@ -185,11 +176,19 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
         }),
       },
       {
-        title: 'Instructions and model',
+        title: 'Instructions, model and knowledge',
         custom: React.createElement(Blocks, {
           items: [
             { icon: 'instructions', label: 'Instructions', value: K.system_prompt_is_set ? 'Written' : 'Not written yet', ok: K.system_prompt_is_set, hint: 'Saving new instructions replaces the old ones.', act: btn('system_prompt', K.system_prompt_is_set ? 'Rewrite' : 'Write') },
             { icon: 'model', label: 'Model', value: K.model_ref, act: btn('model_ref', 'Change') },
+            {
+              icon: 'knowledge',
+              label: 'Knowledge',
+              value: K.collections.length ? `${K.collections.length} ${K.collections.length === 1 ? 'collection' : 'collections'}` : 'No collections',
+              hint: K.collections.length ? undefined : 'The agent can still use tools.',
+              chips: K.collections.map((n) => ({ n, open: () => c.go.collection(n), ok: info[n]?.kind === 'document' ? info[n].ok : null })),
+              act: btn('collections', 'Edit'),
+            },
             ...(search
               ? [
                   { icon: 'search' as const, label: 'How it searches documents', value: 'Set in the instructions', hint: 'For ' + K.collections.filter((n) => info[n]?.kind !== 'indicators').join(', '), act: btn('system_prompt', 'Rewrite') },
@@ -213,20 +212,6 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
             } as Section,
           ]
         : []),
-      // knowledge and tools: what the agent can use
-      {
-        title: 'Knowledge',
-        badge: String(K.collections.length),
-        sacts: ed('collections'),
-        custom: React.createElement(CollectionCards, {
-          empty: 'No collections. The agent can still use tools.',
-          items: K.collections.map((n) => {
-            const i = info[n];
-            const doc = i?.kind === 'document';
-            return { n, kind: !i ? 'Collection' : doc ? 'Documents' : 'Indicators', ready: doc ? i.ok : null, why: doc && !i.ok ? i.missing.join('; ') : undefined, open: () => c.go.collection(n) };
-          }),
-        }),
-      },
       {
         title: 'Tools',
         badge: String(K.allowed_tools.length),
@@ -244,7 +229,12 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
   if (tab === 'activity') {
     return [
       { stats: agentStats(a, k.jobs) },
-      { ...jobsSec(c, a, 'Questions'), sacts: [...(canExec(c, a.id) ? [act('Ask a question', () => c.go.playground(K.name), 'primary')] : []), act('Open Monitoring', c.go.monitoring, 'ghost')] },
+      {
+        title: 'Questions',
+        badge: String(k.jobs.length),
+        sacts: [...(canExec(c, a.id) ? [act('Ask a question', () => c.go.playground(K.name), 'primary')] : []), act('Open Monitoring', c.go.monitoring, 'ghost')],
+        custom: React.createElement(QuestionFeed, { questions: feedOf(c, k.jobs), filter: true, tryIt: canExec(c, a.id) ? { l: 'Try in Playground', f: () => c.go.playground(K.name) } : undefined }),
+      },
     ];
   }
   return null;
@@ -260,17 +250,16 @@ function agentStats(a: Agent, jobs: KapJob[]): Stat[] {
   ];
 }
 
-function jobsSec(c: AgentsCtx, a: Agent, title: string): Section {
-  const L = c.live!;
-  const k = kapOf(a)!;
-  return {
-    title,
-    empty: 'No questions yet. Try the agent in the Playground.',
-    cols: ['Question', 'Result', 'When', 'Took'],
-    mode: 'inline',
-    rows: k.jobs.map((j) => ({
-      ...row('rj:' + j.id, [cell(jobQ(j), { sub: j.error ? friendlyError(j.error).split('\nDetails:')[0] : '' }), cell('', { p: stP(JOB_ST[j.status]) }), cell(relTime(j.created_at, L.now)), cell(jobDur(j, L.now))]),
-      onClick: () => c.go.run(j.id),
-    })),
-  };
+/** KAP jobs as entries of the question feed. */
+export function feedOf(c: AgentsCtx, jobs: KapJob[]): FeedQ[] {
+  const now = c.live!.now;
+  return jobs.map((j) => ({
+    id: j.id,
+    q: jobQ(j),
+    st: j.status === 'failed' ? 'bad' : j.status === 'succeeded' ? 'ok' : 'busy',
+    err: j.error ? friendlyError(j.error).split('\nDetails:')[0] : undefined,
+    when: relTime(j.created_at, now),
+    took: jobDur(j, now),
+    open: () => c.go.run(j.id),
+  }));
 }

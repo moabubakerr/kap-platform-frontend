@@ -128,40 +128,72 @@ export function AgentOverview(p: OverviewProps) {
       </section>
 
       {/* the latest questions, as a feed */}
-      <section className="card flex flex-col rounded-xl">
-        <div className="flex items-center justify-between px-5 pb-2 pt-5">
-          <h3 className="m-0 text-[15px] font-semibold text-ink-strong">Latest questions</h3>
-          <Act b={p.all} />
-        </div>
-        {p.questions.length ? (
-          <ul className="m-0 list-none p-0">
-            {p.questions.map((q) => (
-              <li key={q.id}>
-                <button type="button" onClick={q.open} className="flex w-full items-start gap-3 border-t border-line-subtle px-5 py-3 text-left transition-colors hover:bg-surface-hover">
-                  <span className="mt-0.5">
-                    {q.st === 'ok' ? <CheckCircle2 size={16} className="text-success" /> : q.st === 'bad' ? <XCircle size={16} className="text-danger-fg" /> : <CircleDashed size={16} className="text-ink-subtle" />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 text-[13.5px] text-ink-strong">{q.q}</span>
-                    {q.err && <span className="mt-0.5 block text-[12px] text-danger-fg">{q.err}</span>}
-                  </span>
-                  <span className="flex flex-none flex-col items-end text-[11.5px] text-ink-muted">
-                    <span>{q.when}</span>
-                    <span className="tabular-nums">{q.took}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="flex flex-col items-center gap-3 px-5 py-10 text-center text-[13px] text-ink-muted">
-            <MessageSquare size={22} className="text-ink-subtle" />
-            No questions yet.
-            <Act b={p.tryIt} v="outline" />
-          </div>
-        )}
-      </section>
+      <QuestionFeed title="Latest questions" questions={p.questions} head={<Act b={p.all} />} tryIt={p.tryIt} />
     </div>
+  );
+}
+
+export type FeedQ = OverviewProps['questions'][number];
+
+/**
+ * Questions the agent was asked, newest first: result mark, question, error,
+ * when and how long. With `filter`, a search box and All / Answered / Failed.
+ */
+export function QuestionFeed({ title, questions, head, tryIt, filter }: { title?: string; questions: FeedQ[]; head?: React.ReactNode; tryIt?: Btn; filter?: boolean }) {
+  const [show, setShow] = React.useState<'all' | 'ok' | 'bad'>('all');
+  const [q, setQ] = React.useState('');
+  const n = { all: questions.length, ok: questions.filter((x) => x.st === 'ok').length, bad: questions.filter((x) => x.st === 'bad').length };
+  const vis = questions.filter((x) => (show === 'all' || x.st === show) && (!q || x.q.toLowerCase().includes(q.toLowerCase())));
+  return (
+    <section className="card flex flex-col rounded-xl">
+      {(title || head) && (
+        <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-5">
+          {title && <h3 className="m-0 text-[15px] font-semibold text-ink-strong">{title}</h3>}
+          <div className="flex items-center gap-2">{head}</div>
+        </div>
+      )}
+      {filter && questions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-5 pb-3 pt-1">
+          <div className="flex gap-1 rounded-lg bg-surface-sunken p-1">
+            {([['all', 'All'], ['ok', 'Answered'], ['bad', 'Failed']] as const).map(([k, l]) => (
+              <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)} className={cn('rounded-md px-3 py-1 text-[12.5px] font-medium transition-colors', show === k ? 'bg-surface text-ink-strong shadow-sm' : 'text-ink-muted hover:text-ink-strong')}>
+                {l} <span className="tabular-nums text-ink-subtle">{n[k]}</span>
+              </button>
+            ))}
+          </div>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search questions" aria-label="Search questions" className="h-8 min-w-[180px] flex-1 rounded-lg border border-line bg-surface px-3 text-[13px] outline-none focus-visible:shadow-focus" />
+        </div>
+      )}
+      {vis.length ? (
+        <ul className="m-0 list-none p-0">
+          {vis.map((x) => (
+            <li key={x.id}>
+              <button type="button" onClick={x.open} className="flex w-full items-start gap-3 border-t border-line-subtle px-5 py-3 text-left transition-colors hover:bg-surface-hover">
+                <span className="mt-0.5">
+                  {x.st === 'ok' ? <CheckCircle2 size={16} className="text-success" /> : x.st === 'bad' ? <XCircle size={16} className="text-danger-fg" /> : <CircleDashed size={16} className="text-ink-subtle" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-[13.5px] text-ink-strong">{x.q}</span>
+                  {x.err && <span className="mt-0.5 block text-[12px] text-danger-fg">{x.err}</span>}
+                </span>
+                <span className="flex flex-none flex-col items-end text-[11.5px] text-ink-muted">
+                  <span>{x.when}</span>
+                  <span className="tabular-nums">{x.took}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : questions.length ? (
+        <div className="border-t border-line-subtle px-5 py-8 text-center text-[13px] text-ink-muted">Nothing matches.</div>
+      ) : (
+        <div className="flex flex-col items-center gap-3 px-5 py-10 text-center text-[13px] text-ink-muted">
+          <MessageSquare size={22} className="text-ink-subtle" />
+          No questions yet.
+          <Act b={tryIt} v="outline" />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -196,14 +228,17 @@ export function IdentityCard({ name, purpose, kind, assistant, rename, editPurpo
 }
 
 export interface BlockItem {
-  icon: 'instructions' | 'model' | 'search';
+  icon: 'instructions' | 'model' | 'search' | 'knowledge';
   label: string;
   value: string;
   ok?: boolean;
   hint?: string;
+  /** clickable chips under the value (e.g. the collections) */
+  chips?: { n: string; open: () => void; ok?: boolean | null }[];
   act?: Btn;
 }
-const BLOCK_ICON = { instructions: FileText, model: Cpu, search: Search } as const;
+const BLOCK_ICON = { instructions: FileText, model: Cpu, search: Search, knowledge: Database } as const;
+const BLOCK_TONE = { instructions: 'var(--brand)', model: 'var(--info)', search: 'var(--brand)', knowledge: 'var(--success)' } as const;
 
 export function Blocks({ items }: { items: BlockItem[] }) {
   return (
@@ -211,7 +246,7 @@ export function Blocks({ items }: { items: BlockItem[] }) {
       {items.map((b) => (
         <div key={b.label} className="card flex flex-col gap-3 rounded-xl p-4">
           <div className="flex items-start gap-3">
-            <Tile icon={BLOCK_ICON[b.icon]} tone={b.icon === 'model' ? 'var(--info)' : 'var(--brand)'} />
+            <Tile icon={BLOCK_ICON[b.icon]} tone={BLOCK_TONE[b.icon]} />
             <div className="min-w-0 flex-1">
               <div className="text-[12px] text-ink-muted">{b.label}</div>
               <div className="mt-0.5 flex items-center gap-1.5 text-[14px] font-semibold text-ink-strong">
@@ -219,6 +254,17 @@ export function Blocks({ items }: { items: BlockItem[] }) {
                 <span className={cn('ellipsis', b.icon === 'model' && 'font-mono text-[13.5px]')}>{b.value}</span>
               </div>
               {b.hint && <div className="mt-1 text-[12px] text-ink-muted">{b.hint}</div>}
+              {b.chips && b.chips.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {b.chips.map((ch) => (
+                    <button key={ch.n} type="button" onClick={ch.open} title={ch.ok === false ? 'Not ready for search' : undefined} className="inline-flex items-center gap-1 rounded-full bg-brand-tint px-2.5 py-0.5 text-[12px] font-medium text-brand hover:underline">
+                      {ch.ok === true && <CheckCircle2 size={11} className="text-success" />}
+                      {ch.ok === false && <CircleDashed size={11} className="text-warning-fg" />}
+                      {ch.n}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           {b.act && (

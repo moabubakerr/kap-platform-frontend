@@ -169,7 +169,8 @@ describe('screens', () => {
     const s = agentEvalSections(ctx(), 'ag1');
     expect(s.map((x) => x.title)).toEqual(['Latest result', 'Evaluation runs', 'Automatic runs']);
     expect(s[2].rows!.length).toBe(1);
-    expect(s[1].rows!.length).toBe(2);
-    expect(agentEvalSections(ctx(), 'other')[0].rows).toEqual([]);
+    const runsOf = (x: (typeof s)[number]) => (x.custom as React.ReactElement<{ runs: unknown[] }>).props.runs;
+    expect(runsOf(s[1])).toHaveLength(2);
+    expect(runsOf(agentEvalSections(ctx(), 'other')[0])).toEqual([]);
   });
 });
