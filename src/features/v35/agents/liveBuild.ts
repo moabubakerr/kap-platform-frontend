@@ -4,9 +4,11 @@
  * configuration per agent), and what it does not have is said plainly.
  * Pure: context in, sections out. `build.ts` calls these when `c.live` is set.
  */
-import { Bot, Database, MessagesSquare, Wrench, Zap } from 'lucide-react';
+import * as React from 'react';
+import { Bot, CheckCircle2, Database, MessagesSquare, Timer, Wrench, XCircle, Zap } from 'lucide-react';
 import { act, cell, fr } from '@/engine/build';
-import type { Action, CardItem, Filters, Row, ScreenModel, Section } from '@/engine/types';
+import type { Action, CardItem, Filters, Row, ScreenModel, Section, Stat } from '@/engine/types';
+import { AgentOverview, Blocks, CollectionCards, IdentityCard, LimitsGrid, ToolChips, type Btn } from './LiveAgentParts';
 import { wfUsing, type Agent } from '@/v35/data/agentFactory';
 import type { AgentsCtx, ListFilters } from './build';
 import { fmtSecs, JOB_ST, KAP_LIMITS, kapOf, relTime, TYPE_L, TYPE_SHORT, type KapEdit, type KapJob, type LiveOpts, type LiveTest } from './fromKap';
@@ -132,61 +134,70 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
 
   if (tab === 'overview') {
     const ws = wfUsing(c.D, a.id);
-    const fails = k.jobs.filter((j) => j.status === 'failed').length;
     return [
       ...warn,
       // how it is doing, at a glance
+      { stats: agentStats(a, k.jobs) },
+      // what it is and uses, beside its latest questions
       {
-        stats: [
-          { k: 'Questions · 7 days', v: String(a.m[0]), c: 'var(--brand)' },
-          { k: 'Answered', v: a.m[1] ? a.m[1] + '%' : '—', c: 'var(--success)' },
-          { k: 'Answer time (p95)', v: a.m[2] || '—', c: 'var(--info)' },
-          { k: 'Failed recently', v: String(fails), c: fails ? 'var(--danger)' : 'var(--neutral-500)' },
-        ],
+        custom: React.createElement(AgentOverview, {
+          kind: TYPE_L[K.type] ?? K.type,
+          assistant: K.type === 'planner_and_executor',
+          model: K.model_ref,
+          collections: K.collections,
+          tools: K.allowed_tools,
+          workflows: ws.map((w) => ({ n: w.n, open: () => c.go.workflow(w.id, 'designer') })),
+          changed: relTime(K.updated_at, L.now),
+          openCollection: (n: string) => c.go.collection(n),
+          edit: upd ? { l: 'Edit', f: () => setTab('config') } : undefined,
+          questions: k.jobs.slice(0, 6).map((j) => ({
+            id: j.id,
+            q: jobQ(j),
+            st: j.status === 'failed' ? ('bad' as const) : j.status === 'succeeded' ? ('ok' as const) : ('busy' as const),
+            err: j.error ? friendlyError(j.error).split('\nDetails:')[0] : undefined,
+            when: relTime(j.created_at, L.now),
+            took: jobDur(j, L.now),
+            open: () => c.go.run(j.id),
+          })),
+          all: { l: 'All activity', f: () => setTab('activity') },
+          tryIt: canExec(c, a.id) ? { l: 'Try in Playground', f: () => c.go.playground(K.name) } : undefined,
+        }),
       },
-      // what it is and what it uses
-      {
-        form: true,
-        title: 'About',
-        sacts: upd ? [act('Edit', () => setTab('config'))] : [],
-        rows: [
-          fr('Kind', TYPE_L[K.type] ?? K.type),
-          fr('Model', K.model_ref),
-          fr('Knowledge', K.collections.join(', ') || 'No collections', '', K.collections.length ? [act('Open', () => c.go.collection(K.collections[0]))] : []),
-          fr('Tools', K.allowed_tools.length ? K.allowed_tools.join(', ') : 'None'),
-          ...(ws.length ? [fr('Used in workflows', ws.map((w) => w.n).join(', '), '', [act('Open', () => c.go.workflow(ws[0].id, 'designer'))])] : []),
-          fr('Last changed', relTime(K.updated_at, L.now)),
-        ],
-      },
-      { ...jobsSec(c, a, 'Latest questions'), rows: jobsSec(c, a, '').rows!.slice(0, 5), sacts: [act('All activity', () => setTab('activity'))] },
     ];
   }
 
   if (tab === 'config') {
-    const lim = (key: (typeof KAP_LIMITS)[number][0]) => (K[key] != null ? String(K[key]) : 'Default');
     const cfg = K.config || {};
     const search = needsSearch(K.allowed_tools || [], K.collections || [], info);
+    const btn = (what: KapEdit, l: string): Btn | undefined => (upd ? { l, f: () => L.a.edit(a, what) } : undefined);
     return [
       ...warn,
       {
-        form: true,
         title: 'Identity',
         sacts: canDel(c, a.id) ? [act('Delete agent', () => L.a.remove(a))] : [],
-        rows: [fr('Name', K.name, '', ed('name', 'Rename')), fr('Purpose', K.description || '—', '', ed('description')), fr('Kind', TYPE_L[K.type] ?? K.type)],
+        custom: React.createElement(IdentityCard, {
+          name: K.name,
+          purpose: K.description || '',
+          kind: TYPE_L[K.type] ?? K.type,
+          assistant: K.type === 'planner_and_executor',
+          rename: btn('name', 'Rename'),
+          editPurpose: btn('description', 'Edit'),
+        }),
       },
       {
-        form: true,
         title: 'Instructions and model',
-        rows: [
-          fr('Instructions', K.system_prompt_is_set ? 'Written' : 'Not written yet', 'Saving new instructions replaces the old ones', ed('system_prompt', K.system_prompt_is_set ? 'Rewrite' : 'Write')),
-          fr('Model', K.model_ref, '', ed('model_ref', 'Change')),
-          ...(search
-            ? [
-                fr('How it searches documents', 'In the instructions, for ' + K.collections.filter((n) => info[n]?.kind !== 'indicators').join(', '), '', ed('system_prompt', 'Rewrite')),
-                fr('Search filter (advanced)', choice.mode === 'fixed' ? choice.value || '(empty)' : ENTITY_MODE_L.group, '', upd ? [act('Change', () => L.a.searchSetting(a))] : []),
-              ]
-            : []),
-        ],
+        custom: React.createElement(Blocks, {
+          items: [
+            { icon: 'instructions', label: 'Instructions', value: K.system_prompt_is_set ? 'Written' : 'Not written yet', ok: K.system_prompt_is_set, hint: 'Saving new instructions replaces the old ones.', act: btn('system_prompt', K.system_prompt_is_set ? 'Rewrite' : 'Write') },
+            { icon: 'model', label: 'Model', value: K.model_ref, act: btn('model_ref', 'Change') },
+            ...(search
+              ? [
+                  { icon: 'search' as const, label: 'How it searches documents', value: 'Set in the instructions', hint: 'For ' + K.collections.filter((n) => info[n]?.kind !== 'indicators').join(', '), act: btn('system_prompt', 'Rewrite') },
+                  { icon: 'search' as const, label: 'Search filter (advanced)', value: choice.mode === 'fixed' ? choice.value || '(empty)' : ENTITY_MODE_L.group, act: upd ? { l: 'Change', f: () => L.a.searchSetting(a) } : undefined },
+                ]
+              : []),
+          ],
+        }),
       },
       ...(K.type === 'workflow'
         ? [
@@ -202,54 +213,51 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
             } as Section,
           ]
         : []),
-      {
-        form: true,
-        title: 'Limits',
-        sacts: ed('limits'),
-        rows: KAP_LIMITS.map(([key, l]) => fr(l, lim(key))),
-      },
       // knowledge and tools: what the agent can use
       {
         title: 'Knowledge',
+        badge: String(K.collections.length),
         sacts: ed('collections'),
-        empty: 'No collections. The agent can still use tools.',
-        cols: ['Collection', 'Content', 'Ready for search'],
-        mode: 'inline',
-        rows: K.collections.map((n) => {
-          const i = info[n];
-          const doc = i?.kind === 'document';
-          return {
-            ...row('kc:' + n, [cell(n), cell(!i ? '—' : doc ? 'Documents' : 'Indicators'), doc ? cell('', { p: i.ok ? ['approved', 'Ready'] : ['review', 'Not yet'], sub: i.ok ? '' : i.missing.join('; ') }) : cell('—')]),
-            onClick: () => c.go.collection(n),
-          };
+        custom: React.createElement(CollectionCards, {
+          empty: 'No collections. The agent can still use tools.',
+          items: K.collections.map((n) => {
+            const i = info[n];
+            const doc = i?.kind === 'document';
+            return { n, kind: !i ? 'Collection' : doc ? 'Documents' : 'Indicators', ready: doc ? i.ok : null, why: doc && !i.ok ? i.missing.join('; ') : undefined, open: () => c.go.collection(n) };
+          }),
         }),
       },
       {
         title: 'Tools',
+        badge: String(K.allowed_tools.length),
         sacts: ed('allowed_tools'),
-        empty: 'No tools.',
-        cols: ['Tool'],
-        mode: 'inline',
-        rows: K.allowed_tools.map((n) => row('kt:' + n, [cell(n)])),
+        custom: React.createElement(ToolChips, { tools: K.allowed_tools, empty: 'No tools.' }),
+      },
+      {
+        title: 'Limits',
+        sacts: ed('limits'),
+        custom: React.createElement(LimitsGrid, { items: KAP_LIMITS.map(([key, l]) => ({ l, v: K[key] != null ? String(K[key]) : null })) }),
       },
     ];
   }
 
   if (tab === 'activity') {
-    const fails = k.jobs.filter((j) => j.status === 'failed');
     return [
-      {
-        stats: [
-          { k: 'Questions · 7 days', v: String(a.m[0]), c: 'var(--brand)' },
-          { k: 'Answered', v: a.m[1] ? a.m[1] + '%' : '—', c: 'var(--success)' },
-          { k: 'Answer time (p95)', v: a.m[2] || '—', c: 'var(--info)' },
-          { k: 'Failed recently', v: String(fails.length), c: fails.length ? 'var(--danger)' : 'var(--neutral-500)' },
-        ],
-      },
+      { stats: agentStats(a, k.jobs) },
       { ...jobsSec(c, a, 'Questions'), sacts: [...(canExec(c, a.id) ? [act('Ask a question', () => c.go.playground(K.name), 'primary')] : []), act('Open Monitoring', c.go.monitoring, 'ghost')] },
     ];
   }
   return null;
+}
+
+function agentStats(a: Agent, jobs: KapJob[]): Stat[] {
+  const fails = jobs.filter((j) => j.status === 'failed').length;
+  return [
+    { k: 'Questions · 7 days', v: String(a.m[0]), c: 'var(--brand)', icon: MessagesSquare },
+    { k: 'Answered', v: a.m[1] ? a.m[1] + '%' : '—', c: 'var(--success)', icon: CheckCircle2 },
+    { k: 'Answer time (p95)', v: a.m[2] || '—', c: 'var(--info)', icon: Timer },
+    { k: 'Failed recently', v: String(fails), c: fails ? 'var(--danger)' : 'var(--neutral-500)', icon: XCircle },
+  ];
 }
 
 function jobsSec(c: AgentsCtx, a: Agent, title: string): Section {

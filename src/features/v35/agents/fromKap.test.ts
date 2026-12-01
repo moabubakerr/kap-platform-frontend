@@ -247,8 +247,7 @@ describe('live screens', () => {
     const m = agentScreen(c, 'sandbox_indicators_agent', 'config', () => {});
     expect(m.head.tabs!.map((t) => t.label)).toEqual(['Overview', 'Configuration', 'Evaluation', 'Activity']);
     expect(m.head.add!.l).toBe('Try in Playground');
-    const model = m.sections.flatMap((s) => s.rows || []).find((r) => r.cells?.[0] && (r.cells[0] as { v?: string }).v === 'Model');
-    expect(model).toBeTruthy();
+    expect(m.sections.map((s) => s.title)).toEqual(expect.arrayContaining(['Identity', 'Instructions and model', 'Limits']));
     // knowledge and tools are part of the configuration
     expect(m.sections.map((s) => s.title)).toEqual(expect.arrayContaining(['Knowledge', 'Tools']));
     // workflow-only section only for workflow agents
