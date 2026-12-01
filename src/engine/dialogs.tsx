@@ -15,7 +15,7 @@
  */
 import * as React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Check, Copy, Plus, X } from 'lucide-react';
+import { Check, Copy, Download, FileText, Plus, UploadCloud, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -50,8 +50,15 @@ export type FormField =
   | { type: 'chips'; k: string; label: string; val?: string[]; opts: string[]; hint?: string }
   | { type: 'textarea'; k: string; label: string; val?: string; ph?: string; hint?: string; rows?: number }
   | { type: 'note'; label?: string; text: string; tone?: 'ok' | 'bad' | 'warn' | 'info' }
-  /** pick a local text file: its name goes to `k`, its content to `into` (e.g. a textarea, so it can be reviewed) */
-  | { type: 'file'; k: string; label: string; into: string; accept?: string; val?: string; hint?: string }
+  /**
+   * pick (or drop) a local text file: its name goes to `k`, its content to `into` (e.g. a textarea, so it can be
+   * reviewed). `example` offers a template file to download.
+   */
+  | { type: 'file'; k: string; label: string; into: string; accept?: string; val?: string; hint?: string; example?: { name: string; text: string } }
+  /** a list of short terms typed one by one (Enter adds one) and shown as chips; the value is one term per line */
+  | { type: 'terms'; k: string; label: string; val?: string; ph?: string; hint?: string; tone?: 'ok' | 'bad' | 'neutral' }
+  /** a heading that groups the fields after it */
+  | { type: 'heading'; label: string; sub?: string }
   | { type: 'button'; label: string; click: () => void; hint?: string }
   | { type: 'kv'; label?: string; rows: [string, unknown][] }
   | { type: 'dgm'; label?: string; dgm: DiagramSpec };
@@ -239,6 +246,144 @@ function FieldLabel({ text }: { text: string }) {
 }
 const TONE: Record<string, [string, string]> = { ok: ['var(--success-bg)', 'var(--success-fg)'], bad: ['var(--danger-bg)', 'var(--danger-fg)'], warn: ['var(--warning-bg)', 'var(--warning-fg)'], info: ['var(--info-bg)', 'var(--info)'] };
 
+type SetV = (k: string, val: any) => void;
+const fmtBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 102.4) / 10} KB` : `${Math.round(n / 104857.6) / 10} MB`);
+
+/** A drop zone: drop a file or browse; once read, the file is shown as a card with Replace and Remove. */
+function FileDrop({ f, v, set, hint }: { f: Extract<FormField, { type: 'file' }>; v: FormValues; set: SetV; hint: React.ReactNode }) {
+  const input = React.useRef<HTMLInputElement>(null);
+  const [over, setOver] = React.useState(false);
+  const [size, setSize] = React.useState<number | null>(null);
+  const [bad, setBad] = React.useState('');
+  const exts = (f.accept ?? '').split(',').map((x) => x.trim()).filter((x) => x.startsWith('.'));
+  const read = (file: File | undefined) => {
+    if (!file) return;
+    if (exts.length && !exts.some((x) => file.name.toLowerCase().endsWith(x))) return setBad(`${file.name} is not a ${exts.join(', ')} file.`);
+    setBad('');
+    setSize(file.size);
+    set(f.k, file.name);
+    void file.text().then((text) => set(f.into, text));
+  };
+  const name = v[f.k] as string | undefined;
+  const content = String(v[f.into] ?? '');
+  const lines = content ? content.split(/\r?\n/).filter((l) => l.trim()).length : 0;
+  const download = () => {
+    if (!f.example) return;
+    const url = URL.createObjectURL(new Blob([f.example.text], { type: 'text/csv;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: f.example.name });
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <FieldLabel text={f.label} />
+        {f.example && (
+          <button type="button" onClick={download} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-brand hover:underline">
+            <Download size={13} /> Download a template
+          </button>
+        )}
+      </div>
+      <input ref={input} type="file" accept={f.accept} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
+      {name ? (
+        <div className="flex items-center gap-3 rounded-lg border border-line-subtle bg-surface px-3.5 py-3">
+          <span className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-brand-tint text-brand">
+            <FileText size={19} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="ellipsis block text-[13.5px] font-semibold text-ink-strong">{name}</span>
+            <span className="block text-[12px] text-ink-muted">
+              {[size != null ? fmtBytes(size) : '', lines ? `${lines} ${lines === 1 ? 'line' : 'lines'}` : 'Reading…'].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+          <Button type="button" size="xs" variant="outline" onClick={() => input.current?.click()}>
+            Replace
+          </Button>
+          <button type="button" aria-label="Remove file" title="Remove file" onClick={() => { set(f.k, ''); set(f.into, ''); setSize(null); }} className="rounded-md p-1.5 text-ink-muted hover:bg-surface-hover hover:text-danger-fg">
+            <X size={15} />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); read(e.dataTransfer.files?.[0]); }}
+          className={cn(
+            'flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-7 text-center transition-colors focus-visible:shadow-focus focus-visible:outline-none',
+            over ? 'border-brand bg-brand-tint' : 'border-line bg-surface-sunken hover:border-brand',
+          )}
+        >
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-surface text-brand shadow-sm">
+            <UploadCloud size={21} />
+          </span>
+          <span className="text-[13.5px] text-ink-strong">
+            <span className="font-semibold text-brand">Choose a file</span> or drag it here
+          </span>
+          {exts.length > 0 && <span className="text-[12px] text-ink-muted">{exts.map((x) => x.slice(1).toUpperCase()).join(', ')}</span>}
+        </button>
+      )}
+      {bad && <div className="text-[12.5px] text-danger-fg">{bad}</div>}
+      {hint}
+    </div>
+  );
+}
+
+const TERM_TONE = { ok: 'bg-success-bg text-success-fg', bad: 'bg-danger-bg text-danger-fg', neutral: 'bg-surface-sunken text-ink-body' } as const;
+
+/** Terms as chips: type and press Enter (or ;) to add; Backspace on an empty box removes the last; pasted lines are split. */
+function TermsField({ f, v, set, hint }: { f: Extract<FormField, { type: 'terms' }>; v: FormValues; set: SetV; hint: React.ReactNode }) {
+  const [draft, setDraft] = React.useState('');
+  const id = React.useId();
+  const terms = String(v[f.k] ?? '').split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+  const put = (next: string[]) => set(f.k, [...new Set(next)].join('\n'));
+  const add = (text: string) => {
+    const more = text.split(/\r?\n|;/).map((t) => t.trim()).filter(Boolean);
+    if (more.length) put([...terms, ...more]);
+    setDraft('');
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id}>
+        <FieldLabel text={f.label} />
+      </label>
+      <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1.5 transition-colors focus-within:border-brand focus-within:shadow-focus hover:border-[var(--border-strong)]">
+        {terms.map((t) => (
+          <span key={t} className={cn('inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pl-2.5 pr-1 text-[12.5px] font-medium', TERM_TONE[f.tone ?? 'neutral'])}>
+            <span className="truncate">{f.tone === 'bad' ? `not ${t}` : t}</span>
+            <button type="button" aria-label={`Remove ${t}`} onClick={() => put(terms.filter((x) => x !== t))} className="rounded-full p-0.5 opacity-60 hover:bg-black/5 hover:opacity-100">
+              <X size={12} />
+            </button>
+          </span>
+        ))}
+        <input
+          id={id}
+          value={draft}
+          placeholder={terms.length ? '' : f.ph}
+          onChange={(e) => (/[;\n]/.test(e.target.value) ? add(e.target.value) : setDraft(e.target.value))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault(); // never submits the form
+              add(draft);
+            } else if (e.key === 'Backspace' && !draft && terms.length) put(terms.slice(0, -1));
+          }}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData('text');
+            if (/[;\n]/.test(text)) {
+              e.preventDefault();
+              add(draft + text);
+            }
+          }}
+          onBlur={() => draft.trim() && add(draft)}
+          className="h-7 min-w-[140px] flex-1 bg-transparent px-1 text-[14px] text-ink-strong outline-none placeholder:text-ink-subtle"
+        />
+      </div>
+      {hint}
+    </div>
+  );
+}
+
 function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string, val: any) => void }) {
   // a hint is a short pointer under the field (an example, a format); long explanations are not shown
   const hint = 'hint' in f && f.hint && f.hint.length <= 120 ? <div className="text-[12px] leading-snug text-ink-muted">{f.hint}</div> : null;
@@ -261,22 +406,15 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
         </label>
       );
     case 'file':
+      return <FileDrop f={f} v={v} set={set} hint={hint} />;
+    case 'terms':
+      return <TermsField f={f} v={v} set={set} hint={hint} />;
+    case 'heading':
       return (
-        <label className="flex flex-col gap-1.5">
-          <FieldLabel text={f.label} />
-          <input
-            type="file"
-            accept={f.accept}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              set(f.k, file.name);
-              void file.text().then((text) => set(f.into, text));
-            }}
-            className="rounded-md border border-dashed border-line bg-surface-sunken px-3 py-3 text-[13px] text-ink-body file:mr-3 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-[13px] file:font-semibold file:text-ink-strong hover:border-brand hover:file:border-brand"
-          />
-          {hint}
-        </label>
+        <div className="-mb-2 flex flex-col gap-0.5 border-b border-line-subtle pb-2 [&:not(:first-child)]:mt-2">
+          <span className="text-[12px] font-semibold uppercase tracking-[.06em] text-ink-muted">{f.label}</span>
+          {f.sub && <span className="text-[12.5px] text-ink-muted">{f.sub}</span>}
+        </div>
       );
     case 'select':
       return (

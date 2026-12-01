@@ -75,12 +75,14 @@ export const whenOf = (v: FormValues) => ({
 
 export function caseFields(x?: EvalCase | null): FormField[] {
   return [
-    { type: 'textarea', k: 'question', label: 'Question', val: x?.question ?? '', rows: 3, ph: 'What is the latest inflation rate?' },
-    { type: 'note', tone: 'info', text: 'Two ways to check an answer: key facts are looked for word for word in every answer; the reference answer is read by the AI judge, when you turn it on for a run.' },
-    { type: 'textarea', k: 'expected', label: 'Reference answer (read by the AI judge)', val: x?.expected ?? '', rows: 3, ph: 'The latest inflation rate is 2.62%, for April 2026.', hint: 'A full correct answer, as a sentence.' },
-    { type: 'textarea', k: 'must_include', label: 'Key facts (checked word for word)', val: termsText(x?.must_include), rows: 3, ph: '2.62\nApril 2026', hint: 'One per line: a number or a name, not a sentence. Numbers match at the precision you write (2.6 accepts 2.62). "Kuwait | الكويت" accepts either.' },
-    { type: 'textarea', k: 'must_not_include', label: 'Must not include (optional)', val: termsText(x?.must_not_include), rows: 2, hint: 'One per line, e.g. a wrong figure or "I don’t know".' },
-    { type: 'text', k: 'tags', label: 'Tags (optional)', val: (x?.tags ?? []).join('; '), hint: 'Separated by ;' },
+    { type: 'heading', label: 'Question' },
+    { type: 'textarea', k: 'question', label: 'What the user asks', val: x?.question ?? '', rows: 2, ph: 'What is the latest inflation rate?' },
+    { type: 'heading', label: 'A correct answer', sub: 'Key facts are looked for in every answer; the AI judge reads the reference answer.' },
+    { type: 'textarea', k: 'expected', label: 'Reference answer', val: x?.expected ?? '', rows: 3, ph: 'The latest inflation rate is 2.62%, for April 2026.', hint: 'A full correct answer, as a sentence.' },
+    { type: 'terms', k: 'must_include', label: 'Key facts', val: termsText(x?.must_include), tone: 'ok', ph: 'Type a fact, e.g. 2.62, and press Enter', hint: 'A number or a name. 2.6 also accepts 2.62. "Kuwait | الكويت" accepts either.' },
+    { type: 'terms', k: 'must_not_include', label: 'Must not include (optional)', val: termsText(x?.must_not_include), tone: 'bad', ph: 'e.g. a wrong figure or "I don’t know"' },
+    { type: 'heading', label: 'Organise' },
+    { type: 'terms', k: 'tags', label: 'Tags (optional)', val: termsText(x?.tags), ph: 'e.g. inflation' },
   ];
 }
 
@@ -176,8 +178,8 @@ export function useEvals(c: AgentsC, pageReload?: () => Promise<void>): EvalCtx 
             if (step === 0)
               return [
                 { type: 'note', tone: 'info', text: 'The first row names the columns: question (required), reference answer, key facts, must not include, tags. Separate several facts with ";". Tab-separated text copied from a spreadsheet works too.' },
-                { type: 'file', k: 'file', label: 'CSV file', into: 'csv', accept: '.csv,.tsv,.txt,text/csv,text/plain' },
-                { type: 'textarea', k: 'csv', label: 'Content', rows: 10, ph: CSV_EXAMPLE, hint: 'Filled from the file; you can check or edit it before importing.' },
+                { type: 'file', k: 'file', label: 'CSV file', into: 'csv', accept: '.csv,.tsv,.txt', example: { name: 'test-questions.csv', text: CSV_EXAMPLE }, hint: 'Columns: question, reference answer, key facts, must not include, tags. Several facts: separate with ;' },
+                { type: 'textarea', k: 'csv', label: v.file ? 'Content' : 'Or paste the rows', rows: v.file ? 8 : 5, ph: CSV_EXAMPLE, hint: v.file ? 'You can check or edit it before importing.' : 'Rows copied from a spreadsheet work too.' },
                 { type: 'select', k: 'mode', label: 'Existing questions', opts: [KEEP, REPLACE] },
               ];
             const p = importPreview(String(v.csv ?? ''));
@@ -310,8 +312,8 @@ export function useEvals(c: AgentsC, pageReload?: () => Promise<void>): EvalCtx 
           'Use this answer as the expected answer',
           [
             { type: 'note', tone: 'warn', text: 'Only do this after checking that the agent’s answer is right (for example the test question was wrong or out of date).' },
-            { type: 'textarea', k: 'expected', label: 'Reference answer (read by the AI judge)', val: x.answer ?? '', rows: 5 },
-            { type: 'textarea', k: 'must_include', label: 'Key facts (checked word for word)', val: termsText(x.must_include), rows: 3, hint: 'One fact per line' },
+            { type: 'textarea', k: 'expected', label: 'Reference answer', val: x.answer ?? '', rows: 5 },
+            { type: 'terms', k: 'must_include', label: 'Key facts', val: termsText(x.must_include), tone: 'ok', ph: 'Type a fact and press Enter' },
           ],
           'Save to test set',
           (v) => save(() => patchEvalCase(tid!, s.id, x.case_id!, { expected: String(v.expected ?? '').trim(), must_include: parseTerms(v.must_include) }), () => d.toast('Saved. Run the test set again to check.')),
