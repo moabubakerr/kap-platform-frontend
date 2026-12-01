@@ -90,10 +90,8 @@ describe('screens', () => {
   it('shows the workflow tab: gate, regression, runs with trend, automatic runs', () => {
     const s = workflowEvalSections(ctx(), 'ind_answer', { v: 'v2', cfg: CFG });
     expect(s.map((x) => x.title)).toEqual(['Publish gate', undefined, 'Evaluation runs', 'Automatic runs']);
-    const gate = s[0].cards![0];
-    expect(gate.title).toBe('Draft v2');
-    expect(gate.status).toEqual(['hold', 'Pass rate 75% is below 80%']);
-    expect(gate.meter).toMatchObject({ v: 0.75, goal: 0.8 });
+    const gate = (s[0].custom as React.ReactElement<{ version: string; ok: boolean; text: string; rate: number; goal: number }>).props;
+    expect(gate).toMatchObject({ version: 'v2', ok: false, text: 'Pass rate 75% is below 80%', rate: 0.75, goal: 0.8 });
     expect(s[1].callout).toMatch(/latest evaluation regressed/);
     expect(s[2].note).toBe('Pass rate over the last runs · Indicator answer: 100% → 75%');
     const it0 = (s[3].custom as React.ReactElement<{ items: { set: string; target: string; when: string; next: string }[] }>).props.items[0];

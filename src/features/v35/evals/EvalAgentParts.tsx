@@ -136,6 +136,61 @@ export interface RunItem {
   open: () => void;
 }
 
+// ================================================================ publish gate
+export interface GateProps {
+  version: string;
+  ok: boolean;
+  /** "Pass rate 33% is below 80%", "Not evaluated: …", "Passed: …" */
+  text: string;
+  rate: number | null;
+  goal: number;
+  set?: string;
+  open?: Btn;
+  evaluate?: Btn;
+}
+
+/** Where a workflow draft stands against the pass rate it needs to be published. */
+export function GateCard(p: GateProps) {
+  const tone = p.ok ? 'var(--success)' : p.rate == null ? 'var(--neutral-500)' : 'var(--warning)';
+  return (
+    <div className="card flex flex-wrap items-center gap-x-6 gap-y-4 p-5">
+      <Ring v={p.rate} size={76} stroke={8} />
+      <div className="flex min-w-[240px] flex-1 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[16px] font-semibold text-ink-strong">Draft {p.version}</span>
+          <DsPill p={[p.ok ? 'approved' : 'hold', p.ok ? 'Can be published' : 'Not ready to publish']} />
+        </div>
+        <div className="text-[13px] text-ink-body">{p.text}</div>
+        {/* pass rate against the bar it must clear */}
+        <div className="flex flex-col gap-1">
+          <div className="relative h-2 w-full max-w-[420px] overflow-visible rounded-full bg-surface-sunken">
+            <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.round((p.rate ?? 0) * 100)}%`, background: tone }} />
+            <span aria-hidden className="absolute -top-1 h-4 w-0.5 rounded bg-ink-strong" style={{ left: `calc(${Math.round(p.goal * 100)}% - 1px)` }} />
+          </div>
+          <div className="flex max-w-[420px] justify-between text-[11.5px] text-ink-muted">
+            <span>{p.set ? `Pass rate on ${p.set}` : 'Pass rate'}</span>
+            <span>Needs {Math.round(p.goal * 100)}%</span>
+          </div>
+        </div>
+      </div>
+      {(p.open || p.evaluate) && (
+        <div className="flex flex-wrap gap-2">
+          {p.open && (
+            <Button size="sm" variant="quiet" onClick={p.open.f}>
+              {p.open.l}
+            </Button>
+          )}
+          {p.evaluate && (
+            <Button size="sm" onClick={p.evaluate.f}>
+              {p.evaluate.l}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ================================================================ questions of a test set
 export interface CaseItem {
   id: string;

@@ -592,9 +592,9 @@ function CardGrid({ s, filtered }: { s: Section; filtered: Filtered }) {
               ))}
             </dl>
           )}
-          <div className="mt-auto flex items-center gap-2 border-t border-line-subtle pt-3">
+          <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line-subtle pt-3">
             {it.status ? <DsPill p={it.status} /> : <span />}
-            <span className="flex-1" />
+            <span className="min-w-0 flex-1" />
             {it.acts?.map((a) => (
               <span key={a.l} onClick={(e) => e.stopPropagation()}>
                 <ActButton a={a} size="xs" />

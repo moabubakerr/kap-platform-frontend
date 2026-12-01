@@ -6,7 +6,7 @@
  */
 import * as React from 'react';
 import { ClipboardCheck, ListChecks, MessageSquareText, Target, TrendingDown } from 'lucide-react';
-import { CaseList, EvalHero, RunList, SchedList } from './EvalAgentParts';
+import { CaseList, EvalHero, GateCard, RunList, SchedList } from './EvalAgentParts';
 import { act, cell } from '@/engine/build';
 import type { Action, CardItem, KV, Row, ScreenModel, Section } from '@/engine/types';
 import type { EvalCase, EvalResult, EvalRun, EvalSchedule, EvalSet } from '@/api/platformEval';
@@ -468,19 +468,19 @@ export function workflowEvalSections(c: EvalCtx, wfId: string, draft: { v: strin
   const sections: Section[] = [];
   if (draft) {
     const g = wfGate(runs, wfId, draft.v, draft.cfg);
-    // the gate as a card: where the draft stands against the pass rate it needs
+    // where the draft stands against the pass rate it needs
     sections.push({
       title: 'Publish gate',
-      cards: [
-        {
-          key: 'gate',
-          title: `Draft ${draft.v}`,
-          sub: `Can be published once an evaluation of this draft passes ${pct(WF_GATE_MIN)} of its questions.`,
-          meter: { label: g.run ? `Pass rate · ${g.run.set_name}` : 'Pass rate', v: g.run?.summary?.pass_rate ?? null, goal: WF_GATE_MIN },
-          status: g.ok ? ['approved', g.text] : ['hold', g.text],
-          acts: [...(g.run ? [act('Open run', () => c.go.run(g.run!.id))] : []), ...(c.canRun && sets.length ? [act(`Evaluate ${draft.v}`, () => c.a.run({ workflowId: wfId, version: draft.v }), 'primary')] : [])],
-        },
-      ],
+      custom: React.createElement(GateCard, {
+        version: draft.v,
+        ok: g.ok,
+        text: g.text,
+        rate: g.run?.summary?.pass_rate ?? null,
+        goal: WF_GATE_MIN,
+        set: g.run?.set_name,
+        open: g.run ? { l: 'Open run', f: () => c.go.run(g.run!.id) } : undefined,
+        evaluate: c.canRun && sets.length ? { l: `Evaluate ${draft.v}`, f: () => c.a.run({ workflowId: wfId, version: draft.v }) } : undefined,
+      }),
     });
   }
   const last = runs.find((r) => r.status === 'succeeded');
