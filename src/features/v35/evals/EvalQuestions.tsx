@@ -12,7 +12,7 @@ import { CheckCircle2, Circle, CircleDashed, CircleSlash, Clock, Sparkles, Wrenc
 import type { EvalResult, EvalRun } from '@/api/platformEval';
 import { getWfRun, type WfRunRec, type WfRunStep } from '@/api/platformWf';
 import { fetchTrace, toTrace } from '@/api/platformLive';
-import { Formatted } from '@/components/common/chat';
+import { Avatar, Formatted } from '@/components/common/chat';
 import { JsonViewer } from '@/components/common/JsonViewer';
 import { Button } from '@/components/ui/button';
 import { Diagram } from '@/engine/Diagram';
@@ -135,54 +135,82 @@ function QuestionDetail({ x, run, tid, canEdit, go, useAnswer }: { x: EvalResult
             </Button>
           ) : null}
         </div>
-        <h3 className="m-0 text-[17px] font-semibold leading-snug text-ink-strong">{x.question}</h3>
       </header>
 
       <div className="flex flex-col gap-5 px-6 py-5">
-        {/* answer beside reference */}
-        <section className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
-          <div className={cn('rounded-lg border p-4', failed ? 'border-[var(--danger-border)]' : 'border-line-subtle')}>
-            <Label>Answer</Label>
-            {busy(x) ? (
-              <span className="text-[13px] text-ink-muted">{x.status === 'pending' ? 'Waiting to start.' : 'In progress.'}</span>
-            ) : x.answer ? (
-              <Formatted text={x.answer} />
-            ) : (
-              <span className="text-[13.5px] text-danger-fg">{friendlyError(x.error || 'No answer.').split('\nDetails:')[0]}</span>
-            )}
+        {/* the exchange, as a conversation */}
+        <section className="flex flex-col gap-4 rounded-xl bg-surface-sunken px-5 py-5">
+          {/* the question */}
+          <div className="flex items-end justify-end gap-2.5">
+            <div className="max-w-[78%] rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[14px] leading-relaxed text-white shadow-sm">{x.question}</div>
+            <Avatar who="user" />
           </div>
-          <div className="rounded-lg border border-line-subtle bg-surface-sunken p-4">
-            <Label>Reference answer</Label>
-            {x.expected ? <div className="text-[14px] leading-relaxed text-ink-strong">{x.expected}</div> : <span className="text-[13px] text-ink-subtle">None: only the key facts are checked.</span>}
-          </div>
-        </section>
-
-        {/* how it was checked */}
-        <section className="flex flex-col gap-3 rounded-lg border border-line-subtle p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">Key facts</span>
-            {x.checks?.length ? (
-              x.checks.map((c, i) => (
-                <span key={i} className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12.5px] font-medium', c.ok ? 'bg-success-bg text-success-fg' : 'bg-danger-bg text-danger-fg')}>
-                  {c.ok ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                  {c.kind === 'excludes' ? 'not ' : ''}
-                  {c.term}
-                </span>
-              ))
-            ) : (
-              <span className="text-[13px] text-ink-subtle">{busy(x) ? 'Checked when the answer arrives.' : 'None.'}</span>
-            )}
-          </div>
-          {(x.judge || x.reason) && (
-            <div className="flex flex-col gap-2 border-t border-line-subtle pt-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">{x.passed === false ? 'Why it failed' : 'AI judge'}</span>
-                <Score label="Correctness" v={x.judge?.correctness} />
-                <Score label="Grounding" v={x.judge?.grounding} />
+          {/* the answer */}
+          <div className="flex items-start gap-2.5">
+            <Avatar who="agent" />
+            <div className="flex min-w-0 max-w-[85%] flex-col gap-1.5">
+              <div className="flex items-center gap-2 text-[12px] text-ink-muted">
+                <span className="font-semibold text-ink-strong">{wf ? (run.agent_name ?? 'Workflow') : (run.agent_name ?? 'Agent')}</span>
+                {x.metrics?.latency_ms ? <span>{fmtMs(x.metrics.latency_ms)}</span> : null}
               </div>
-              {(x.reason || x.judge?.reason || x.judge?.error) && <div className="text-[13.5px] leading-relaxed text-ink-body">{x.reason || x.judge?.reason || x.judge?.error}</div>}
+              <div className={cn('rounded-2xl rounded-tl-md border bg-surface px-4 py-3 shadow-sm', failed ? 'border-[var(--danger-border)]' : 'border-line-subtle')}>
+                {busy(x) ? (
+                  <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
+                    {[0, 1, 2].map((i) => (
+                      <span key={i} className="h-1.5 w-1.5 rounded-full bg-ink-subtle" style={{ opacity: 0.4 + i * 0.25 }} />
+                    ))}
+                    <span className="ml-1">{x.status === 'pending' ? 'Waiting to start' : 'Answering'}</span>
+                  </span>
+                ) : x.answer ? (
+                  <Formatted text={x.answer} />
+                ) : (
+                  <span className="text-[13.5px] text-danger-fg">{friendlyError(x.error || 'No answer.').split('\nDetails:')[0]}</span>
+                )}
+              </div>
+
+              {/* the review, attached to the answer */}
+              {!busy(x) && (
+                <div className="mt-1 flex flex-col overflow-hidden rounded-xl border border-line-subtle bg-surface">
+                  <div className={cn('flex items-center gap-2 px-4 py-2 text-[12.5px] font-semibold', x.passed ? 'bg-success-bg text-success-fg' : isErr(x) ? 'bg-warning-bg text-warning-fg' : 'bg-danger-bg text-danger-fg')}>
+                    {x.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                    {x.passed ? 'Passed the review' : isErr(x) ? 'Could not be reviewed' : 'Failed the review'}
+                  </div>
+                  <div className="flex flex-col gap-3 px-4 py-3">
+                    {x.expected && (
+                      <div>
+                        <Label>Expected</Label>
+                        <div className="border-l-2 border-line pl-3 text-[13.5px] leading-relaxed text-ink-body">{x.expected}</div>
+                      </div>
+                    )}
+                    {x.checks?.length ? (
+                      <div>
+                        <Label>Key facts</Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {x.checks.map((c, i) => (
+                            <span key={i} className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12.5px] font-medium', c.ok ? 'bg-success-bg text-success-fg' : 'bg-danger-bg text-danger-fg')}>
+                              {c.ok ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                              {c.kind === 'excludes' ? 'not ' : ''}
+                              {c.term}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                    {(x.judge || x.reason) && (
+                      <div>
+                        <div className="mb-2 flex flex-wrap items-center gap-2">
+                          <span className="mr-1 text-[11.5px] font-semibold uppercase tracking-[.05em] text-ink-muted">AI judge</span>
+                          <Score label="Correctness" v={x.judge?.correctness} />
+                          <Score label="Grounding" v={x.judge?.grounding} />
+                        </div>
+                        {(x.reason || x.judge?.reason || x.judge?.error) && <div className="text-[13px] leading-relaxed text-ink-body">{x.reason || x.judge?.reason || x.judge?.error}</div>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </section>
 
         {/* how it was answered */}
