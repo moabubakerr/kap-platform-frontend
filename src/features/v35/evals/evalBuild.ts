@@ -316,21 +316,7 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null, show:
       callout: `${timedOut} of ${results!.length} questions hit a time limit, so they were not really answered. ${wf ? 'Raise the workflow’s Max duration or its agent step timeouts (Designer)' : `Raise the agent’s Timeout (Configuration → Limits)`}, or run fewer questions at a time (this run: ${o.parallel}).`,
       sacts: wf ? (r.workflow_id ? [act('Open workflow', () => c.go.workflow(r.workflow_id!))] : []) : r.agent_name ? [act('Open agent', () => c.go.agent(r.agent_name!))] : [],
     });
-  sections.push({ stats: summaryStats(r.summary, o.judge) });
-  sections.push({
-    form: true,
-    title: 'Run',
-    rows: [
-      fr('Test set', r.set_name, '', [act('Open', () => c.go.set(r.set_id))]),
-      wf
-        ? fr('Workflow', targetLabel(r), r.agent?.status ? `${r.agent.status} version when the run started` : '', r.workflow_id ? [act('Open', () => c.go.workflow(r.workflow_id!))] : [])
-        : fr('Agent', targetLabel(r), [r.agent?.model_ref && `Model ${r.agent.model_ref}`, r.agent?.collections?.length ? `Collections ${r.agent.collections.join(', ')}` : ''].filter(Boolean).join(' · '), r.agent_name ? [act('Open', () => c.go.agent(r.agent_name!))] : []),
-      fr('Started by', TRIGGER_L[r.trigger ?? 'manual']),
-      fr('Scoring', o.judge ? `Facts and AI judge` : 'Facts only', o.judge ? `Passes with every fact found and correctness ≥ ${o.min_correctness}/5${o.min_grounding ? ` and grounding ≥ ${o.min_grounding}/5` : ''}` : 'Passes when every fact is found'),
-      fr('Started', relTime(r.started_at ?? r.created_at, c.now), r.finished_at ? `Finished ${relTime(r.finished_at, c.now)} · took ${fmtMs(Date.parse(r.finished_at) - Date.parse(r.started_at ?? r.created_at))}` : RUN_STATUS_SUB[r.status] ?? ''),
-      ...(r.label ? [fr('Label', r.label)] : []),
-    ],
-  });
+  sections.push({ stats: summaryStats(r.summary, o.judge), statsCompact: true });
   const all = results ?? [];
   const nWrong = all.filter(isWrong).length;
   const nErr = all.filter(isErr).length;
@@ -375,6 +361,12 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null, show:
       title: `${r.set_name} · ${targetLabel(r)}`,
       status: runPill(r),
       sub: r.label || undefined,
+      refs: [
+        { k: 'Test set', v: r.set_name, f: () => c.go.set(r.set_id) },
+        wf
+          ? { k: 'Workflow', v: targetLabel(r), sub: r.agent?.status ? `${r.agent.status} version when the run started` : undefined, f: r.workflow_id ? () => c.go.workflow(r.workflow_id!) : undefined }
+          : { k: 'Agent', v: targetLabel(r), f: r.agent_name ? () => c.go.agent(r.agent_name!) : undefined },
+      ],
       acts: [
         ...(active && c.canRun ? [act('Cancel run', () => c.a.cancel(r))] : []),
         ...(!active ? [act('Compare with…', () => c.a.compareWith(r))] : []),
@@ -389,7 +381,6 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null, show:
   };
 }
 
-const RUN_STATUS_SUB: Partial<Record<EvalRun['status'], string>> = { queued: 'Waiting for the worker', running: 'Still running', cancelled: 'Cancelled' };
 
 /** Baseline `a` (earlier) against `b` (this run). */
 export function compareSections(c: EvalCtx, a: EvalRun, b: EvalRun): Section[] {

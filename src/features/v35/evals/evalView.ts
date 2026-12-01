@@ -97,7 +97,6 @@ export function summaryStats(s: EvalSummary | null, judged: boolean): { k: strin
     { k: 'Facts found', v: s.checks_total ? `${s.checks_passed} / ${s.checks_total}` : '—', c: 'var(--brand)' },
     ...(judged ? [{ k: 'Correctness', v: score5(s.correctness), c: 'var(--info)' }, { k: 'Grounding', v: score5(s.grounding), c: 'var(--info)' }] : []),
     { k: 'Latency p95', v: fmtMs(s.latency_ms_p95), c: 'var(--neutral-500)' },
-    { k: 'Tokens', v: fmtTokens(s.tokens_total), c: 'var(--neutral-500)' },
   ];
 }
 

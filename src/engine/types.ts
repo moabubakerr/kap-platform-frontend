@@ -125,6 +125,8 @@ export interface Section {
   loading?: boolean;
   // ---- kind (exactly one; a table when none of the others is set)
   stats?: { k: string; v: string; c: string }[];
+  /** Show the stats as one slim line instead of tiles. */
+  statsCompact?: boolean;
   form?: boolean;
   tl?: TimelineSpan[];
   dgm?: DiagramSpec;
@@ -192,6 +194,8 @@ export interface PageHead {
   /** a status pill next to the title */
   status?: [DsStatus, string];
   sub?: string;
+  /** what the page is about, as small labelled links under the title (e.g. Test set · Indicators QA) */
+  refs?: { k: string; v: string; sub?: string; f?: () => void }[];
 }
 
 export interface ScreenModel {

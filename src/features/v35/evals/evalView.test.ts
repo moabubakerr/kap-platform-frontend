@@ -38,7 +38,7 @@ describe('labels', () => {
     expect(fmtMs(850)).toBe('850 ms');
     expect(fmtMs(4200)).toBe('4.2 s');
     expect(fmtMs(125_000)).toBe('2 min 5 s');
-    expect(summaryStats(SUM, true).map((s) => s.k)).toEqual(['Pass rate', 'Passed', 'Wrong answers', 'Errors', 'Facts found', 'Correctness', 'Grounding', 'Latency p95', 'Tokens']);
+    expect(summaryStats(SUM, true).map((s) => s.k)).toEqual(['Pass rate', 'Passed', 'Wrong answers', 'Errors', 'Facts found', 'Correctness', 'Grounding', 'Latency p95']);
     expect(summaryStats(SUM, false).map((s) => s.v).slice(0, 5)).toEqual(['67%', '2 / 3', '1', '0', '4 / 5']);
   });
 });

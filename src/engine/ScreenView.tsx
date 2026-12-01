@@ -85,6 +85,22 @@ export function PageHeadView({ head: h }: { head: PageHead }) {
             {head.status && <DsPill p={head.status} />}
           </div>
           {head.sub && <div className="mt-0.5 text-ink-muted">{head.sub}</div>}
+          {head.refs && head.refs.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
+              {head.refs.map((r) => (
+                <span key={r.k} className="inline-flex items-center gap-1.5" title={r.sub}>
+                  <span className="text-ink-muted">{r.k}</span>
+                  {r.f ? (
+                    <button type="button" onClick={r.f} className="font-medium text-brand hover:underline">
+                      {r.v}
+                    </button>
+                  ) : (
+                    <span className="font-medium text-ink-strong">{r.v}</span>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         {(head.add || (head.acts && head.acts.length > 0)) && (
           <div className="flex flex-wrap items-center gap-2">
@@ -421,6 +437,23 @@ function StatsStrip({ stats }: { stats: NonNullable<Section['stats']> }) {
   );
 }
 
+/** Key figures in one slim card: label above a small value, separated by hairlines. */
+function StatsLine({ stats }: { stats: NonNullable<Section['stats']> }) {
+  return (
+    <div className="card flex flex-wrap items-stretch overflow-hidden">
+      {stats.map((x, i) => (
+        <div key={x.k} className={cn('flex min-w-[96px] flex-1 flex-col gap-0.5 px-4 py-2.5', i > 0 && 'border-l border-line-subtle')}>
+          <span className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] text-ink-muted">
+            <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: x.c }} />
+            {x.k}
+          </span>
+          <span className="text-[15px] font-semibold tabular-nums text-ink-strong">{x.v}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Timeline({ spans }: { spans: NonNullable<Section['tl']> }) {
   return (
     <div className="card overflow-hidden">
@@ -554,7 +587,7 @@ function SectionView({ s, filtered = null }: { s: Section; filtered?: Filtered }
       {s.custom}
       {s.dgm && <Diagram spec={s.dgm} />}
       {s.tl && <Timeline spans={s.tl} />}
-      {s.stats && <StatsStrip stats={s.stats} />}
+      {s.stats && (s.statsCompact ? <StatsLine stats={s.stats} /> : <StatsStrip stats={s.stats} />)}
       {s.form && <FormSection s={s} />}
       {s.cards && <CardGrid s={s} filtered={filtered} />}
       {isTable && <TableSection s={s} filtered={filtered} />}
