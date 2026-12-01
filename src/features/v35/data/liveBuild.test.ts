@@ -1,4 +1,7 @@
+import * as React from 'react';
 import { describe, expect, it } from 'vitest';
+import type { LinkItem, PanelFact } from '@/components/common/panels';
+import type { SearchInfo } from './CollectionParts';
 import { can, iamStore } from '@/v35/iam';
 import { initialBusinessData, type BusinessData } from '@/v35/data/businessData';
 import type { FormField, FormValues, SaveResult } from '@/engine/dialogs';
@@ -54,6 +57,11 @@ function liveHub(uid = 'r.haddad', cache: KapCache = fixtureCache()): Hub & { ca
 }
 
 const table = (m: ScreenModel, i = 0) => m.sections.filter((s) => s.cols)[i];
+/** the props of the two panels of a collection overview (setup, then search or observations) */
+const panels = (m: ScreenModel) => {
+  const split = m.sections.find((s) => s.custom)!.custom as React.ReactElement<{ children: React.ReactNode }>;
+  return (React.Children.toArray(split.props.children) as React.ReactElement<Record<string, unknown>>[]).map((e) => e.props);
+};
 const formVal = (m: ScreenModel, label: string) => m.sections.flatMap((s) => (s.form ? s.rows ?? [] : [])).find((r) => r.cells[0].v === label)?.cells[1];
 
 describe('live Business Data Hub screens', () => {
@@ -61,11 +69,12 @@ describe('live Business Data Hub screens', () => {
     const h = liveHub();
     expect(h.acc.canData).toBe(true);
     const m = liveCollectionsScreen(h);
-    const rows = table(m).rows!;
-    expect(rows.map((r) => r.cells[0].v)).toEqual(['sandbox_indicators', 'sandbox_docs']);
-    expect(rows.map((r) => r.cells[1].v)).toEqual(['520 observations', '3 files']);
-    expect(rows.map((r) => r.cells[2].p)).toEqual([['hold', '3 to review'], ['hold', '1 failed']]);
-    expect(rows.map((r) => r.cells[4].v)).toEqual(['sandbox_indicators_agent, sbx_research_agent', 'sbx_research_agent']);
+    const cards = m.sections[0].cards!;
+    expect(cards.map((r) => r.title)).toEqual(['sandbox_indicators', 'sandbox_docs']);
+    expect(cards.map((r) => `${r.figures![0].v} ${r.figures![0].k}`)).toEqual(['520 Observations', '3 Files']);
+    expect(cards.map((r) => r.status)).toEqual([['hold', '3 to review'], ['hold', '1 failed']]);
+    expect(cards.map((r) => r.chips)).toEqual([['sandbox_indicators_agent', 'sbx_research_agent'], ['sbx_research_agent']]);
+    expect(m.head.stats!.map((s) => s.v)).toEqual(['2', '3', '520', '4']);
   });
 
   it('creates a collection in KAP through the form', async () => {
@@ -91,13 +100,13 @@ describe('live Business Data Hub screens', () => {
     const h = liveHub();
     h.live!.cache.groupPaths = { 'c-sandbox_docs': { paths: ['samples/a.pdf', 'samples/b.pdf', 'reports/2026/q1.pdf', 'root.pdf'], total: 4 } };
     const m = liveCollectionScreen(h, 'sandbox_docs', 'overview');
-    const row = m.sections[0].rows!.find((r) => r.cells[0].v === 'Searchable by agents')!;
-    expect(row.cells[1].v).toBe('⚠ Not yet');
-    expect(row.cells[1].sub).toMatch(/no group id template/);
-    expect(row.cells[1].sub).toMatch(/no summary step/);
-    expect(formVal(m, 'Document groups')?.v).toBe('c-sandbox_docs:reports, c-sandbox_docs:samples');
-    expect(formVal(m, 'Document groups')?.sub).toMatch(/1 file directly in the root/);
-    row.acts!.find((a) => a.l === 'Fix')!.f();
+    const s = panels(m)[1].s as SearchInfo;
+    expect(s.ok).toBe(false);
+    expect(s.missing.join('; ')).toMatch(/no group id template/);
+    expect(s.missing.join('; ')).toMatch(/no summary step/);
+    expect(s.groups).toEqual(['c-sandbox_docs:reports', 'c-sandbox_docs:samples']);
+    expect(s.groupsNote).toMatch(/1 file directly in the root/);
+    s.fix!.f();
     expect(h.calls.confirms[0].title).toBe('Make sandbox_docs searchable by agents?');
     await h.calls.confirms[0].fn();
     expect(h.calls.writes[h.calls.writes.length - 1]).toEqual(['fixSearch', 'sandbox_docs']);
@@ -106,9 +115,10 @@ describe('live Business Data Hub screens', () => {
   it('shows a collection with KAP settings, paged files and read-only agents', async () => {
     const h = liveHub();
     const ov = liveCollectionScreen(h, 'sandbox_docs', undefined);
-    expect(formVal(ov, 'Pipeline')?.v).toBe('docs_pipeline');
-    expect(formVal(ov, 'Entity extraction')?.v).toBe('On · Customer');
-    expect(formVal(ov, 'Description')?.v).toBe('—');
+    const fact = (l: string) => (panels(ov)[0].facts as PanelFact[]).find((f) => f.label === l);
+    expect(fact('Pipeline')?.value).toBe('docs_pipeline');
+    expect(fact('Entity extraction')?.value).toBe('On · Customer');
+    expect(ov.sections[0].stats!.map((x) => x.k)).toEqual(['Files', 'Processing', 'Failed', 'Agents']);
     expect(ov.head.acts!.map((a) => a.l)).toEqual(['Create agent', 'Edit settings', 'Delete']);
     expect(ov.head.add!.l).toBe('Process files now');
     ov.head.add!.f();
@@ -133,10 +143,12 @@ describe('live Business Data Hub screens', () => {
     expect(h.calls.writes[h.calls.writes.length - 1]).toEqual(['reprocessFile', 'sandbox_docs:Broken.docx']);
 
     const ac = liveCollectionScreen(h, 'sandbox_indicators', 'access');
-    const ag = ac.sections.find((s) => s.title === 'Assigned agents')!;
-    expect(ag.sacts).toBeUndefined();
-    expect(ag.rows!.map((r) => r.acts!.map((a) => a.l))).toEqual([['Open agent'], ['Open agent']]);
-    expect(ac.sections.find((s) => s.title === 'Usage')!.rows!.map((r) => r.cells[1].v)).toEqual(['—', '—', '2']);
+    const ag = ac.sections.map((s) => s.custom as React.ReactElement<{ title: string; items: LinkItem[] }> | undefined).find((e) => e?.props.title === 'Assigned agents')!;
+    expect(ag.props.items.map((i) => i.name)).toEqual(['sandbox_indicators_agent', 'sbx_research_agent']);
+    ag.props.items[0].open!();
+    expect(h.calls.go).toContain('agents/sandbox_indicators_agent');
+    // KAP reports no usage: no table of empty values
+    expect(ac.sections.some((s) => s.title === 'Usage')).toBe(false);
   });
 
   it('shows observations as a structured dataset and corrects one', async () => {

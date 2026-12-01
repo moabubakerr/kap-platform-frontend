@@ -5,9 +5,13 @@
  * (access grants and policies, classification, relationship types) is marked
  * session-only where it is shown or changed.
  */
+import * as React from 'react';
+import { AlertTriangle, BarChart3, Bot, CalendarDays, Database, FileText, Loader, Plug, Search, Shapes, ShieldCheck, Table2, Workflow, XCircle } from 'lucide-react';
+import { FactsPanel, LinkList, Split, type PanelFact } from '@/components/common/panels';
 import { act, cell, fr, kv } from '@/engine/build';
 import type { FormField, FormValues } from '@/engine/dialogs';
-import type { Action, DsStatus, PageHead, Row, ScreenModel, Section } from '@/engine/types';
+import type { Action, CardItem, DsStatus, PageHead, Row, ScreenModel, Section } from '@/engine/types';
+import { SearchCard, type SearchInfo } from './CollectionParts';
 import {
   accessSections, COLLECTION_TABS, DATASET_TABS, datasetScreen, denied, derive, DOCUMENT_TABS, documentScreen, documentsScreen, dsPill, entitiesScreen, ENTITY_TABS, fmt, openRow,
   type EntitiesView, type Hub, type LiveHub,
@@ -49,15 +53,6 @@ export function collectionStatus(lv: LiveHub, k: KapCollection): [DsStatus, stri
   return s.failed ? ['hold', `${fmt(s.failed)} failed`] : s.busy ? ['submitted', `${fmt(s.busy)} processing`] : ['approved', 'Ready'];
 }
 
-function contentsOf(lv: LiveHub, k: KapCollection): string {
-  const C = lv.cache;
-  if (kindOf(k, C.pipelines) === 'indicators') {
-    const o = C.obsTotal[k.id];
-    return o ? plural(o.total, 'observation', 'observations') : '—';
-  }
-  const n = C.fileTotal[k.id];
-  return n == null ? '—' : n ? plural(n, 'file', 'files') : 'Empty';
-}
 
 // ================================================================== collection create / edit
 export const AUTO_TYPE = 'Automatic (generic document grouping)';
@@ -148,49 +143,85 @@ export function fixSearchConfirm(h: Hub, k: KapCollection) {
   h.ui.confirm(`Make ${k.name} searchable by agents?`, body, items, 'Apply in KAP', () => lv.fixSearch(k.name));
 }
 
-/** Overview rows: searchable-by-agents status (with Fix) and the derived group ids. */
-function searchRows(h: Hub, k: KapCollection): Row[] {
+/** Whether agents can search a document collection (with Fix), its document groups and embedding model. */
+export function searchInfo(h: Hub, k: KapCollection): SearchInfo {
   const lv = h.live!;
   const { status, groups, sampled } = collectionSearch(lv.cache, k);
-  const fix = !status.ok && h.acc.canData && status.summary !== null ? [act('Fix', () => fixSearchConfirm(h, k))] : [];
-  const g = groups.ids;
-  const gsub = [
-    `Derived from the template ${groups.template} and the folders of the files${sampled ? ` (first ${fmt(GROUP_FILES)} files)` : ''}, not read from KAP`,
-    groups.rootFiles ? `${fmt(groups.rootFiles)} file${groups.rootFiles === 1 ? '' : 's'} directly in the root (group id not confirmed)` : '',
-    groups.outside ? `${fmt(groups.outside)} outside the collection root` : '',
-    groups.known ? '' : 'The template uses variables the console does not know',
-  ].filter(Boolean).join(' · ');
-  return [
-    fr('Searchable by agents', status.ok ? '✓ Yes' : '⚠ Not yet', status.ok ? 'Document grouping is on and the pipeline summarizes the groups (hybrid_search)' : `Missing: ${status.missing.join('; ')}`, fix),
-    fr('Document groups', !k.entity?.enabled ? '—' : g.length ? (g.length > 4 ? `${g.slice(0, 4).join(', ')} … (${g.length})` : g.join(', ')) : 'No folders found', k.entity?.enabled ? gsub : 'Grouping is off'),
-  ];
+  const pipe = lv.cache.pipelines?.find((p) => p.name === k.pipeline_ref) ?? null;
+  return {
+    ok: status.ok,
+    missing: status.missing,
+    fix: !status.ok && h.acc.canData && status.summary !== null ? { l: 'Fix', f: () => fixSearchConfirm(h, k) } : undefined,
+    grouping: !!k.entity?.enabled,
+    groups: groups.ids,
+    groupsNote: [
+      sampled ? `From the folders of the first ${fmt(GROUP_FILES)} files` : '',
+      groups.rootFiles ? `${fmt(groups.rootFiles)} file${groups.rootFiles === 1 ? '' : 's'} directly in the root` : '',
+      groups.outside ? `${fmt(groups.outside)} outside the collection root` : '',
+    ].filter(Boolean).join(' · '),
+    embedding: pipe?.embedding_model_ref || undefined,
+    pipeline: k.pipeline_ref,
+  };
 }
+
+/** Counts of a collection: its contents and what needs attention. */
+function countsOf(lv: LiveHub, k: KapCollection) {
+  const C = lv.cache;
+  if (kindOf(k, C.pipelines) === 'indicators') {
+    const o = C.obsTotal[k.id];
+    return { kind: 'indicators' as const, total: o?.total ?? null, unit: 'observations', attention: o?.review ?? null, attentionL: 'Need review', busy: null as number | null };
+  }
+  const s = C.fileStates[k.id];
+  return { kind: 'document' as const, total: C.fileTotal[k.id] ?? null, unit: 'files', attention: s?.failed ?? null, attentionL: 'Failed', busy: s?.busy ?? null };
+}
+const num = (n: number | null) => (n == null ? '—' : fmt(n));
 
 // ================================================================== COLLECTIONS
 export function liveCollectionsScreen(h: Hub): ScreenModel {
   const x = derive(h);
   const { D, acc, ui } = h;
   const lv = h.live!;
-  const rows = D.collections.filter((c) => acc.canRead(c.id));
+  const list = D.collections.filter((c) => acc.canRead(c.id)).flatMap((c) => {
+    const k = kapColl(lv, c.id);
+    return k ? [{ c, k, n: countsOf(lv, k) }] : [];
+  });
+  const sum = (f: (n: (typeof list)[number]['n']) => number | null) => list.reduce((a, y) => a + (f(y.n) ?? 0), 0);
   return {
-    head: { title: 'Collections', add: acc.canData ? act('Create collection', () => collectionForm(h, null), 'primary') : undefined },
+    head: {
+      title: 'Collections',
+      icon: Database,
+      add: acc.canData ? act('Create collection', () => collectionForm(h, null), 'primary') : undefined,
+      stats: list.length
+        ? [
+            { k: 'Collections', v: fmt(list.length), c: 'var(--brand)', icon: Database },
+            { k: 'Files', v: fmt(sum((n) => (n.kind === 'document' ? n.total : 0))), c: 'var(--info)', icon: FileText },
+            { k: 'Observations', v: fmt(sum((n) => (n.kind === 'indicators' ? n.total : 0))), c: 'var(--success)', icon: BarChart3 },
+            { k: 'Need attention', v: fmt(sum((n) => n.attention)), c: sum((n) => n.attention) ? 'var(--warning)' : 'var(--neutral-500)', icon: AlertTriangle, sub: 'Failed files and values to review' },
+          ]
+        : undefined,
+    },
     sections: [
       {
-        empty: lv.cache.loaded ? 'No collections you can open.' : '',
-        cols: ['Collection', 'Contents', 'Index status', 'Access policies', 'Agents'],
-        rows: rows.flatMap((c) => {
-          const k = kapColl(lv, c.id);
-          if (!k) return [];
+        empty: lv.cache.loaded ? 'No collections you can open.' : 'Loading collections…',
+        cards: list.map(({ c, k, n }): CardItem => {
           const ags = x.agentsOf(c.id);
-          return [
-            openRow(`c:${c.id}`, [
-              cell(c.id, { m: true, sub: c.desc }),
-              cell(contentsOf(lv, k)),
-              cell('', { p: collectionStatus(lv, k) }),
-              cell(x.label(c.id) || 'None', { tip: 'Kept in this console only (session)' }),
-              cell(ags.length ? ags.join(', ') : '—'),
-            ], () => ui.go(`collections/${enc(c.id)}`)),
-          ];
+          const ind = n.kind === 'indicators';
+          return {
+            key: `c:${c.id}`,
+            title: c.id,
+            sub: c.desc || (ind ? 'Indicator observations' : 'Documents'),
+            tag: ind ? 'Indicators' : 'Documents',
+            icon: ind ? BarChart3 : FileText,
+            accent: ind ? 'var(--success)' : 'var(--info)',
+            figures: [
+              { k: ind ? 'Observations' : 'Files', v: num(n.total) },
+              { k: n.attentionL, v: num(n.attention) },
+              { k: 'Agents', v: String(ags.length) },
+            ],
+            chips: ags,
+            status: collectionStatus(lv, k),
+            onClick: () => ui.go(`collections/${enc(c.id)}`),
+          };
         }),
       },
     ],
@@ -288,6 +319,7 @@ export function liveCollectionScreen(h: Hub, id: string, tab0: string | undefine
     });
   const head: PageHead = {
     title: c.id,
+    icon: kind === 'indicators' ? BarChart3 : FileText,
     tabs: tabsOf(COLLECTION_TABS),
     tab,
     setTab: (v) => ui.go(v === 'overview' ? base : `${base}/${v}`),
@@ -306,29 +338,53 @@ export function liveCollectionScreen(h: Hub, id: string, tab0: string | undefine
       : undefined,
   };
   const o = C.obsTotal[k.id];
-  const st = C.fileStates[k.id];
+  const n = countsOf(lv, k);
+  const ind = kind === 'indicators';
   let sections: Section[] = [];
+  const statsOf = (): Section => ({
+    stats: [
+      { k: ind ? 'Observations' : 'Files', v: num(n.total), c: 'var(--brand)', icon: ind ? BarChart3 : FileText },
+      ...(ind
+        ? [{ k: 'Need review', v: num(n.attention), c: n.attention ? 'var(--warning)' : 'var(--neutral-500)', icon: AlertTriangle }]
+        : [
+            { k: 'Processing', v: num(n.busy), c: n.busy ? 'var(--info)' : 'var(--neutral-500)', icon: Loader },
+            { k: 'Failed', v: num(n.attention), c: n.attention ? 'var(--danger)' : 'var(--neutral-500)', icon: XCircle },
+          ]),
+      { k: 'Agents', v: String(ags.length), c: 'var(--success)', icon: Bot },
+    ],
+  });
+  const dsId = c.ds[0];
 
   if (tab === 'overview')
     sections = [
+      statsOf(),
       {
-        form: true,
-        rows: [
-          fr('Description', '—', 'KAP collections have no description'),
-          fr('Data types', kind === 'indicators' ? 'Structured' : 'Unstructured', kind === 'indicators' ? 'Indicator observations' : 'Documents (files)'),
-          fr('Assets', contentsOf(lv, k), kind === 'indicators' ? `Dataset ${c.ds[0] ?? '—'}` : 'Files of the collection'),
-          fr(
-            'Processing and index status',
-            collectionStatus(lv, k)[1],
-            kind === 'indicators' ? (o ? `${fmt(o.review)} of ${fmt(o.total)} observations need review` : 'Not counted') : st ? `${fmt(st.failed)} failed · ${fmt(st.busy)} still processing` : 'Not counted',
-          ),
-          fr('Pipeline', k.pipeline_ref, pipe ? `${pipe.kind === 'indicators' ? 'Indicator metrics' : 'Document'} pipeline${pipe.embedding_model_ref ? ` · embedding ${pipe.embedding_model_ref}` : ''}` : 'Pipeline details could not be read', [act('Open', () => ui.go(`pipelines/${enc(k.pipeline_ref)}`))]),
-          fr('Connectors', k.connectors.join(', ') || '—', `Sync strategy: ${k.sync_strategy}`),
-          fr('Entity extraction', k.entity?.enabled ? `On · ${k.entity.entity_type_ref ?? '—'}` : 'Off', k.entity?.enabled ? 'Files are grouped into entities of this type' : '', [act('View', () => ui.go('entities'))]),
-          ...(kind === 'document' ? searchRows(h, k) : []),
-          fr('Access', x.label(c.id) || 'No access policy', 'Kept in this console only (session)', [act('Open Access & Usage', () => ui.go(`${base}/access`))]),
-          fr('Created', day(k.created_at), `Updated ${ago(k.updated_at)}`),
-        ],
+        custom: React.createElement(
+          Split,
+          null,
+          React.createElement(FactsPanel, {
+            title: 'Setup',
+            head: acc.canData ? [{ l: 'Edit settings', f: () => collectionForm(h, k) }] : undefined,
+            facts: [
+              { icon: ind ? BarChart3 : FileText, tone: ind ? 'var(--success)' : 'var(--info)', label: 'Content', value: ind ? 'Indicator observations' : 'Documents', sub: ind && dsId ? `Dataset ${dsId}` : undefined },
+              { icon: Workflow, label: 'Pipeline', value: k.pipeline_ref, mono: true, sub: pipe ? `${pipe.kind === 'indicators' ? 'Indicator' : 'Document'} pipeline` : 'Details could not be read', acts: [{ l: 'Open', f: () => ui.go(`pipelines/${enc(k.pipeline_ref)}`), v: 'ghost' }] },
+              { icon: Plug, tone: 'var(--info)', label: 'Data sources', value: k.connectors.join(', ') || '—', mono: true, sub: k.sync_strategy === 'overwrite' ? 'Same path from two sources: the latest is kept' : 'Same path from two sources: both are kept' },
+              { icon: Shapes, tone: 'var(--warning)', label: 'Entity extraction', value: k.entity?.enabled ? `On · ${k.entity.entity_type_ref ?? '—'}` : 'Off', acts: [{ l: 'View', f: () => ui.go('entities'), v: 'ghost' }] },
+              { icon: ShieldCheck, tone: 'var(--neutral-500)', label: 'Access', value: x.label(c.id) || 'No access policy', acts: [{ l: 'Manage', f: () => ui.go(`${base}/access`), v: 'ghost' }] },
+              { icon: CalendarDays, tone: 'var(--neutral-500)', label: 'Created', value: day(k.created_at), sub: `Updated ${ago(k.updated_at)}` },
+            ] satisfies PanelFact[],
+          }),
+          ind
+            ? React.createElement(FactsPanel, {
+                title: 'Observations',
+                facts: [
+                  { icon: BarChart3, tone: 'var(--success)', label: 'Loaded', value: o ? plural(o.total, 'observation', 'observations') : 'Not counted' },
+                  { icon: AlertTriangle, tone: o?.review ? 'var(--warning)' : 'var(--neutral-500)', label: 'Need review', value: o ? fmt(o.review) : '—', sub: o?.review ? 'Agents get these with a data-quality warning' : undefined },
+                  ...(dsId ? [{ icon: Table2, label: 'Dataset', value: dsId, mono: true, acts: [{ l: 'Open', f: () => ui.go(`structured/${enc(dsId)}`), v: 'ghost' as const }] }] : []),
+                ],
+              })
+            : React.createElement(SearchCard, { s: searchInfo(h, k) }),
+        ),
       },
     ];
 
@@ -345,33 +401,22 @@ export function liveCollectionScreen(h: Hub, id: string, tab0: string | undefine
             },
             filesSection(h, k, 'Package files'),
           ]
-        : [filesSection(h, k, 'Documents')];
+        : [statsOf(), filesSection(h, k, 'Documents')];
   }
 
   if (tab === 'retrieval')
     sections = [
       {
-        form: true,
-        title: 'Structured query',
-        rows:
-          kind === 'indicators'
-            ? [
-                fr('Indicator observations', 'Read by agents with indicator tools', 'Exact values by indicator and period; a value that needs review is returned with a data-quality warning'),
-                fr('Datasets queried', c.ds.join(', ') || '—', ''),
-              ]
-            : [fr('Structured query', 'Not available', 'This collection has no observations')],
-      },
-      {
-        form: true,
-        title: 'Document search',
-        rows:
-          kind === 'document'
-            ? [
-                ...searchRows(h, k),
-                fr('Embedding model', pipe?.embedding_model_ref || '—', `Set by pipeline ${k.pipeline_ref}`),
-                fr('Search mode, reranker, results per query, minimum relevance', '—', 'KAP has no per-collection search settings'),
-              ]
-            : [fr('Document search', 'Not available', 'This collection has no documents')],
+        custom: ind
+          ? React.createElement(FactsPanel, {
+              title: 'How agents read it',
+              facts: [
+                { icon: BarChart3, tone: 'var(--success)', label: 'Structured query', value: 'Exact values by indicator and period', sub: 'Through the agent’s indicator tools. A value that needs review comes with a data-quality warning.' },
+                { icon: Table2, label: 'Datasets queried', value: c.ds.join(', ') || '—', mono: true },
+                { icon: Search, tone: 'var(--neutral-500)', label: 'Document search', value: 'Not available', sub: 'This collection holds observations, not documents.' },
+              ],
+            })
+          : React.createElement(SearchCard, { s: searchInfo(h, k), title: 'Document search' }),
       },
     ];
 
@@ -379,24 +424,21 @@ export function liveCollectionScreen(h: Hub, id: string, tab0: string | undefine
     sections = [
       ...accessSections(h, `collection:${c.id}`).map((s, i) => (i === 0 ? { ...s, note: SESSION_ACCESS } : s)),
       {
-        title: 'Assigned agents',
-        note: 'From KAP: agents that list this collection. Assign collections on the agent (Agents → Knowledge & Tools).',
-        empty: 'No agent uses this collection.',
-        cols: ['Agent', 'Uses', 'Other collections'],
-        mode: 'inline',
-        rows: ags.map((a): Row => ({
-          key: `ag:${a}`,
-          cells: [cell(a, { m: true }), cell(kind === 'indicators' ? 'Structured query' : 'Document search'), cell((lv.agColl[a] ?? []).filter((q) => q !== c.id).join(', ') || '—')],
-          acts: [act('Open agent', () => ui.go(`agents/${enc(a)}`))],
-        })),
+        custom: React.createElement(LinkList, {
+          title: 'Assigned agents',
+          icon: Bot,
+          empty: 'No agent uses this collection. Add it to an agent’s knowledge on the agent page.',
+          items: ags.map((a) => {
+            const other = (lv.agColl[a] ?? []).filter((q) => q !== c.id);
+            return {
+              key: a,
+              name: a,
+              sub: `${ind ? 'Structured query' : 'Document search'}${other.length ? ` · also uses ${other.join(', ')}` : ''}`,
+              open: () => ui.go(`agents/${enc(a)}`),
+            };
+          }),
+        }),
       },
-      {
-        title: 'Usage',
-        note: 'KAP does not report how often a collection is used.',
-        cols: ['Measure', 'Value'],
-        rows: [['Queries and searches · 7 days', '—'], ['Last used', '—'], ['Assigned agents', String(ags.length)]].map(([q, v]) => ({ key: `u:${q}`, cells: [cell(q), cell(v)] })),
-      },
-      { form: true, rows: [fr('Agents and callers', 'Callers use their own access', "Assigning this collection to an agent does not give the agent's callers access. Each caller needs a read grant in KAP.")] },
     ];
   return { head, sections };
 }
