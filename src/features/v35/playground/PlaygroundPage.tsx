@@ -8,7 +8,7 @@ import * as React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { friendlyError } from '@/lib/friendlyError';
 import { useQuery } from '@tanstack/react-query';
-import { Bot, Clock, Copy, FlaskConical, MessageSquarePlus, PanelRightClose, PanelRightOpen, RotateCcw, Send, Sparkles, Wrench } from 'lucide-react';
+import { Bot, CircleDashed, Clock, Copy, FlaskConical, MessageSquarePlus, PanelRightClose, PanelRightOpen, RotateCcw, Send, Sparkles, Wrench } from 'lucide-react';
 import { Avatar, Formatted } from '@/components/common/chat';
 import { toast } from 'sonner';
 import { useBase, useScope } from '@/app/shell/AppShell';
@@ -282,7 +282,7 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
                 style={{ fieldSizing: 'content' } as React.CSSProperties}
               />
               <Button size="icon" className="h-9 w-9 rounded-lg" aria-label="Send" title="Send (Enter)" onClick={() => void run()} disabled={!agent || submitting || !mayRun || (!prompt.trim() && !payload.trim())}>
-                {submitting ? <RotateCcw size={15} className="animate-spin" /> : <Send size={15} />}
+<Send size={15} className={submitting ? 'opacity-50' : undefined} />
               </Button>
             </div>
             <div className="px-1 text-[11.5px] text-ink-subtle">Enter to send · Shift+Enter for a new line</div>
@@ -330,6 +330,23 @@ function Playground({ tenantId, tenantKey }: { tenantId: string; tenantKey: 'sce
 }
 
 /** Same polling for a job in every part of the page: until it is final and its trace linked. */
+/** While the agent works: a still marker, what is happening, and the seconds so far (ticks once a second). */
+function Working({ label, since }: { label: string; since?: string | null }) {
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const s = since ? Math.max(0, Math.floor((now - Date.parse(since)) / 1000)) : null;
+  return (
+    <span className="inline-flex min-h-[22px] items-center gap-2 text-[13px] text-ink-muted" role="status">
+      <CircleDashed size={15} className="flex-none text-brand" aria-hidden />
+      <span>{label}</span>
+      {s != null && <span className="tabular-nums text-ink-subtle">· {s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`}</span>}
+    </span>
+  );
+}
+
 function useRun(jobId: string) {
   const started = React.useRef(Date.now());
   return useQuery({
@@ -380,17 +397,9 @@ function Exchange({ r, selected, onSelect, onOpen, onAgain, onAddCase }: { r: Ru
           }}
           className={cn('flex min-w-0 max-w-[85%] cursor-pointer flex-col gap-2.5 rounded-2xl rounded-tl-md border bg-surface px-4 py-3 shadow-sm transition-colors focus-visible:shadow-focus focus-visible:outline-none', selected ? 'border-brand' : 'border-line-subtle hover:border-line')}
         >
-          {!d ? (
-            <span className="text-[13px] text-ink-muted">Sending…</span>
-          ) : !done ? (
-            <span className="inline-flex items-center gap-2 text-[13px] text-ink-muted">
-              <span className="flex gap-1">
-                {[0, 1, 2].map((i) => (
-                  <span key={i} className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" style={{ animationDelay: `${i * 0.2}s` }} />
-                ))}
-              </span>
-              {d.job.status === 'waiting' ? 'Waiting for a worker…' : 'Thinking: planning and calling tools…'}
-            </span>
+          {!d || !done ? (
+            // one steady line while the agent works: no blinking, no layout jumps between polls
+            <Working label={!d ? 'Sending the question' : d.job.status === 'waiting' ? 'Waiting for a free worker' : 'Working: finding the data and writing the answer'} since={d?.job.created_at} />
           ) : d.job.status === 'failed' ? (
             <span className="whitespace-pre-line text-[13.5px] text-danger-fg">{friendlyError(d.job.error ?? 'The agent could not answer.').split('\nDetails:')[0]}</span>
           ) : (
@@ -496,7 +505,7 @@ function TracePanel({ jobId }: { jobId: string }) {
         </>
       ) : d.job.trace_status === 'pending' ? (
         <Badge tone="info">
-          <RotateCcw size={12} className="animate-spin" /> Linking the steps…
+          <Clock size={12} /> Linking the steps…
         </Badge>
       ) : (
         <div className="text-[13px] text-ink-muted">No step details were recorded for this answer.</div>
