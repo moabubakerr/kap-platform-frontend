@@ -328,6 +328,17 @@ describe('builders on live records', () => {
     const s = liveSourcesScreen(ctx(), {}, noop);
     expect(s.head.stats!.map((x) => x.k)).toEqual(['Data sources', 'Connected', 'Failing checks', 'Disabled']);
     expect(s.sections[0].cards!.map((x) => x.title)).toEqual(sourcesScreen(ctx(), {}, noop).sections[0].rows!.map((r) => r.key.slice(2)));
+    // disabled (deactivated) sources are hidden until asked for
+    const c0 = ctx();
+    c0.H = { ...H, sources: H.sources.map((x, i) => (i === 0 ? { ...x, st: 'Disabled' as const } : x)) };
+    const hid = liveSourcesScreen(c0, {}, noop);
+    expect(hid.sections[0].cards!.map((x) => x.title)).not.toContain(H.sources[0].id);
+    expect(hid.sections[0].sacts!.map((x) => x.l)).toEqual(['Show disabled (1)']);
+    const setF = vi.fn();
+    hid.sections[0].sacts![0].f();
+    const shown = liveSourcesScreen(c0, { dis: '1' }, setF);
+    expect(shown.sections[0].cards!.map((x) => x.title)).toContain(H.sources[0].id);
+    expect(shown.sections[0].sacts!.map((x) => x.l)).toEqual(['Hide disabled']);
     const p = livePipesScreen(ctx(), {}, noop);
     const doc = p.sections[0].cards!.find((x) => x.title === 'docs_pipeline')!;
     expect(doc.tag).toBe('Documents');

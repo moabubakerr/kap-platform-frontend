@@ -17,7 +17,11 @@ export function liveSourcesScreen(c: IngestCtx, F: ListFilters, setF: (f: ListFi
   const m = sourcesScreen(c, F, setF);
   const { H } = c;
   const keys = new Set((m.sections[0].rows ?? []).map((r) => r.key.slice(2)));
-  const list = H.sources.filter((s) => keys.has(s.id));
+  // deactivated sources (KAP keeps them after Delete) are hidden unless asked for
+  const showDis = F.dis === '1' || F.st === 'Disabled';
+  const matching = H.sources.filter((s) => keys.has(s.id));
+  const list = showDis ? matching : matching.filter((s) => s.st !== 'Disabled');
+  const nDis = matching.length - matching.filter((s) => s.st !== 'Disabled').length;
   const n = (st: string) => H.sources.filter((s) => s.st === st).length;
   return {
     ...m,
@@ -35,7 +39,8 @@ export function liveSourcesScreen(c: IngestCtx, F: ListFilters, setF: (f: ListFi
     },
     sections: [
       {
-        empty: m.sections[0].empty,
+        sacts: nDis || F.dis === '1' ? [act(showDis ? 'Hide disabled' : `Show disabled (${nf(nDis)})`, () => setF({ ...F, dis: showDis ? '' : '1', st: showDis && F.st === 'Disabled' ? '' : F.st ?? '' }), 'ghost')] : [],
+        empty: !showDis && nDis && !list.length ? `No active data sources. ${nf(nDis)} disabled ${nDis === 1 ? 'one is' : 'ones are'} hidden.` : m.sections[0].empty,
         cards: list.map((s): CardItem => {
           const K = kapOfSource(s);
           const pg = pgOfSource(s);
