@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EvalResult, EvalRun } from '@/api/platformEval';
 import { agentEvalSections, runScreen, setScreen, setsScreen, type EvalCtx } from './evalBuild';
 import type { EvalState } from './evalLive';
-import { agentChanges, caseProblem, compareHeadline, compareRuns, fmtMs, importPreview, parseCasesCsv, parseCsv, parseTerms, previousRun, resultPill, runOutcome, runPill, summaryStats } from './evalView';
+import { agentChanges, caseProblem, compareHeadline, compareRuns, fmtMs, importPreview, parseCasesCsv, parseCsv, parseTerms, previousRun, resultPill, runExport, runExportName, runOutcome, runPill, summaryStats } from './evalView';
 
 const NOW = Date.parse('2026-11-26T12:00:00Z');
 /** the props of a section's custom list (runs, questions, automatic runs) */
@@ -119,7 +119,7 @@ describe('screens', () => {
   };
   const ctx = (over: Partial<EvalCtx> = {}): EvalCtx => ({
     st, loading: false, error: null, now: NOW, canEdit: true, canRun: true, agents: [{ id: 'ag1', name: 'askai_indicators_agent' }], workflows: st.workflows,
-    a: Object.fromEntries(['newSet', 'editSet', 'deleteSet', 'addCase', 'editCase', 'deleteCase', 'importCsv', 'run', 'cancel', 'removeRun', 'compareWith', 'useAnswer', 'addSchedule', 'editSchedule', 'deleteSchedule'].map((k) => [k, vi.fn()])) as unknown as EvalCtx['a'],
+    a: Object.fromEntries(['newSet', 'editSet', 'deleteSet', 'addCase', 'editCase', 'deleteCase', 'importCsv', 'run', 'cancel', 'removeRun', 'compareWith', 'exportRun', 'useAnswer', 'addSchedule', 'editSchedule', 'deleteSchedule'].map((k) => [k, vi.fn()])) as unknown as EvalCtx['a'],
     go: Object.fromEntries(['sets', 'set', 'run', 'agent', 'trace', 'workflow', 'wfRun'].map((k) => [k, vi.fn()])) as unknown as EvalCtx['go'],
     ...over,
   });
@@ -148,7 +148,16 @@ describe('screens', () => {
     const c = ctx();
     const m = runScreen(c, 'b', 'a');
     expect(m.head.status).toEqual(['hold', '1 failed']);
-    expect(m.head.acts!.map((x) => x.l)).toEqual(['Compare with…', 'Delete']);
+    expect(m.head.acts!.map((x) => x.l)).toEqual(['Compare with…', 'Export JSON', 'Delete']);
+    // the export gets the run with its results (the loaded one)
+    m.head.acts![1].f();
+    expect(c.a.exportRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'b', results: expect.any(Array) }));
+    const ex = runExport(b0, '2026-12-02T00:00:00Z');
+    expect(ex.format).toBe('kap-console.eval-run/1');
+    expect(ex.run).not.toHaveProperty('results');
+    expect(ex.results.map((x) => x.n)).toEqual(b0.results!.map((x) => x.position + 1).sort((p, q) => p - q));
+    expect(ex.results[0]).toHaveProperty('kap_job_id');
+    expect(runExportName(b0)).toMatch(/^eval-run_Indicators_QA_.+\.json$/);
     const q = m.sections.find((s) => s.title === 'Questions')!;
     expect(q.cols).toEqual(['#', 'Question', 'Result', 'Facts', 'Judge', 'Time']);
     expect(q.rows![0].kv!.map((k) => k.k)).toEqual(['Question', 'Answer', 'Reference answer', 'Judge note', 'Facts', 'Judge', 'Time', 'Tools', 'Tokens', 'KAP job']);

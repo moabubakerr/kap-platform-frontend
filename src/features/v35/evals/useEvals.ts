@@ -14,7 +14,8 @@ import { kapOf } from '@/features/v35/agents/fromKap';
 import type { useAgents } from '@/features/v35/agents/useAgents';
 import type { EvalCtx } from './evalBuild';
 import { forgetRun, forgetSet, loadEvalRun, loadEvalSet, putRun, useEvalLists } from './evalLive';
-import { caseProblem, CSV_EXAMPLE, everyL, EVERY_OPTS, importPreview, parseCasesCsv, parseTerms, runLabelOf, termsText } from './evalView';
+import { caseProblem, CSV_EXAMPLE, everyL, EVERY_OPTS, importPreview, parseCasesCsv, parseTerms, runExport, runExportName, runLabelOf, termsText } from './evalView';
+import { downloadJson } from '@/lib/download';
 
 const KEEP = 'Keep them and add these';
 const REPLACE = 'Replace them with these';
@@ -292,6 +293,11 @@ export function useEvals(c: AgentsC, pageReload?: () => Promise<void>): EvalCtx 
           if (err) return err;
           go.set(r.set_id);
         }),
+      exportRun: (r) => {
+        if (!r.results) return d.info('Export JSON', 'The results of this run are still loading. Try again in a moment.');
+        downloadJson(runExportName(r), runExport(r));
+        d.toast(`Exported ${r.results.length} ${r.results.length === 1 ? 'question' : 'questions'} as JSON.`);
+      },
       compareWith: (r) => {
         const others = (st?.runs ?? []).filter((x) => x.id !== r.id && x.set_id === r.set_id && x.status !== 'queued' && x.status !== 'running');
         if (!others.length) return d.info('Compare runs', 'No other finished run of this test set yet. Run it again (for example after changing the prompt) and compare.');

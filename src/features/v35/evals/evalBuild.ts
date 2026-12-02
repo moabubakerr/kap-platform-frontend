@@ -59,6 +59,8 @@ export interface EvalActions {
   cancel: (r: EvalRun) => void;
   removeRun: (r: EvalRun) => void;
   compareWith: (r: EvalRun) => void;
+  /** download the run with every question's result as JSON */
+  exportRun: (r: EvalRun) => void;
   /** a failed question's real answer becomes the reference answer after review */
   useAnswer: (r: EvalRun, x: EvalResult) => void;
 }
@@ -376,7 +378,7 @@ export function runScreen(c: EvalCtx, runId: string, vsId?: string | null, show:
       ],
       acts: [
         ...(active && c.canRun ? [act('Cancel run', () => c.a.cancel(r))] : []),
-        ...(!active ? [act('Compare with…', () => c.a.compareWith(r))] : []),
+        ...(!active ? [act('Compare with…', () => c.a.compareWith(r)), act('Export JSON', () => c.a.exportRun(c.st?.run[r.id] ?? r))] : []),
         ...(!active && c.canEdit ? [act('Delete', () => c.a.removeRun(r))] : []),
       ],
       add:

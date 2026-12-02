@@ -310,6 +310,51 @@ export function previousRun(runs: EvalRun[], r: EvalRun): EvalRun | undefined {
 export const TRIGGER_L: Record<EvalTrigger, string> = { manual: 'Started by hand', schedule: 'On schedule', data: 'After new data' };
 
 /** "askai_indicators_agent", or "Indicator answer · v2" for a workflow version. */
+/**
+ * An evaluation run as a JSON export: what was evaluated and how, the summary,
+ * and every question with its answer, checks, judge and links (KAP job,
+ * workflow run). Questions in their test-set order.
+ */
+export function runExport(r: EvalRun, exportedAt = new Date().toISOString()) {
+  const { results, ...run } = r;
+  return {
+    format: 'kap-console.eval-run/1',
+    exported_at: exportedAt,
+    run: {
+      ...run,
+      target: targetLabel(r),
+    },
+    results: (results ?? [])
+      .slice()
+      .sort((a, b) => a.position - b.position)
+      .map((x) => ({
+        n: x.position + 1,
+        question: x.question,
+        expected: x.expected,
+        must_include: x.must_include,
+        must_not_include: x.must_not_include,
+        status: x.status,
+        passed: x.passed,
+        answer: x.answer,
+        checks: x.checks,
+        judge: x.judge,
+        reason: x.reason,
+        error: x.error,
+        metrics: x.metrics,
+        kap_job_id: x.job_id,
+        workflow_run_id: x.wf_run_id,
+        case_id: x.case_id,
+        submitted_at: x.submitted_at,
+        answered_at: x.answered_at,
+        scored_at: x.scored_at,
+      })),
+  };
+}
+
+/** e.g. eval-run_Ask_AI_workflow_Ask_AI_v1_2026-12-02.json */
+export const runExportName = (r: EvalRun) =>
+  `eval-run_${[r.set_name, targetLabel(r).replace(/ · /g, '_'), (r.finished_at ?? r.created_at).slice(0, 10)].map((s) => s.trim().replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '')).filter(Boolean).join('_')}.json`;
+
 export function targetLabel(r: Pick<EvalRun, 'target_kind' | 'agent_name' | 'agent_id' | 'workflow_id' | 'version'>): string {
   if (r.target_kind === 'workflow') return `${r.agent_name ?? r.workflow_id ?? 'workflow'}${r.version ? ` · ${r.version}` : ''}`;
   return r.agent_name ?? (r.agent_id ?? '').slice(0, 8);
