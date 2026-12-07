@@ -173,23 +173,27 @@ export function useWorkflows(): WfHub {
         }
       }
       if (liveTid) {
-        // live: the gate is a finished platform evaluation of exactly this draft with a pass rate of at least 80%
+        // live: an evaluation of exactly this draft with a pass rate of at least 80% is recommended, not required.
+        // Without one, publishing asks for confirmation and the version note says it was published unevaluated.
         void listEvalRuns(liveTid, { workflow_id: w.id, limit: 100 })
           .then((p) => p.items)
           .catch(() => null)
           .then((runs) => {
-            if (!runs) {
-              d.info('Publish ' + w.n + ' ' + dv.v, 'Could not read the evaluations of this workflow from the platform API. Try again in a moment.');
-              return;
-            }
-            const g = wfGate(runs, w.id, dv.v, dv.cfg);
-            if (!g.ok) {
-              d.confirm('Evaluate ' + dv.v + ' before publishing', g.text + '. A draft is published once an evaluation of exactly this draft reaches a pass rate of at least ' + Math.round(WF_GATE_MIN * 100) + '%.', [], 'Open Evaluation', () => go.wf(w.id, 'eval'));
-              return;
-            }
+            const g = runs ? wfGate(runs, w.id, dv.v, dv.cfg) : { ok: false, text: 'Could not read the evaluations of this workflow from the platform API', run: undefined };
             const pv0 = pubOf(w);
             const dif0 = pv0 ? diffOf(cfgOf(w, pv0.v), dv.cfg) : [];
-            d.confirm('Publish ' + w.n + ' ' + dv.v + '?', g.text + '. Calls to the workflow will run ' + dv.v + ' from now on. ' + (pv0 ? pv0.v + ' becomes superseded and stays available for rollback.' : '') + (dif0.length ? ' Changes:' : ''), dif0.slice(0, 8), 'Publish', () => activate(w, dv.v, 'Published version', w.n + ' ' + dv.v + ' · evaluation ' + (g.run?.id.slice(0, 8) ?? '')));
+            const then = ' Calls to the workflow will run ' + dv.v + ' from now on. ' + (pv0 ? pv0.v + ' becomes superseded and stays available for rollback.' : '') + (dif0.length ? ' Changes:' : '');
+            if (!g.ok) {
+              d.confirm(
+                'Publish ' + w.n + ' ' + dv.v + ' without a passing evaluation?',
+                g.text + '. An evaluation of exactly this draft with a pass rate of at least ' + Math.round(WF_GATE_MIN * 100) + '% is recommended before publishing (Evaluation tab).' + then,
+                dif0.slice(0, 8),
+                'Publish anyway',
+                () => activate(w, dv.v, 'Published version', w.n + ' ' + dv.v + ' · published without a passing evaluation'),
+              );
+              return;
+            }
+            d.confirm('Publish ' + w.n + ' ' + dv.v + '?', g.text + '.' + then, dif0.slice(0, 8), 'Publish', () => activate(w, dv.v, 'Published version', w.n + ' ' + dv.v + ' · evaluation ' + (g.run?.id.slice(0, 8) ?? '')));
           });
         return;
       }
