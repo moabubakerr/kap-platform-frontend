@@ -56,13 +56,25 @@ export function pathOf(steps: { node_id: string; status: WfRunStep['status']; se
   return path;
 }
 
+/** Applications that start runs for their users (trigger "app", meta.source). */
+export const APP_NAMES: Record<string, string> = { askai: 'Ask AI' };
+
+/** Who started a run: the application for an app run, else the person or the trigger. */
+export function callerOf(r: Pick<WfRunRec, 'trigger' | 'created_by' | 'meta'>): string {
+  if (r.trigger === 'app') {
+    const src = String(r.meta?.source ?? '');
+    return APP_NAMES[src] ?? (src || 'An application');
+  }
+  return r.created_by || (r.trigger === 'test' ? 'Test' : r.trigger);
+}
+
 export function toWfRun(r: WfRunRec, now = Date.now()): WfRun {
   const path = pathOf((r.path ?? []).map(([node_id, status, seq]) => ({ node_id, status, seq })));
   return {
     id: r.id,
     wf: r.workflow_id,
     v: r.version,
-    caller: r.created_by || (r.trigger === 'test' ? 'Test' : r.trigger),
+    caller: callerOf(r),
     q: r.input,
     st: runSt(r),
     dur: fmtDur(ms(r.started_at ?? r.created_at, r.finished_at)),

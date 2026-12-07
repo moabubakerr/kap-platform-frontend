@@ -41,13 +41,31 @@ export interface WfRunStep {
   finished_at: string | null;
 }
 
+/** How a finished run answered (platform `graph.outcome`). */
+export interface WfOutcome {
+  parts: { step: string; label: string; kind: string; by: string[]; text: string }[];
+  /** labels of the agent / fallback steps the answer comes from */
+  by: string[];
+  route: { step: string; label: string; to: string[] }[];
+  checks: { step: string; label: string; passed: boolean; note: string | null }[];
+  verified: boolean | null;
+  fallback: boolean;
+}
+
 export interface WfRunRec {
   id: string;
   workflow_id: string;
   workflow_name: string | null;
   version: string;
-  trigger: 'test' | 'api' | 'eval' | 'schedule';
+  /** app: started by an application for one of its users (e.g. Ask AI) */
+  trigger: 'test' | 'api' | 'eval' | 'schedule' | 'app';
   input: string;
+  /** the caller's references, e.g. {source: 'askai', session_id, message_id} */
+  meta?: Record<string, string | number | boolean | null>;
+  /** single run: the conversation so far the caller sent with the request */
+  context?: string | null;
+  /** single run: what produced the answer */
+  outcome?: WfOutcome;
   status: WfRunStatus;
   answer: string | null;
   error: string | null;

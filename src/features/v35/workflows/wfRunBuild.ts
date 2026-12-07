@@ -10,7 +10,7 @@ import { relTime } from '@/features/v35/agents/fromKap';
 import { friendlyError } from '@/lib/friendlyError';
 import { KL } from './model';
 import { stP } from './logic';
-import { fmtDur, isActiveWfRun, runSt, stepSt } from './wfLive';
+import { callerOf, fmtDur, isActiveWfRun, runSt, stepSt } from './wfLive';
 
 export interface WfRunCtx {
   run: WfRunRec | undefined;
@@ -80,13 +80,22 @@ export function wfRunScreen(c: WfRunCtx, title: string): ScreenModel {
       rows: [fr('Answer to review', s.input || '—', s.note || '')],
     });
   if (r.status === 'failed' || r.status === 'cancelled') sections.push(whyStopped(r, steps, c));
+  const app = r.trigger === 'app' ? callerOf(r) : '';
+  const o = r.outcome;
   sections.push({
     form: true,
     title: 'Run',
     rows: [
       fr('Request', r.input),
+      ...(r.context ? [fr('Conversation so far', r.context, 'Sent with the request; the router, the agents and the checks read it')] : []),
       fr('Answer', r.answer || (active ? 'Not answered yet' : '—'), r.fallback_used ? 'Produced by the fallback' : ''),
-      fr('Version', r.version, r.trigger === 'test' ? 'Test run' : `Started by ${r.trigger}`),
+      ...(o && r.status === 'succeeded'
+        ? [fr('Answered by', o.by.join(', ') || '—', o.verified === true ? 'Every check passed' : o.verified === false ? 'A check failed' : 'No check ran on this path')]
+        : []),
+      fr('Version', r.version, r.trigger === 'test' ? 'Test run' : `Started by ${app || r.trigger}`),
+      ...(app && r.meta?.session_id
+        ? [fr(`${app} conversation`, String(r.meta.session_id), r.meta.message_id ? `Message ${r.meta.message_id}` : '')]
+        : []),
       fr('Started', relTime(r.started_at ?? r.created_at, c.now), r.created_by ? `by ${r.created_by}` : ''),
       fr('Duration', r.finished_at ? fmtDur(ms(r.started_at ?? r.created_at, r.finished_at)) : active ? 'Running' : '—', `${r.agent_jobs} agent ${r.agent_jobs === 1 ? 'job' : 'jobs'} in KAP`),
     ],

@@ -125,4 +125,26 @@ describe('run page', () => {
     expect(pills).toEqual(['Succeeded', 'Stopped']);
     expect(m.sections.find((s) => s.title === 'Not run')!.rows![0].cells[2].p![1]).toBe('Not reached');
   });
+
+  it('shows a run Ask AI started: the application, its conversation and who answered', () => {
+    const meta = { source: 'askai', session_id: 's-1', message_id: 'm-1' };
+    const outcome = {
+      parts: [{ step: 'v', label: 'Numeric verifier', kind: 'review', by: ['askai_composer_agent'], text: 'A' }],
+      by: ['askai_composer_agent'], route: [{ step: 'r', label: 'Router', to: ['askai_data_agent'] }],
+      checks: [{ step: 'v', label: 'Numeric verifier', passed: true, note: 'ok' }], verified: true, fallback: false,
+    };
+    const r = run({ trigger: 'app', created_by: 'askai', meta, context: 'User: hi\nAssistant: hello', outcome, steps: [step('in', 'entry', 'done', 0)] });
+    const rows = wfRunScreen(ctx(r), 'WF · run').sections.find((s) => s.title === 'Run')!.rows!;
+    const kv = Object.fromEntries(rows.map((x) => [x.cells[0].v, [x.cells[1].v, x.cells[1].sub]]));
+    expect(kv['Conversation so far'][0]).toBe('User: hi\nAssistant: hello');
+    expect(kv['Answered by']).toEqual(['askai_composer_agent', 'Every check passed']);
+    expect(kv['Version']).toEqual(['v1', 'Started by Ask AI']);
+    expect(kv['Ask AI conversation']).toEqual(['s-1', 'Message m-1']);
+    expect(toWfRun(r, NOW).caller).toBe('Ask AI');
+    expect(toWfRun(run({ trigger: 'app', meta: { source: 'crm' } }), NOW).caller).toBe('crm');
+    expect(toWfRun(run({ trigger: 'app', meta: {} }), NOW).caller).toBe('An application');
+    // a test run shows none of it
+    const plain = wfRunScreen(ctx(run({ steps: [] })), 'x').sections.find((s) => s.title === 'Run')!.rows!.map((x) => x.cells[0].v);
+    expect(plain).toEqual(['Request', 'Answer', 'Version', 'Started', 'Duration']);
+  });
 });
