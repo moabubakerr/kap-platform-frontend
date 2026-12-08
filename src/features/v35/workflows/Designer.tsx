@@ -28,6 +28,8 @@ import { loadWfRun, wfLiveStore } from './wfLive';
 
 /** a step's prompt or output in the side panel; the run page shows it whole */
 const STEP_TEXT_MAX = 4000;
+/** a run opens at its end (the whole path and the answer); ⏮ / ◀ step through it from the start */
+const RUN_END = 999;
 
 type Fld = { label: string; val: string; on: ((v: string) => void) | null; opts?: string[]; ph?: string; area?: boolean };
 type KV = { k: string; v: string };
@@ -334,7 +336,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
   };
 
   // ---------------------------------------------------------------- toolbar, status
-  const setMode = (m: DsgMode) => put({ ...x, mode: m, sel: null, conn: null, rp: m === 'replay' ? x.rp || (runsW[0] ? { run: runsW[0].id, i: 0 } : null) : x.rp });
+  const setMode = (m: DsgMode) => put({ ...x, mode: m, sel: null, conn: null, rp: m === 'replay' ? x.rp || (runsW[0] ? { run: runsW[0].id, i: RUN_END } : null) : x.rp });
   const validate = () => {
     put({ ...x, showI: true });
     toast(errs.length ? errs.length + ' issue' + (errs.length > 1 ? 's' : '') + ' found' + (warns.length ? ' · ' + warns.length + ' warning' + (warns.length > 1 ? 's' : '') : '') + '.' : 'Validation passed' + (warns.length ? ' with ' + warns.length + ' warning' + (warns.length > 1 ? 's' : '') : '') + '.');
@@ -412,7 +414,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
         {hub.canExec ? tf.map((f) => <Field key={f.label} f={f} />) : <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>You need permission to execute agents to run tests.</div>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {hub.canExec && <Button size="xs" onClick={running ? undefined : runT} disabled={running}>{running ? 'Running…' : 'Run test'}</Button>}
-          {testOv && !testOv.running && <Button size="xs" variant="outline" onClick={() => put({ ...x, mode: 'replay', rp: { run: testOv.id, i: 0 } })}>Show in run history</Button>}
+          {testOv && !testOv.running && <Button size="xs" variant="outline" onClick={() => put({ ...x, mode: 'replay', rp: { run: testOv.id, i: RUN_END } })}>Show in run history</Button>}
         </div>
       </>
     );
@@ -426,7 +428,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
         {runsW.map((r) => {
           const on = !!rr && rr.id === r.id;
           return (
-            <button key={r.id} type="button" data-replay-run="1" onClick={() => put({ ...x, rp: { run: r.id, i: 0 }, sel: null })} style={{ textAlign: 'left', border: '1px solid ' + (on ? 'var(--brand)' : 'var(--border-subtle)'), background: on ? 'var(--brand-tint)' : 'transparent', borderRadius: 8, padding: '7px 9px', font: 'inherit', fontSize: 12, color: 'var(--text-body)', cursor: 'pointer' }}>
+            <button key={r.id} type="button" data-replay-run="1" onClick={() => put({ ...x, rp: { run: r.id, i: RUN_END }, sel: null })} style={{ textAlign: 'left', border: '1px solid ' + (on ? 'var(--brand)' : 'var(--border-subtle)'), background: on ? 'var(--brand-tint)' : 'transparent', borderRadius: 8, padding: '7px 9px', font: 'inherit', fontSize: 12, color: 'var(--text-body)', cursor: 'pointer' }}>
               <div title={r.q || r.id} style={{ fontWeight: 500, color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>
                 {r.q || r.id.slice(0, 8)}
               </div>
@@ -598,7 +600,8 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
       { k: 'Request', v: R0?.q || '—' },
       { k: 'Result', v: ov.running && testOv ? 'Running…' : R0?.st || '—' },
       ...(R0?.err ? [{ k: 'Error', v: R0.err }] : []),
-      ...(testOv && !testOv.running ? [{ k: 'Answer', v: testOv.answer || '—' }] : []),
+      ...(fullRun?.answer ? [{ k: 'Answer', v: cut(fullRun.answer, STEP_TEXT_MAX) }] : testOv && !testOv.running ? [{ k: 'Answer', v: testOv.answer || '—' }] : []),
+      ...(fullRun?.steps ? [{ k: 'Steps', v: 'Click a step on the canvas for its prompt, output and KAP job.' }] : []),
     ];
     pacts = [
       ...(testOv && !testOv.running && testOv.st !== 'Succeeded' ? [{ l: 'Create evaluation test case', f: () => hub.a.caseForm(w, { q: testOv.q, lang: testOv.lang, cat: testOv.err, run: testOv.id }) }] : []),

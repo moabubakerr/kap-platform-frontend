@@ -18,6 +18,9 @@ import {
   valL, verP, whyOf, wfKey, wfLifeP, wfUsing,
 } from './logic';
 import type { WfUi } from './state';
+import { stepSt, wfLiveStore } from './wfLive';
+
+const cutT = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 export interface WfNav {
   list: () => void;
@@ -386,7 +389,13 @@ export function execStepsSec(c: WfCtx, w: Workflow, vsel: string): Section[] {
   }
   if (!RS) return [];
   const cfg = x.cfg;
-  const steps = RS.steps || runOrder(RS.path as Record<string, 'ok' | 'bad' | 'skip'>).map((id): [string, string, string, string, string] => {
+  // a live run read with its steps (the designer loads it): each step's own note and status
+  const full = RS.id && c.t ? wfLiveStore.get()[c.t]?.run[RS.id] : undefined;
+  const recSteps = full?.steps
+    ?.filter((s) => s.seq != null)
+    .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
+    .map((s): [string, string, string, string, string] => [s.label, s.kind, stepSt(s), s.note || (s.output ? cutT(s.output, 140) : ''), s.node_id]);
+  const steps = recSteps?.length ? recSteps : RS.steps || runOrder(RS.path as Record<string, 'ok' | 'bad' | 'skip'>).map((id): [string, string, string, string, string] => {
     const n = cfg.nodes.find((y) => y[0] === id) || [id, 'agent', id, ''];
     return [n[2] || nodeL(cfg, id), n[1], RS!.path[id] === 'bad' ? 'Failed' : 'Succeeded', '', id];
   });
