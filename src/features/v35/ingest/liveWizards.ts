@@ -82,7 +82,7 @@ export function connectorWizard({ conn, mode, existing, finish, onPostgres }: Co
           { k: 'bucket_name', label: 'Bucket', type: 'text', ph: 'bucket-name' },
           (() => {
             const opts = [...new Set([...INTERVALS, v.interval].filter(Boolean))] as string[];
-            return { k: 'interval', label: 'Check the bucket for new files', type: 'select', opts, labels: Object.fromEntries(opts.map((o) => [o, intervalL(o)])), hint: 'New and changed files are processed after each check.' } as FormField;
+            return { k: 'interval', label: 'Check the bucket for new files', type: 'select', opts, labels: Object.fromEntries(opts.map((o) => [o, intervalL(o)])), hint: 'New and changed files are processed after each check. "Only when the pipeline is run manually": the bucket is checked when someone runs the pipeline (KAP stores this as a one-year interval).' } as FormField;
           })(),
           { k: 'use_ssl', label: 'Use SSL', type: 'select', opts: yesNo },
           { k: 'verify_tls', label: 'Verify TLS certificates', type: 'select', opts: yesNo },

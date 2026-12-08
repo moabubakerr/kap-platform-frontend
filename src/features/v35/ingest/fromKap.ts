@@ -224,6 +224,7 @@ const MB = (n: number | undefined) => (n == null ? '—' : `${Math.round(n / 104
 /** ISO 8601 durations KAP uses for sync intervals, in words. */
 export function intervalL(iso: string | undefined): string {
   if (!iso) return '—';
+  if (isManualInterval(iso)) return 'Only when the pipeline is run manually';
   const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso);
   if (!m) return iso;
   const [, d, h, mi, s] = m;
@@ -478,7 +479,13 @@ export function toIngestTenant(K: KapIngest, prev: IngestTenant | undefined, now
 export const NAME_RX_KAP = /^[a-zA-Z0-9_]{4,32}$/;
 export const PIPE_NAME_RX_KAP = /^[a-zA-Z0-9_]{4,64}$/;
 export const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const INTERVALS = ['PT1M', 'PT3M', 'PT5M', 'PT15M', 'PT30M', 'PT1H', 'PT6H', 'P1D'];
+/**
+ * KAP has no "never" sync: the interval must be a positive duration. A pipeline run also checks the
+ * bucket, so a one-year interval means files come in only when someone runs the pipeline.
+ */
+export const MANUAL_INTERVAL = 'P365D';
+export const isManualInterval = (iso: string | null | undefined) => !!iso && /^P(\d+)D$/.test(iso) && +iso.slice(1, -1) >= 365;
+export const INTERVALS = ['PT1M', 'PT3M', 'PT5M', 'PT15M', 'PT30M', 'PT1H', 'PT6H', 'P1D', MANUAL_INTERVAL];
 /** File types KAP pipelines can read (OpenAPI `SupportedFileExtension`). */
 export const KAP_EXTS = ['csv', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpeg', 'jpg', 'png', 'tiff', 'tif', 'wav', 'mp3', 'mp4', 'zip'];
 /** Extensions named in include patterns that KAP cannot read (e.g. `**\/*.txt` → ['txt']). */

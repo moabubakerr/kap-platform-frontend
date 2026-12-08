@@ -3,7 +3,7 @@ import type { IngestTenant } from '@/v35/data/ingest';
 import { pipeScreen, runScreen, runsScreen, sourceScreen, sourcesScreen, type IngestCtx } from './build';
 import { livePipesScreen, liveSourcesScreen } from './liveLists';
 import {
-  connectorValues, isSess, KEYS_REF, unsupportedExts, kapOfPipe, NEW_KEYS, pipelineValues, rel, runId, runStatus, span, toIngestTenant, toKapConnectorCreate, toKapConnectorPatch, toKapPipelineCreate, toKapPipelinePatch,
+  connectorValues, intervalL, isSess, KEYS_REF, MANUAL_INTERVAL, unsupportedExts, kapOfPipe, NEW_KEYS, pipelineValues, rel, runId, runStatus, span, toIngestTenant, toKapConnectorCreate, toKapConnectorPatch, toKapPipelineCreate, toKapPipelinePatch,
   toKapPipelineRestore, toKapRun, toPipeline, toRun, toSource, validateConnector, validatePipeline,
   type KapCollection, type KapConnector, type KapIngest, type KapJob, type KapPipeline,
 } from './fromKap';
@@ -206,6 +206,7 @@ describe('connector bodies', () => {
   it('patches only what changed', () => {
     const v = connectorValues(s3);
     expect(toKapConnectorPatch(s3, v)).toBeNull();
+    expect(intervalL(MANUAL_INTERVAL)).toBe('Only when the pipeline is run manually');
     expect(toKapConnectorPatch(s3, { ...v, prefix: 'docs/', interval: 'P1D', verify_tls: 'No' })).toEqual({ settings: { object_selector: { prefix: 'docs/' }, sync: { interval: 'P1D' } }, config: { verify_tls: false } });
     const keys = toKapConnectorPatch(s3, { ...v, keys: NEW_KEYS, key_mode: KEYS_REF, backend: 'vault', ak_id: 'x', ak_ver: '2', sk_id: 'y', sk_ver: '3' }) as { config: { auth: unknown } };
     expect(keys.config.auth).toEqual({ type: 'static_keys', access_key: { $secret: { backend: 'vault', secret_id: 'x', version: '2' } }, secret_key: { $secret: { backend: 'vault', secret_id: 'y', version: '3' } } });
@@ -217,6 +218,7 @@ describe('connector bodies', () => {
     expect(validateConnector(1, { ...v, name: 'sbx_docs' }, ['sbx_docs'], false, true)).toMatch(/exists/);
     expect(validateConnector(2, { ...v, endpoint_url: 'https://s3.x', bucket_name: 'B' }, [], false, true)).toMatch(/Bucket/);
     expect(validateConnector(2, { ...v, endpoint_url: 'https://s3.x', bucket_name: 'ok-bucket', interval: '1h' }, [], false, true)).toMatch(/ISO 8601/);
+    expect(validateConnector(2, { ...v, endpoint_url: 'https://s3.x', bucket_name: 'ok-bucket', interval: MANUAL_INTERVAL }, [], false, true)).toBe('');
     expect(validateConnector(3, { ...v, key_mode: KEYS_REF, ak_id: 'nope' }, [], false, true)).toMatch(/Access key/);
     expect(validateConnector(3, { ...v, ak_value: '' }, [], false, true)).toMatch(/Enter the access key/);
     expect(validateConnector(3, { ...v, ak_value: 'AK', sk_value: 'SK' }, [], false, true)).toBe('');
