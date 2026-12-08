@@ -70,9 +70,7 @@ describe('trigger labels', () => {
 
 describe('intervals and progress', () => {
   it('words sync intervals', () => {
-    expect(['PT3M', 'PT1M', 'PT1H', 'PT6H', 'P1D', 'PT1H30M', 'bogus'].map(intervalWords)).toEqual(['every 3 minutes', 'every minute', 'every hour', 'every 6 hours', 'every day', 'every 1 hour 30 minutes', 'every bogus']);
-    expect(intervalWords('P365D')).toBe('only on manual runs');
-  });
+    expect(['PT3M', 'PT1M', 'PT1H', 'PT6H', 'P1D', 'PT1H30M', 'bogus'].map(intervalWords)).toEqual(['every 3 minutes', 'every minute', 'every hour', 'every 6 hours', 'every day', 'every 1 hour 30 minutes', 'every bogus']);  });
 
   it('reports progress, indeterminate until discovery finished', () => {
     expect(progressOf(job({ state: 'running', finished_at: null, progress: { total: null, completed: 0, percent: null } }))).toMatchObject({ indeterminate: true, label: 'Counting new and changed files…' });

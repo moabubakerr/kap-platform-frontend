@@ -75,7 +75,6 @@ const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : NaN);
 /** "every 3 minutes", "every hour", "every 6 hours", "every day" for an ISO 8601 sync interval. */
 export function intervalWords(iso: string | undefined | null): string {
   if (!iso) return '';
-  if (/^P(\d+)D$/.test(iso) && +iso.slice(1, -1) >= 365) return 'only on manual runs';
   const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso);
   if (!m) return `every ${iso}`;
   const units: [string | undefined, string][] = [

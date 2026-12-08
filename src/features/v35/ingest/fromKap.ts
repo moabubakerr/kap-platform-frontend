@@ -224,7 +224,6 @@ const MB = (n: number | undefined) => (n == null ? '—' : `${Math.round(n / 104
 /** ISO 8601 durations KAP uses for sync intervals, in words. */
 export function intervalL(iso: string | undefined): string {
   if (!iso) return '—';
-  if (isManualInterval(iso)) return 'Only when the pipeline is run manually';
   const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso);
   if (!m) return iso;
   const [, d, h, mi, s] = m;
@@ -480,12 +479,11 @@ export const NAME_RX_KAP = /^[a-zA-Z0-9_]{4,32}$/;
 export const PIPE_NAME_RX_KAP = /^[a-zA-Z0-9_]{4,64}$/;
 export const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
- * KAP has no "never" sync: the interval must be a positive duration. A pipeline run also checks the
- * bucket, so a one-year interval means files come in only when someone runs the pipeline.
+ * KAP has no "never" sync, and refuses intervals over 1 day ("less than or equal to 1 day").
+ * New data sources check once a day, the least often KAP allows; a pipeline run also checks at once.
  */
-export const MANUAL_INTERVAL = 'P365D';
-export const isManualInterval = (iso: string | null | undefined) => !!iso && /^P(\d+)D$/.test(iso) && +iso.slice(1, -1) >= 365;
-export const INTERVALS = ['PT1M', 'PT3M', 'PT5M', 'PT15M', 'PT30M', 'PT1H', 'PT6H', 'P1D', MANUAL_INTERVAL];
+export const DEFAULT_INTERVAL = 'P1D';
+export const INTERVALS = ['PT1M', 'PT3M', 'PT5M', 'PT15M', 'PT30M', 'PT1H', 'PT6H', 'PT12H', 'P1D'];
 /** File types KAP pipelines can read (OpenAPI `SupportedFileExtension`). */
 export const KAP_EXTS = ['csv', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpeg', 'jpg', 'png', 'tiff', 'tif', 'wav', 'mp3', 'mp4', 'zip'];
 /** Extensions named in include patterns that KAP cannot read (e.g. `**\/*.txt` → ['txt']). */
@@ -527,7 +525,7 @@ export function connectorValues(c: KapConnector | null): FormValues {
     prefix: sel.prefix ?? '',
     include: (sel.include_globs ?? []).join(', '),
     exclude: (sel.exclude_globs ?? []).join(', '),
-    interval: c?.settings?.sync?.interval ?? MANUAL_INTERVAL,
+    interval: c?.settings?.sync?.interval ?? DEFAULT_INTERVAL,
     use_ssl: k.use_ssl === false ? 'No' : 'Yes',
     verify_tls: k.verify_tls === false ? 'No' : 'Yes',
     addressing_style: k.addressing_style ?? 'auto',
@@ -554,7 +552,9 @@ export function validateConnector(step: number, v: FormValues, existing: string[
   if (step === 2) {
     if (!/^https?:\/\/\S+$/.test(String(v.endpoint_url || '').trim())) return 'Enter the endpoint URL, e.g. https://s3.example.internal.';
     if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(String(v.bucket_name || '').trim())) return 'Bucket: 3–63 lower-case letters, digits, dots and hyphens.';
-    if (!/^P(?!$)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+S)?)?$/.test(String(v.interval || ''))) return 'Sync interval: an ISO 8601 duration such as PT3M or P1D.';
+    const m = /^P(?!$)(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(String(v.interval || ''));
+    if (!m) return 'Sync interval: an ISO 8601 duration such as PT3M or P1D.';
+    if (+(m[1] ?? 0) * 86400 + +(m[2] ?? 0) * 3600 + +(m[3] ?? 0) * 60 + +(m[4] ?? 0) > 86400) return 'Sync interval: KAP allows at most once a day (P1D).';
   }
   if (step === 3 && (needKeys || v.keys === NEW_KEYS) && v.key_mode !== KEYS_REF) {
     if (!String(v.ak_value ?? '').trim() || !String(v.sk_value ?? '')) return 'Enter the access key and the secret key.';
@@ -574,7 +574,7 @@ export function toKapConnectorCreate(v: FormValues) {
     type: 's3' as const,
     settings: {
       object_selector: { prefix: String(v.prefix ?? '').trim(), include_globs: globs(v.include), exclude_globs: globs(v.exclude) },
-      sync: { interval: String(v.interval || MANUAL_INTERVAL) },
+      sync: { interval: String(v.interval || DEFAULT_INTERVAL) },
     },
     config: {
       bucket_name: String(v.bucket_name).trim(),
