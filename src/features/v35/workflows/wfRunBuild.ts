@@ -150,7 +150,7 @@ export function wfRunScreen(c: WfRunCtx, title: string): ScreenModel {
       status: stP(runSt(r)),
       sub: `${r.workflow_name ?? r.workflow_id} · ${r.version}`,
       acts: [
-        act('Replay on canvas', c.go.replay),
+        act('Show in run history', c.go.replay),
         ...(!active && c.a.addCase ? [act('Add to test set', c.a.addCase)] : []),
         ...(active && c.canExec ? [act('Cancel run', c.a.cancel)] : []),
       ],

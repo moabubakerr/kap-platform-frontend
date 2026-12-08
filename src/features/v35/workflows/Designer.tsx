@@ -1,7 +1,7 @@
 /**
  * Workflow designer (port of the prototype's `designerSec` and the `sec.isDsg`
  * block of design-ref-v35/screens/_engine_screen.pretty.html): toolbar with
- * version, modes (Design · Test · Replay), undo/redo, zoom, auto layout, tools,
+ * version, modes (Design · Test · Run history), undo/redo, zoom, auto layout, tools,
  * validate, save and publish; a status bar with the issues; a left panel
  * (palette, test request, or replay of recorded executions); an interactive
  * canvas (drag from the palette, move steps, connect ports, select connections)
@@ -412,17 +412,17 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
         {hub.canExec ? tf.map((f) => <Field key={f.label} f={f} />) : <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>You need permission to execute agents to run tests.</div>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {hub.canExec && <Button size="xs" onClick={running ? undefined : runT} disabled={running}>{running ? 'Running…' : 'Run test'}</Button>}
-          {testOv && !testOv.running && <Button size="xs" variant="outline" onClick={() => put({ ...x, mode: 'replay', rp: { run: testOv.id, i: 0 } })}>Replay this test</Button>}
+          {testOv && !testOv.running && <Button size="xs" variant="outline" onClick={() => put({ ...x, mode: 'replay', rp: { run: testOv.id, i: 0 } })}>Show in run history</Button>}
         </div>
       </>
     );
   }
   if (mode === 'replay') {
-    const rl = rr ? 'Step ' + rI + ' of ' + rOrder.length + (rI > 0 ? ' · ' + nodeL(c, rOrder[rI - 1]) : '') : 'No executions to replay yet';
+    const rl = rr ? 'Step ' + rI + ' of ' + rOrder.length + (rI > 0 ? ' · ' + nodeL(c, rOrder[rI - 1]) : '') : 'No runs yet';
     const setI = (i: number) => rr && put({ ...x, rp: { run: rr.id, i } });
     left = (
       <>
-        <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--text-strong)' }}>Executions</div>
+        <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--text-strong)' }}>Recent runs</div>
         {runsW.map((r) => {
           const on = !!rr && rr.id === r.id;
           return (
@@ -639,7 +639,7 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
           </select>
         </label>
         <div role="group" aria-label="Mode" style={{ display: 'inline-flex', gap: 2, padding: 3, borderRadius: 'var(--r-sm)', background: 'var(--surface-sunken)' }}>
-          {([['design', 'Design'], ['test', 'Test'], ['replay', 'Replay']] as [DsgMode, string][]).map(([k, l]) => (
+          {([['design', 'Design'], ['test', 'Test'], ['replay', 'Run history']] as [DsgMode, string][]).map(([k, l]) => (
             <button key={k} type="button" data-mode={k} aria-pressed={mode === k} onClick={() => setMode(k)} style={{ border: 0, font: 'inherit', fontSize: 12.5, height: 26, padding: '0 12px', borderRadius: 5, cursor: 'pointer', background: mode === k ? 'var(--surface-card)' : 'transparent', color: mode === k ? 'var(--text-strong)' : 'var(--text-muted)', fontWeight: mode === k ? 600 : 500, boxShadow: mode === k ? '0 1px 2px rgba(31,26,28,.12)' : 'none' }}>
               {l}
             </button>

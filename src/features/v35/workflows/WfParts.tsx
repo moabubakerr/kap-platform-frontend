@@ -215,7 +215,7 @@ export function WfRunFeed({ items, empty }: { items: RunRow[]; empty: string }) 
           <span className="flex-none text-[11.5px] text-ink-muted">{r.when}</span>
           {r.replay && (
             <Button type="button" size="xs" variant="quiet" onClick={r.replay} className="opacity-60 group-hover:opacity-100">
-              Replay
+              Show on canvas
             </Button>
           )}
         </li>

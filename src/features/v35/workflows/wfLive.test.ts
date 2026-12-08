@@ -90,7 +90,7 @@ describe('run page', () => {
     const c = ctx(r);
     const m = wfRunScreen(c, 'WF · run');
     expect(m.head.status).toEqual(['hold', 'Waiting for review']);
-    expect(m.head.acts!.map((x) => x.l)).toEqual(['Replay on canvas', 'Cancel run']);
+    expect(m.head.acts!.map((x) => x.l)).toEqual(['Show in run history', 'Cancel run']);
     expect(m.sections[0].title).toBe('Waiting for a person · h');
     expect(m.sections[0].sacts!.map((x) => x.l)).toEqual(['Approve', 'Reject']);
     const steps = m.sections.find((s) => s.title === 'Steps')!;
