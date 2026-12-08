@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Page } from '@/components/common/layout';
 import { RUN_TABS, runEvidence, runOverview, runRepro, runSpans } from './build';
 import { useAddToTestSet } from '@/features/v35/evals/addToSet';
+import { useQuery } from '@tanstack/react-query';
+import { getWfRun, listWfRuns } from '@/api/platformWf';
 
 /** Run detail (route /monitoring/runs/:jobId/:tab?): Overview · Path and Trace · Evidence · Reproductions. */
 export default function RunPage() {
@@ -24,6 +26,22 @@ export default function RunPage() {
   const live = scope.kind === 'project' && !!scope.project.live;
   const addCase = useAddToTestSet(live && scope.kind === 'project' ? scope.project.tenantId : null);
   const { data: t, isLoading } = useTrace(jobId);
+  // a job that is a step of a workflow run (Ask AI questions, evaluations of workflows): its run
+  const tid = live && scope.kind === 'project' ? scope.project.tenantId : null;
+  const wfRun = useQuery({
+    queryKey: ['wf-run-of-job', tid, jobId],
+    queryFn: async () => {
+      const first = (await listWfRuns(tid!, { job_id: jobId, limit: 1 })).items[0];
+      if (!first) return null;
+      // only a run that really has this job (an older platform ignores job_id and lists every run)
+      const full = await getWfRun(tid!, first.id);
+      return full.steps?.some((s) => s.job_id === jobId) ? full : null;
+    },
+    enabled: !!tid && !!jobId,
+    staleTime: 60_000,
+    retry: false,
+  }).data;
+  const openWfRun = wfRun ? () => nav(`${base}/workflows/${encodeURIComponent(wfRun.workflow_id)}/runs/${encodeURIComponent(wfRun.id)}`) : null;
   const [sel, setSel] = React.useState<string | null>(null);
   const current = RUN_TABS.find((x) => x.value === tab)?.value ?? 'overview';
   const short = jobId.length > 12 ? jobId.slice(0, 8) : jobId;
@@ -84,6 +102,10 @@ export default function RunPage() {
   else if (current === 'repro') sections = runRepro(t);
   else {
     sections = runOverview(t, { live, openAgent: (a) => nav(`${base}/agents/${a}`) });
+    if (wfRun && openWfRun && sections[0]?.rows)
+      sections[0].rows.unshift(
+        fr('Workflow run', `${wfRun.workflow_name ?? wfRun.workflow_id} · ${wfRun.version}`, `This job is the step “${wfRun.steps?.find((s) => s.job_id === jobId)?.label ?? t.job.agent}” of a workflow run · question: ${wfRun.input}`, [act('Open workflow run', openWfRun)]),
+      );
     // a failed job: why, first, in plain words, with where to go next
     if (t.status === 'failed') {
       const why = friendlyError(t.reason || 'No reason was given.');
@@ -111,6 +133,7 @@ export default function RunPage() {
           tab: current,
           setTab: (v) => nav(`${base}/monitoring/runs/${jobId}${v === 'overview' ? '' : `/${v}`}`),
           acts: [
+            ...(openWfRun ? [act('Open workflow run', openWfRun, 'primary')] : []),
             ...(live && t.prompt ? [act('Add to test set', () => void addCase({ question: t.prompt, answer: t.answer ? t.answer.map((p) => (typeof p === 'string' ? p : p.v)).join('') : null, source: 'monitoring' }))] : []),
             act('Back to jobs', () => nav(`${base}/monitoring`)),
           ],
