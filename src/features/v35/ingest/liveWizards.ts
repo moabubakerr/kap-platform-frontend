@@ -42,6 +42,16 @@ export interface ConnWizardArgs {
 
 const yesNo = ['Yes', 'No'];
 
+/** The stand's object store: a new S3 data source starts with it (editable). */
+export const DEFAULT_S3_ENDPOINT = 'http://s3:9000/';
+
+/** What a pipeline's files are, as the user sees it (KAP kinds: document, indicators). */
+export const PIPE_KIND_L: Record<string, string> = {
+  document: 'Unstructured data (PDF, Word, images): made searchable',
+  indicators: 'Structured data (CSV): loaded as indicator values',
+};
+export const pipeKindShort = (kind: string) => (kind === 'indicators' ? 'Structured data' : 'Unstructured data');
+
 /**
  * Steps: Source (type and name) · Connection · Credentials · Check · Review.
  * `validateConnector` numbers them 1–3 for name, connection, credentials (+1 here).
@@ -53,7 +63,7 @@ export function connectorWizard({ conn, mode, existing, finish, onPostgres }: Co
     title: mode === 'create' ? 'Create data source' : mode === 'restore' ? `Reactivate ${conn!.name}` : `Edit ${conn!.name}`,
     steps: ['Source', 'Connection', 'Credentials', 'Review'],
     finishL: mode === 'create' ? 'Create data source' : mode === 'restore' ? 'Reactivate' : 'Save changes',
-    initial: { ...connectorValues(conn), type: KAP_TYPE, keys: needKeys ? NEW_KEYS : KEEP_KEYS, ...(mode === 'create' ? { addressing_style: 'auto' } : {}) },
+    initial: { ...connectorValues(conn), type: KAP_TYPE, keys: needKeys ? NEW_KEYS : KEEP_KEYS, ...(mode === 'create' ? { addressing_style: 'auto', endpoint_url: DEFAULT_S3_ENDPOINT } : {}) },
     fields: (step, v) => {
       let f: FormField[];
       if (step === 0)
@@ -68,7 +78,7 @@ export function connectorWizard({ conn, mode, existing, finish, onPostgres }: Co
         ];
       else if (step === 1)
         f = [
-          { k: 'endpoint_url', label: 'Endpoint URL', type: 'text', ph: 'https://s3.example.internal' },
+          { k: 'endpoint_url', label: 'Endpoint URL', type: 'text', ph: DEFAULT_S3_ENDPOINT },
           { k: 'bucket_name', label: 'Bucket', type: 'text', ph: 'bucket-name' },
           (() => {
             const opts = [...new Set([...INTERVALS, v.interval].filter(Boolean))] as string[];
@@ -180,7 +190,7 @@ export function kapPipeWizard({ pipe, existing, models, usedBy, finish }: PipeWi
       if (step === 0)
         f = [
           { k: 'name', label: 'Pipeline name', type: 'text', ro: edit, ph: 'e.g. contracts_docs', hint: edit ? 'Collections refer to the pipeline by name.' : '4–64 letters, digits and underscores.' },
-          edit ? { type: 'kv', rows: [['Kind', ind ? 'Indicators (CSV packages)' : 'Documents']] } : { k: 'kind', label: 'What the files are', type: 'select', opts: ['document', 'indicators'], labels: { document: 'Documents (PDF, Word, images): made searchable', indicators: 'Indicator packages (CSV): loaded as indicator values' } },
+          edit ? { type: 'kv', rows: [['Data', pipeKindShort(v.kind)]] } : { k: 'kind', label: 'What the files are', type: 'select', opts: ['document', 'indicators'], labels: PIPE_KIND_L },
           ...(edit ? [{ type: 'note', tone: 'warn', text: `Changing the stages reprocesses every collection that uses this pipeline: ${usedBy.length ? usedBy.join(', ') : 'none right now'}.` } as FormField] : []),
         ];
       else if (step === 1) {
@@ -217,10 +227,10 @@ export function kapPipeWizard({ pipe, existing, models, usedBy, finish }: PipeWi
             type: 'kv',
             label: 'Summary',
             rows: ind
-              ? [['Pipeline', v.name], ['Kind', 'Indicators'], ['Mode', v.mode], ['Embedding model', v.embed], ['Files', `${v.registry} → registry · ${v.observations} → observations`]]
+              ? [['Pipeline', v.name], ['Data', 'Structured data'], ['Mode', v.mode], ['Embedding model', v.embed], ['Files', `${v.registry} → registry · ${v.observations} → observations`]]
               : [
                   ['Pipeline', v.name],
-                  ['Kind', 'Documents'],
+                  ['Data', 'Unstructured data'],
                   ['Parser', [...(v.exts || []), ...((v.imgs || []).length ? [`${v.imgs.join(', ')} via ${v.vision}`] : [])].join(', ')],
                   ['Transformer', (v.tasks || []).length ? `${v.tasks.join(', ')} · ${v.chat}` : 'None'],
                   ['Searchable by agents', (v.tasks || []).includes('summary') ? 'Yes, with collections that group their documents' : 'No (no summary step)'],

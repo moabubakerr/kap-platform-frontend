@@ -90,9 +90,16 @@ describe('Feedback', () => {
 });
 
 describe('Policy Library', () => {
-  it('is an honest empty state with the guardrails the library will hold', () => {
+  it('lists the policies, offers Create to editors, and keeps the platform guardrails', () => {
     const m = policiesScreen('SCEAI', false);
-    expect(m.sections[0].empty).toBe('No policies in SCEAI. Nothing has been added yet.');
+    expect(m.sections[0].empty).toBe('No policies in SCEAI. Create one to offer it in agent prompts.');
+    expect(m.head.add).toBeUndefined();
+    const p = { id: 'no-speculation', name: 'No speculation', category: 'Safety' as const, text: 'Never invent figures.', status: 'Draft' as const, by: 'me', updated: Date.now() };
+    const noop = () => {};
+    const e = policiesScreen('SCEAI', false, [p], { create: noop, edit: noop, toggle: noop, remove: noop });
+    expect(e.head.add?.l).toBe('Create policy');
+    expect(e.sections[0].rows![0].cells[2].p).toEqual(['draft', 'Draft']);
+    expect(e.sections[0].rows![0].acts!.map((a) => a.l)).toEqual(['Edit', 'Activate', 'Delete']);
     expect(m.sections[1].rows!.map((r) => r.cells[0].v)).toEqual(['Prompt injection', 'Jailbreak', 'Grounding required', 'Numeric verifier', 'Data-leak guard']);
     expect(policiesScreen('Default', true).sections[0].empty).toMatch(/system tenant/);
   });

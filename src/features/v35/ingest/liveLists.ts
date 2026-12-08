@@ -107,8 +107,8 @@ export function livePipesScreen(c: IngestCtx, F: ListFilters, setF: (f: ListFilt
           return {
             key: `p:${p.id}`,
             title: p.id,
-            sub: p.desc || (ind ? 'Loads indicator values' : 'Processes documents'),
-            tag: ind ? 'Indicators' : kind === 'Unstructured' ? 'Documents' : kind,
+            sub: p.desc || (ind ? 'Loads structured data' : 'Processes unstructured data'),
+            tag: ind ? 'Structured data' : kind === 'Unstructured' ? 'Unstructured data' : kind,
             icon: ind ? ListChecks : FileText,
             accent: !p.on ? 'var(--neutral-500)' : ind ? 'var(--success)' : 'var(--info)',
             figures: [

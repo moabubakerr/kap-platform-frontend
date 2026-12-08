@@ -109,7 +109,7 @@ describe('pipelines', () => {
     expect(p.v.pat).toBe('*.pdf, *.doc, *.docx');
     expect(stageCfg('parse · Parser', p.v)).toBe('pdf → pdf · doc, docx → docx');
     expect(stageCfg('embed · Embedding', p.v)).toBe('Model embed_default · chunks of 800 tokens, 120 overlap');
-    expect(p.desc).toBe('Document pipeline · 3 stages');
+    expect(p.desc).toBe('Unstructured data pipeline · 3 stages');
     const i = toPipeline(indPipe, []);
     expect(i.on).toBe(false);
     expect(i.v.sSteps).toEqual(['load_csv · CSV loader']);
@@ -341,7 +341,7 @@ describe('builders on live records', () => {
     expect(shown.sections[0].sacts!.map((x) => x.l)).toEqual(['Hide disabled']);
     const p = livePipesScreen(ctx(), {}, noop);
     const doc = p.sections[0].cards!.find((x) => x.title === 'docs_pipeline')!;
-    expect(doc.tag).toBe('Documents');
+    expect(doc.tag).toBe('Unstructured data');
     expect(labels(doc.acts)).toEqual(['Run now']);
   });
 

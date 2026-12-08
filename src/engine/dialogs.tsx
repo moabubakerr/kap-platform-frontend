@@ -61,7 +61,9 @@ export type FormField =
   | { type: 'heading'; label: string; sub?: string }
   | { type: 'button'; label: string; click: () => void; hint?: string }
   | { type: 'kv'; label?: string; rows: [string, unknown][] }
-  | { type: 'dgm'; label?: string; dgm: DiagramSpec };
+  | { type: 'dgm'; label?: string; dgm: DiagramSpec }
+  /** a bespoke editor (e.g. the prompt builder); `wide` widens the dialog */
+  | { type: 'custom'; label?: string; wide?: boolean; render: (v: FormValues, set: (k: string, val: any) => void) => React.ReactNode };
 
 export interface WizardSpec {
   title: string;
@@ -497,6 +499,13 @@ function FieldView({ f, v, set }: { f: FormField; v: FormValues; set: (k: string
           <Diagram spec={f.dgm} />
         </div>
       );
+    case 'custom':
+      return (
+        <div className="flex flex-col gap-1.5">
+          {f.label && <FieldLabel text={f.label} />}
+          {f.render(v, set)}
+        </div>
+      );
   }
 }
 
@@ -518,7 +527,7 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
   const fields = isWiz ? state.wiz.fields(state.step, state.v, setQuiet) : state.fields;
   const title = isWiz ? state.wiz.title : state.title;
   const simple = !isWiz && fields.length <= 4 && !fields.some((f) => f.type === 'chips');
-  const width = simple ? 520 : isWiz ? (fields.some((f) => f.type === 'dgm') ? 920 : 760) : 640;
+  const width = fields.some((f) => f.type === 'custom' && f.wide) ? 1080 : simple ? 520 : isWiz ? (fields.some((f) => f.type === 'dgm') ? 920 : 760) : 640;
   const last = isWiz && state.step === state.wiz.steps.length - 1;
   const saveL = isWiz ? (last ? state.wiz.finishL : 'Next') : state.saveL;
 

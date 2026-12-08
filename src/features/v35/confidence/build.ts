@@ -10,6 +10,7 @@ import type { DsStatus, Row, ScreenModel } from '@/engine/types';
 import type { AfTenant, AfTenantKey } from '@/v35/data/agentFactory';
 import { ASK_ANSWERS, EVIDENCE_BY_AGENT, FEEDBACK, FEEDBACK_SUMMARY, FEEDBACK_TREND, GUARDRAILS, type FeedbackItem } from '@/v35/data/toolsConfidence';
 import type { ResType } from '@/v35/iam';
+import type { Policy } from '@/v35/data/policies';
 
 export type ListFilters = Record<string, string>;
 
@@ -257,18 +258,47 @@ export function feedbackScreen(c: Pick<ConfCtx, 't' | 'tn' | 'go'>, F: ListFilte
 
 // ============================================================ Policy Library (empty in v35)
 
-export function policiesScreen(tn: string, isDefault: boolean): ScreenModel {
+export interface PolicyActions {
+  create: () => void;
+  edit: (p: Policy) => void;
+  toggle: (p: Policy) => void;
+  remove: (p: Policy) => void;
+}
+
+const POLICY_AGO = (at: number) => {
+  const d = Math.floor((Date.now() - at) / 86_400_000);
+  return d < 1 ? 'Today' : d === 1 ? 'Yesterday' : `${d} d ago`;
+};
+
+/**
+ * Policy Library: the tenant's policies, which prompt templates add to agents'
+ * system prompts. `acts` is null when the viewer may only read.
+ */
+export function policiesScreen(tn: string, isDefault: boolean, policies: Policy[] = [], acts: PolicyActions | null = null): ScreenModel {
+  const active = policies.filter((p) => p.status === 'Active').length;
   return {
-    head: { title: 'Policy Library' },
+    head: {
+      title: 'Policy Library',
+      ...(acts && !isDefault ? { add: act('Create policy', acts.create, 'primary') } : {}),
+      ...(policies.length ? { stats: [{ k: 'Policies', v: String(policies.length), c: 'var(--text-strong)' }, { k: 'Active', v: String(active), c: 'var(--success-fg)' }, { k: 'Draft', v: String(policies.length - active), c: 'var(--text-muted)' }] } : {}),
+    },
     sections: [
       {
-        empty: `No policies in ${tn}. ${isDefault ? 'The system tenant holds no business data or workloads.' : 'Nothing has been added yet.'}`,
-        cols: [],
-        rows: [],
+        title: policies.length ? 'Policies' : undefined,
+        note: policies.length ? 'Active policies are offered as blocks in the agent prompt builder and added by its templates. A draft is not offered.' : undefined,
+        empty: `No policies in ${tn}. ${isDefault ? 'The system tenant holds no business data or workloads.' : 'Create one to offer it in agent prompts.'}`,
+        cols: ['Policy', 'Category', 'Status', 'Updated'],
+        rows: policies.map((p): Row => ({
+          key: `pol:${p.id}`,
+          cells: [cell(p.name, { sub: p.text.length > 90 ? p.text.slice(0, 88) + '…' : p.text }), cell(p.category), cell('', { p: p.status === 'Active' ? ['approved', 'Active'] : ['draft', 'Draft'] }), cell(POLICY_AGO(p.updated), { sub: p.by })],
+          kv: kv([['Instruction', p.text], ['Category', p.category], ['Status', p.status], ['Updated by', p.by], ['Policy id', p.id, true]]),
+          keepKv: true,
+          acts: acts ? [act('Edit', () => acts.edit(p)), act(p.status === 'Active' ? 'Set to draft' : 'Activate', () => acts.toggle(p)), act('Delete', () => acts.remove(p), 'danger')] : [],
+        })),
       },
       {
-        title: 'What the library will hold',
-        note: 'Tenant-wide policies that agents and workflows inherit. Until policies are defined here, each agent version sets its own guardrails in its configuration.',
+        title: 'Platform guardrails',
+        note: 'Checks KAP runs on every agent, in addition to the policies above.',
         cols: ['Guardrail', 'What it does'],
         mode: 'inline',
         rows: GUARDRAILS.map(([n, d]): Row => ({ key: `gr:${n}`, cells: [cell(n, { m: true }), cell(d)] })),

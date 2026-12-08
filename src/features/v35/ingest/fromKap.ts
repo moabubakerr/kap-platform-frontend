@@ -344,7 +344,7 @@ export function toPipeline(p: KapPipeline, colls: KapCollection[]): LivePipeline
     id: p.name,
     on: p.is_active,
     impl: 'Implemented',
-    desc: `${doc ? 'Document' : 'Indicator'} pipeline · ${p.stages.length} ${p.stages.length === 1 ? 'stage' : 'stages'}${doc ? '' : ` · embeddings ${p.embedding_model_ref ?? '—'}`}${p.is_active ? '' : ' · deleted in KAP (restore to use it again)'}`,
+    desc: `${doc ? 'Unstructured data' : 'Structured data'} pipeline · ${p.stages.length} ${p.stages.length === 1 ? 'stage' : 'stages'}${doc ? '' : ` · embeddings ${p.embedding_model_ref ?? '—'}`}${p.is_active ? '' : ' · deleted in KAP (restore to use it again)'}`,
     v,
   };
 }

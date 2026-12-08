@@ -30,6 +30,7 @@ import { agentsLiveStore, useAgentsLive } from './live';
 import type { AgentsLiveCtx } from './liveBuild';
 import { choiceOfValues, EDIT_TITLE, entityIdFields, liveAgentWizard, liveEditFields, liveTestFields, systemPromptWizard } from './liveForms';
 import { loadChoice, needsSearch, saveChoice, type EntityIdChoice } from './searchBlock';
+import { blocksOf, renamePromptVersions, savePromptVersion, versionsOf } from './promptBlocks';
 
 /** View state that survives navigation between tabs (prototype afTest / afFocus / afLastCase). */
 export const agentUiStore = createStore<{ tests: Record<string, TestResult>; focus: Focus | null; lastCase: AgentsCtx['lastCase'] }>(() => ({ tests: {}, focus: null, lastCase: null }));
@@ -660,13 +661,16 @@ export function useAgents(): AgentsCtx & { tenant: AfTenantKey | null; liveState
                 },
                 () => {
                   if (out) putAgent(out, K.name);
-                  d.toast(EDIT_TITLE[what] + ' of ' + (out?.name ?? K.name) + ' saved in KAP.');
+                  const nm = out?.name ?? K.name;
+                  if (what === 'name' && nm !== K.name) renamePromptVersions(T, K.name, nm);
+                  const ver = what === 'system_prompt' ? savePromptVersion(T, nm, blocksOf(v, 'prompt'), String(v.prompt ?? ''), actor, String(v.promptNote ?? '')) : null;
+                  d.toast(EDIT_TITLE[what] + ' of ' + nm + ' saved in KAP' + (ver ? ` as version ${ver.n}.` : '.'));
                   audit('Changed agent configuration', K.name + ' · ' + Object.keys(body).join(', ') + ' · KAP');
                   if (out && out.name !== K.name) go.agent(out.name, 'config');
                 },
               );
             };
-            if (what === 'system_prompt') d.wizard(systemPromptWizard(K, agentsLiveStore.get().opts.search ?? {}, choiceOf(K.id), save));
+            if (what === 'system_prompt') d.wizard(systemPromptWizard(K, agentsLiveStore.get().opts.search ?? {}, choiceOf(K.id), save, T, versionsOf(T, K.name)[0]));
             else d.form(EDIT_TITLE[what] + ' · ' + ag.id, fields, 'Save to KAP', save);
           },
           remove: (ag) => {
@@ -735,13 +739,14 @@ export function useAgents(): AgentsCtx & { tenant: AfTenantKey | null; liveState
               () => {
                 if (out) putAgent(out);
                 if (out && needsSearch(body.allowed_tools, body.collections, o.search ?? {})) setChoice((out as KapAgent).id, choiceOfValues(v));
+                if (String(v.prompt ?? '').trim()) savePromptVersion(T, body.name, blocksOf(v, 'prompt'), String(v.prompt), actor, String(v.promptNote ?? '') || 'First version');
                 d.toast('Agent ' + body.name + ' created. Ask it a question to try it.');
                 audit('Created agent', body.name + ' · ' + body.type + ' · ' + body.model_ref + ' · tools ' + body.allowed_tools.length + ' · collections ' + (body.collections.join(', ') || 'none') + ' · KAP');
                 // next step: try it, in the Playground on this agent
                 go.playground(body.name);
               },
             );
-          }, preset),
+          }, preset, T),
         );
       };
       a.archive = (ag) => live!.a.remove(ag);

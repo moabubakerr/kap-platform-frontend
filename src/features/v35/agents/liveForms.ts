@@ -4,7 +4,10 @@
  * run form (→ platform submitJob). Pure specs; the hook supplies the save
  * callbacks. Bodies are built and validated in fromKap.ts.
  */
+import { createElement } from 'react';
 import type { FormField, FormValues, SaveResult, WizardSpec } from '@/engine/dialogs';
+import { PromptBuilder } from './PromptBuilder';
+import { blocksOf, setBlocks, withSearch } from './promptBlocks';
 import { KAP_LIMITS, NAME_HINT, NAME_RE, NONE, parseLimit, splitList, toKapCreate, TYPE_L, type KapAgent, type KapEdit, type LiveOpts } from './fromKap';
 import {
   BLOCK_START, ENTITY_MODE_L, NO_SOURCE_ENTITY, needsSearch, roleLine, SEARCH_TOOL, searchBlock, searchTargets, withSearchBlock,
@@ -29,6 +32,19 @@ export function promptWithSearch(prompt: string, purpose: string, colls: string[
   const base = String(prompt || '').trim() ? prompt : roleLine(purpose);
   return withSearchBlock(base, searchBlock(searchTargets(colls, info, choice)));
 }
+
+/** Put the search instructions into the prompt blocks (replacing the search block, or adding it at the end). */
+export function insertSearch(v: FormValues, set: (k: string, val: unknown) => void, purpose: string, colls: string[], info: Record<string, CollSearchInfo>, choice: EntityIdChoice) {
+  setBlocks(set, 'prompt', withSearch(blocksOf(v, 'prompt'), searchBlock(searchTargets(colls, info, choice)), roleLine(purpose)));
+}
+
+/** The block-based system prompt editor (templates, Policy Library blocks, versions). */
+export const promptField = (tenant: string, agent: string, label = 'System prompt'): FormField => ({
+  type: 'custom',
+  label,
+  wide: true,
+  render: (v, set) => createElement(PromptBuilder, { k: 'prompt', v, set, tenant, agent }),
+});
 
 const pick = (opts: string[], cur: string, label: string, k: string, hint?: string): FormField =>
   opts.length ? { k, label, type: 'select', opts: opts.includes(cur) || !cur ? opts : [cur].concat(opts), val: cur || opts[0], hint } : { k, label, type: 'text', val: cur, hint: (hint ? hint + ' ' : '') + 'No list from KAP: type the name.' };
@@ -135,7 +151,7 @@ export interface AgentPreset {
   prompt?: string;
 }
 
-export function liveAgentWizard(o: LiveOpts, names: string[], finish: (v: FormValues) => SaveResult, preset?: AgentPreset): WizardSpec {
+export function liveAgentWizard(o: LiveOpts, names: string[], finish: (v: FormValues) => SaveResult, preset?: AgentPreset, tenant = ''): WizardSpec {
   return {
     title: 'Create agent',
     steps: LIVE_WIZARD_STEPS,
@@ -152,40 +168,42 @@ export function liveAgentWizard(o: LiveOpts, names: string[], finish: (v: FormVa
       eidMode: ENTITY_MODE_L.fixed,
       eidValue: NO_SOURCE_ENTITY,
     },
-    fields: (step, v, set) => (step === STEP.instructions ? instructionFields(o, v, set) : liveWizardFields(o, step, v)),
+    fields: (step, v, set) => (step === STEP.instructions ? instructionFields(o, v, set, tenant) : liveWizardFields(o, step, v)),
     validate: (step, v, set) => {
       const e = validateLiveStep({ names }, step, v);
       if (e) return e;
       // after Knowledge & tools: prefill / refresh the search instructions in the prompt
-      if (step === STEP.knowledge && needsSearch(toolsOfValues(v), v.colls || [], o.search ?? {})) set('prompt', promptWithSearch(v.prompt || '', v.description || '', v.colls || [], o.search ?? {}, choiceOfValues(v)));
+      if (step === STEP.knowledge && needsSearch(toolsOfValues(v), v.colls || [], o.search ?? {})) insertSearch(v, set, v.description || '', v.colls || [], o.search ?? {}, choiceOfValues(v));
       return '';
     },
     finish,
   };
 }
 
-/** Instructions step of the create wizard: the prompt, and "Insert search instructions" once document collections are chosen. */
-function instructionFields(o: LiveOpts, v: FormValues, set: (k: string, val: unknown) => void): FormField[] {
-  const f = liveWizardFields(o, STEP.instructions, v);
+/** Instructions step of the create wizard: the prompt builder, and "Insert search instructions" once document collections are chosen. */
+function instructionFields(o: LiveOpts, v: FormValues, set: (k: string, val: unknown) => void, tenant: string): FormField[] {
+  const f = [promptField(tenant, '')];
   const colls: string[] = v.colls || [];
   if (!needsSearch(toolsOfValues(v), colls, o.search ?? {})) return f;
-  return f.concat([{ type: 'button', label: 'Insert search instructions', hint: 'Replaces the "How to search" block, or adds it at the end.', click: () => set('prompt', promptWithSearch(v.prompt || '', v.description || '', colls, o.search ?? {}, choiceOfValues(v))) }]);
+  return f.concat([{ type: 'button', label: 'Insert search instructions', hint: 'Replaces the search instructions block, or adds it at the end.', click: () => insertSearch(v, set, v.description || '', colls, o.search ?? {}, choiceOfValues(v)) }]);
 }
 
 /** System prompt editor (Configuration): the full prompt, with "Insert search instructions" when the agent searches documents. */
-export function systemPromptWizard(k: KapAgent, info: Record<string, CollSearchInfo>, choice: EntityIdChoice, save: (v: FormValues) => SaveResult): WizardSpec {
+export function systemPromptWizard(k: KapAgent, info: Record<string, CollSearchInfo>, choice: EntityIdChoice, save: (v: FormValues) => SaveResult, tenant = '', latest?: { blocks: unknown[]; text: string }): WizardSpec {
   const search = needsSearch(k.allowed_tools || [], k.collections || [], info);
   return {
     title: EDIT_TITLE.system_prompt + ' · ' + k.name,
     steps: ['System prompt'],
     finishL: 'Save to KAP',
-    initial: { prompt: '' },
+    // the latest version saved from this browser, since KAP never returns the prompt
+    initial: latest ? { prompt: latest.text, promptBlocks: structuredClone(latest.blocks) } : { prompt: '' },
     fields: (_s, v, set) => [
-      { k: 'prompt', label: 'System prompt', type: 'textarea', rows: 12, val: '', hint: (k.system_prompt_is_set ? 'A prompt is set. ' : 'No prompt is set. ') + 'KAP never returns it: enter the full prompt; saving replaces it.' },
+      ...(k.system_prompt_is_set && !latest ? [{ type: 'note', tone: 'warn', text: 'A prompt is set in KAP, but KAP never returns it and this browser has no saved version. Build the full prompt: saving replaces it.' } as FormField] : []),
+      promptField(tenant, k.name),
       ...(search
-        ? [{ type: 'button', label: 'Insert search instructions', hint: `Replaces the block that starts with "${BLOCK_START}", or adds it at the end. Entity id: ${ENTITY_MODE_L[choice.mode]}${choice.mode === 'fixed' ? ' (' + (choice.value || 'empty') + ')' : ''}.`, click: () => set('prompt', promptWithSearch(v.prompt || '', k.description || '', k.collections || [], info, choice)) } as FormField]
+        ? [{ type: 'button', label: 'Insert search instructions', hint: `Replaces the search instructions block ("${BLOCK_START}"), or adds it at the end. Entity id: ${ENTITY_MODE_L[choice.mode]}${choice.mode === 'fixed' ? ' (' + (choice.value || 'empty') + ')' : ''}.`, click: () => insertSearch(v, set, k.description || '', k.collections || [], info, choice) } as FormField]
         : [{ type: 'note', text: `No search instructions: the agent needs a document collection and the ${SEARCH_TOOL} tool.` } as FormField]),
-      { type: 'note', text: 'Saved to KAP at once and used by the next job. KAP keeps no earlier version.' },
+      { type: 'note', text: 'Saved to KAP at once and used by the next job. The console keeps each saved version in this browser.' },
     ],
     validate: () => '',
     finish: save,
