@@ -136,6 +136,23 @@ export function wfRunScreen(c: WfRunCtx, title: string): ScreenModel {
     rows: ran.map((s, i) => row(s, i)),
     empty: active ? 'Starting…' : 'No step ran.',
   });
+  // ratings the application's users gave this answer (Ask AI: "Was this answer useful?"), newest first
+  if (r.feedback && r.feedback.length)
+    sections.push({
+      title: 'User feedback',
+      badge: String(r.feedback.length),
+      note: 'Ratings from 1 to 5 the users of the application gave this answer, newest first.',
+      cols: ['Rating', 'Comment', 'From', 'When'],
+      rows: r.feedback.map((f) => ({
+        key: 'fb:' + f.id,
+        cells: [
+          cell(`${f.rating} / 5`, { sub: f.rating >= 4 ? 'Useful' : f.rating <= 2 ? 'Not useful' : 'Mixed' }),
+          cell(f.comment || '—'),
+          cell(f.source || '—'),
+          cell(relTime(f.created_at, c.now)),
+        ],
+      })),
+    });
   if (notRun.length)
     sections.push({
       title: 'Not run',

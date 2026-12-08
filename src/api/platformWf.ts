@@ -80,6 +80,19 @@ export interface WfRunRec {
   /** single run: the graph as run and every step */
   cfg?: Record<string, unknown>;
   steps?: WfRunStep[];
+  /** single run: ratings the application's users gave the answer (e.g. Ask AI), newest first */
+  feedback?: WfFeedback[];
+  /** list: the latest rating, or null */
+  rating?: number | null;
+}
+
+export interface WfFeedback {
+  id: string;
+  rating: number;
+  comment: string | null;
+  source: string;
+  message_id: string | null;
+  created_at: string;
 }
 
 export interface WfRunStart {

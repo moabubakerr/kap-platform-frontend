@@ -474,10 +474,17 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
           </div>
         )}
         {rr &&
-          [{ k: 'Request', v: rr.q || '—' }, { k: 'Result', v: rr.st }].map((q) => (
+          [
+            { k: 'Request', v: rr.q || '—' },
+            { k: 'Result', v: rr.st },
+            // the users' ratings of this answer (Ask AI), when there are any
+            ...(fullRun?.feedback?.length
+              ? [{ k: 'User feedback', v: fullRun.feedback.map((f) => `${f.rating} / 5${f.comment ? ' · ' + f.comment : ''}`).join('\n') }]
+              : []),
+          ].map((q) => (
             <div key={q.k} style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12.5 }}>
               <span style={{ color: 'var(--text-muted)' }}>{q.k}</span>
-              <span>{q.v}</span>
+              <span style={{ whiteSpace: 'pre-line' }}>{q.v}</span>
             </div>
           ))}
       </>
