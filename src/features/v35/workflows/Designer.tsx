@@ -107,6 +107,8 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
   // ---------------------------------------------------------------- working-copy helpers
   const xRef = React.useRef(x);
   xRef.current = x;
+  // Run history: the run it opened on (e.g. from Ask AI's "Open the run in KAP") is scrolled into view once
+  const scrolledTo = React.useRef<string | null>(null);
   const put = (nx: Wd) => hub.putWd(w, nx);
   const edit = (fn: (cc: WfCfg, n: Wd) => void, keep?: boolean) => {
     const x0 = xRef.current;
@@ -438,7 +440,22 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
         {runsW.map((r) => {
           const on = !!rr && rr.id === r.id;
           return (
-            <button key={r.id} type="button" data-replay-run="1" onClick={() => put({ ...x, rp: { run: r.id, i: RUN_END }, sel: null })} style={{ textAlign: 'left', border: '1px solid ' + (on ? 'var(--brand)' : 'var(--border-subtle)'), background: on ? 'var(--brand-tint)' : 'transparent', borderRadius: 8, padding: '7px 9px', font: 'inherit', fontSize: 12, color: 'var(--text-body)', cursor: 'pointer' }}>
+            <button
+              key={r.id}
+              type="button"
+              data-replay-run="1"
+              aria-current={on ? 'true' : undefined}
+              ref={
+                on
+                  ? (el) => {
+                      if (el && scrolledTo.current !== r.id) {
+                        scrolledTo.current = r.id;
+                        el.scrollIntoView?.({ block: 'center' });
+                      }
+                    }
+                  : undefined
+              }
+              onClick={() => put({ ...x, rp: { run: r.id, i: RUN_END }, sel: null })} style={{ textAlign: 'left', border: '1px solid ' + (on ? 'var(--brand)' : 'var(--border-subtle)'), background: on ? 'var(--brand-tint)' : 'transparent', borderRadius: 8, padding: '7px 9px', font: 'inherit', fontSize: 12, color: 'var(--text-body)', cursor: 'pointer' }}>
               <div title={r.q || r.id} style={{ fontWeight: 500, color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>
                 {r.q || r.id.slice(0, 8)}
               </div>
