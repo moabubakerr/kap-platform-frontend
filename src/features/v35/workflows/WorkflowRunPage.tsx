@@ -63,7 +63,8 @@ export default function WorkflowRunPage() {
       go: {
         workflow: () => c.go.wf(workflowId),
         trace: (jobId) => nav(`${base}/monitoring/runs/${encodeURIComponent(jobId)}/trace`),
-        replay: () => run && w && c.a.replay(w, runId, run.version),
+        // a plain address: works before the workflow list has loaded here; the workflow page opens Run history on it
+        replay: () => nav(`${base}/workflows/${encodeURIComponent(workflowId)}?run=${encodeURIComponent(runId)}${run ? `&v=${encodeURIComponent(run.version)}` : ''}`),
       },
       a: {
         approve: (s) => decide(s, true),

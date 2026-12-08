@@ -24,7 +24,7 @@ import { useNavigate } from 'react-router-dom';
 import { useBase } from '@/app/shell/AppShell';
 import type { WfRunStep } from '@/api/platformWf';
 import type { WfTenantKey } from './types';
-import { loadWfRun, wfLiveStore } from './wfLive';
+import { loadWfRun, toWfRun, wfLiveStore } from './wfLive';
 
 /** a step's prompt or output in the side panel; the run page shows it whole */
 const STEP_TEXT_MAX = 4000;
@@ -185,8 +185,20 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
   const T0 = hub.ui.test[key];
   const testOv = mode === 'test' && T0 && T0.ver === vsel ? T0 : null;
   type RunL = { id: string; v: string; st: string; path: Record<string, 'ok' | 'bad' | 'skip'>; q: string; at: string; lbl: string; steps?: [string, string, string, string, string?][]; err?: string };
+  // live tenant: the shown run with its steps (prompt, output, KAP job), read like the run page does
+  const liveRuns = wfLiveStore.use();
+  // the run asked for (e.g. "Show in run history" on a run page) may be older than the newest runs listed:
+  // take it from the loaded runs (the effect below loads it) instead of silently showing another run
+  const wantId = mode === 'replay' && x.rp ? x.rp.run : null;
+  const listed = D.wfruns.filter((r) => r.wf === w.id);
+  const wantRec = wantId && hub.t && !listed.some((r) => r.id === wantId) ? liveRuns[hub.t]?.run[wantId] : undefined;
+  if (wantRec && wantRec.workflow_id === w.id) listed.unshift(toWfRun(wantRec));
+  React.useEffect(() => {
+    if (!wantId || !hub.tid || !hub.t || wantRec || D.wfruns.some((r) => r.id === wantId)) return;
+    void loadWfRun(hub.tid, hub.t as WfTenantKey, wantId).catch(() => undefined); // a sample or deleted run: the newest is shown
+  }, [wantId, hub.tid, hub.t, !!wantRec]); // eslint-disable-line react-hooks/exhaustive-deps
   const runsW: RunL[] = [
-    ...D.wfruns.filter((r) => r.wf === w.id).map((r): RunL => ({ id: r.id, v: r.v, st: r.st, path: r.path, q: r.q, at: r.at, err: r.reason, lbl: [r.v, r.st, r.at, r.id.slice(0, 8)].join(' · ') })),
+    ...listed.map((r): RunL => ({ id: r.id, v: r.v, st: r.st, path: r.path, q: r.q, at: r.at, err: r.reason, lbl: [r.v, r.st, r.at, r.id.slice(0, 8)].join(' · ') })),
     ...(T0 && !T0.running ? [{ id: T0.id, v: T0.ver, st: T0.st, path: T0.path, steps: T0.steps, q: T0.q, at: 'test', err: T0.err, lbl: [T0.ver, 'test', T0.st, T0.id.slice(0, 8)].join(' · ') }] : []),
   ];
   const rr = mode === 'replay' ? runsW.find((r) => x.rp && r.id === x.rp.run) || runsW[0] || null : null;
@@ -194,8 +206,6 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
   const rI = rr ? Math.min(x.rp && x.rp.run === rr.id ? x.rp.i : rOrder.length, rOrder.length) : 0;
   const rpOv: RunOverlay | null = rr ? { path: rr.path, running: rI < rOrder.length, stepI: rI } : null;
   const ov: RunOverlay | null = testOv ? { path: testOv.path, running: testOv.running, stepI: testOv.stepI } : rpOv;
-  // live tenant: the shown run with its steps (prompt, output, KAP job), read like the run page does
-  const liveRuns = wfLiveStore.use();
   const shownId = testOv ? (testOv.running ? null : testOv.id) : rr ? rr.id : null;
   const fullRun = shownId && hub.t ? liveRuns[hub.t]?.run[shownId] : undefined;
   const fullHasSteps = !!fullRun?.steps;
