@@ -110,6 +110,22 @@ describe('run page', () => {
     expect(wfRunScreen(ctx(undefined, { missing: true }), 'x').sections[0].callout).toMatch(/not available on this environment/);
   });
 
+  it('shows the users’ feedback on the answer (Ask AI ratings), newest first', () => {
+    const fb = [
+      { id: 'f2', rating: 2, comment: 'Wrong period.', source: 'askai', message_id: 'm-1', created_at: '2026-11-26T11:59:30Z' },
+      { id: 'f1', rating: 5, comment: null, source: 'askai', message_id: 'm-1', created_at: '2026-11-26T11:50:00Z' },
+    ];
+    const m = wfRunScreen(ctx(run({ steps: [step('in', 'entry', 'done', 0)], feedback: fb })), 'WF · run');
+    const s = m.sections.find((x) => x.title === 'User feedback')!;
+    expect(s.badge).toBe('2');
+    expect(s.rows!.map((r) => [r.cells[0].v, r.cells[0].sub, r.cells[1].v, r.cells[2].v])).toEqual([
+      ['2 / 5', 'Not useful', 'Wrong period.', 'askai'],
+      ['5 / 5', 'Useful', '—', 'askai'],
+    ]);
+    // no feedback: no section
+    expect(wfRunScreen(ctx(run({ steps: [] })), 'x').sections.some((x) => x.title === 'User feedback')).toBe(false);
+  });
+
   it('names the step where a timed-out run stopped and says what to change', () => {
     const steps = [
       { node_id: 'in', kind: 'entry', label: 'Request', status: 'done', seq: 0 },
