@@ -492,7 +492,7 @@ export function workflowScreen(c: WfCtx, id: string, tab0: string | undefined, s
       },
     ];
   }
-  return { head, sections };
+  return { head, sections, wide: true };
 }
 
 // ================================================================ TENANT AGENTS MAP

@@ -223,4 +223,6 @@ export interface ScreenModel {
   sections: Section[];
   /** message shown instead of the content when the viewer may not see it */
   denied?: string;
+  /** use the whole width of the window (pages with a canvas); default: at most 1440 px */
+  wide?: boolean;
 }

@@ -682,7 +682,7 @@ export function ScreenView({ model }: { model: ScreenModel }) {
       }
     : null;
   return (
-    <div className="flex max-w-[1440px] flex-col gap-5 px-8 pb-12 pt-3">
+    <div className={cn('flex flex-col gap-5 px-8 pb-12 pt-3', !model.wide && 'max-w-[1440px]')}>
       <PageHeadView head={model.head} />
       {model.denied ? (
         <EmptyState title="You don't have access to this page" body={model.denied} />

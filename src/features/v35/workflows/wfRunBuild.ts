@@ -156,5 +156,6 @@ export function wfRunScreen(c: WfRunCtx, title: string): ScreenModel {
       ],
     },
     sections,
+    wide: true,
   };
 }
