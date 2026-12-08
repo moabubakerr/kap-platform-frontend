@@ -204,7 +204,7 @@ export function systemPromptWizard(k: KapAgent, info: Record<string, CollSearchI
       ...(search
         ? [{ type: 'button', label: 'Insert search instructions', hint: `Replaces the search instructions block ("${BLOCK_START}"), or adds it at the end. Entity id: ${ENTITY_MODE_L[choice.mode]}${choice.mode === 'fixed' ? ' (' + (choice.value || 'empty') + ')' : ''}.`, click: () => insertSearch(v, set, k.description || '', k.collections || [], info, choice) } as FormField]
         : [{ type: 'note', text: `No search instructions: the agent needs a document collection and the ${SEARCH_TOOL} tool.` } as FormField]),
-      { type: 'note', text: 'Saved to KAP at once and used by the next job. The console keeps each saved version in this browser.' },
+      { type: 'note', text: 'Saved to KAP at once and used by the next job. Each saved version is kept in the platform, so every user sees the history.' },
     ],
     validate: () => '',
     finish: save,

@@ -31,6 +31,7 @@ import type { AgentsLiveCtx } from './liveBuild';
 import { choiceOfValues, EDIT_TITLE, entityIdFields, liveAgentWizard, liveEditFields, liveTestFields } from './liveForms';
 import { loadChoice, needsSearch, saveChoice, type EntityIdChoice } from './searchBlock';
 import { blocksOf, renamePromptVersions, savePromptVersion } from './promptBlocks';
+import { renameSharedPromptHistory, sharePromptVersion } from './promptSync';
 
 /** View state that survives navigation between tabs (prototype afTest / afFocus / afLastCase). */
 export const agentUiStore = createStore<{ tests: Record<string, TestResult>; focus: Focus | null; lastCase: AgentsCtx['lastCase'] }>(() => ({ tests: {}, focus: null, lastCase: null }));
@@ -642,9 +643,13 @@ export function useAgents(): AgentsCtx & { tenant: AfTenantKey | null; liveState
           () => {
             if (out) putAgent(out, K.name);
             const nm = out?.name ?? K.name;
-            if (what === 'name' && nm !== K.name) renamePromptVersions(T, K.name, nm);
+            if (what === 'name' && nm !== K.name) {
+              renamePromptVersions(T, K.name, nm);
+              void renameSharedPromptHistory(tid, T, K.name, nm);
+            }
             const ver = what === 'system_prompt' ? savePromptVersion(T, nm, blocksOf(v, 'prompt'), String(v.prompt ?? ''), actor, String(v.promptNote ?? '')) : null;
             d.toast(EDIT_TITLE[what] + ' of ' + nm + ' saved in KAP' + (ver ? ` as version ${ver.n}.` : '.'));
+            if (ver) void sharePromptVersion(tid, T, nm, ver).then((w) => w && d.toast(w));
             audit('Changed agent configuration', K.name + ' · ' + Object.keys(body).join(', ') + ' · KAP');
             if (out && out.name !== K.name) go.agent(out.name, 'config');
           },
@@ -742,7 +747,8 @@ export function useAgents(): AgentsCtx & { tenant: AfTenantKey | null; liveState
               () => {
                 if (out) putAgent(out);
                 if (out && needsSearch(body.allowed_tools, body.collections, o.search ?? {})) setChoice((out as KapAgent).id, choiceOfValues(v));
-                if (String(v.prompt ?? '').trim()) savePromptVersion(T, body.name, blocksOf(v, 'prompt'), String(v.prompt), actor, String(v.promptNote ?? '') || 'First version');
+                const ver = String(v.prompt ?? '').trim() ? savePromptVersion(T, body.name, blocksOf(v, 'prompt'), String(v.prompt), actor, String(v.promptNote ?? '') || 'First version') : null;
+                if (ver) void sharePromptVersion(tid, T, body.name, ver).then((w) => w && d.toast(w));
                 d.toast('Agent ' + body.name + ' created. Ask it a question to try it.');
                 audit('Created agent', body.name + ' · ' + body.type + ' · ' + body.model_ref + ' · tools ' + body.allowed_tools.length + ' · collections ' + (body.collections.join(', ') || 'none') + ' · KAP');
                 // next step: try it, in the Playground on this agent

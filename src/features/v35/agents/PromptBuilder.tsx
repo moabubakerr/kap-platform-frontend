@@ -154,7 +154,7 @@ export function PromptBuilder({ k, v, set, tenant, agent, tall }: PromptBuilderP
             ))}
           </select>
         ) : (
-          <span className="text-[12.5px] text-ink-muted">{agent ? 'No saved version in this browser yet. Saving creates v1.' : 'Creating the agent saves v1.'}</span>
+          <span className="text-[12.5px] text-ink-muted">{agent ? 'No saved version yet. Saving creates v1.' : 'Creating the agent saves v1.'}</span>
         )}
         {versions[0] && (
           <span className="text-[12px] text-ink-muted">

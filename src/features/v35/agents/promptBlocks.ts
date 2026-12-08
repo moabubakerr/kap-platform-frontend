@@ -231,6 +231,18 @@ export function savePromptVersion(tenant: string, agent: string, blocks: PromptB
   return v;
 }
 
+/** Replace an agent's versions with the platform's (the shared history); blocks come from the text when none were saved. */
+export function setPromptVersions(tenant: string, agent: string, list: PromptVersion[]) {
+  promptVersionStore.update((d) => {
+    d[versionKey(tenant, agent)] = list.map((v) => ({ ...v, blocks: v.blocks?.length ? v.blocks : fromText(v.text) }));
+  });
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(promptVersionStore.get()));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 /** Carry versions over when an agent is renamed. */
 export function renamePromptVersions(tenant: string, from: string, to: string) {
   const a = versionKey(tenant, from), b = versionKey(tenant, to);

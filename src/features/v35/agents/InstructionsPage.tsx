@@ -1,7 +1,7 @@
 /**
  * Agent instructions (route /agents/:agentId/instructions): the system prompt
  * builder on its own page, with room for the blocks. Saving PATCHes KAP and
- * records a new prompt version in this browser.
+ * records a new prompt version in the platform (shared by every user).
  */
 import * as React from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
@@ -14,6 +14,7 @@ import { kapOf } from './fromKap';
 import { insertSearch } from './liveForms';
 import { PromptBuilder } from './PromptBuilder';
 import { versionsOf } from './promptBlocks';
+import { syncPromptVersions } from './promptSync';
 import { BLOCK_START, needsSearch } from './searchBlock';
 import { useAgents } from './useAgents';
 
@@ -30,10 +31,29 @@ export default function InstructionsPage({ agentId }: { agentId: string }) {
   });
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
+  const [sync, setSync] = React.useState<'loading' | 'ok' | 'offline'>('loading');
   const set = React.useCallback((k: string, val: unknown) => {
     setErr('');
     setV((s) => ({ ...s, [k]: val }));
   }, []);
+
+  // the shared version history lives in the platform (KAP never returns a prompt)
+  const tid = c.liveState.tenantId;
+  const name = K?.name;
+  React.useEffect(() => {
+    if (!tid || !name) return;
+    let gone = false;
+    void syncPromptVersions(tid, T, name).then((okay) => {
+      if (gone) return;
+      setSync(okay ? 'ok' : 'offline');
+      const latest = versionsOf(T, name)[0];
+      // open the latest version unless the editor already has text
+      if (latest) setV((s) => (String(s.prompt ?? '').trim() ? s : { ...s, prompt: latest.text, promptBlocks: structuredClone(latest.blocks) }));
+    });
+    return () => {
+      gone = true;
+    };
+  }, [tid, T, name]);
   const back = () => c.go.agent(agentId, 'config');
 
   if (!ag || !K || !c.live) {
@@ -96,6 +116,10 @@ export default function InstructionsPage({ agentId }: { agentId: string }) {
           </Button>
         </div>
       </div>
+      {sync === 'loading' && <div className="mb-3 text-[12.5px] text-ink-muted">Loading the saved versions…</div>}
+      {sync === 'offline' && (
+        <div className="mb-3 rounded-sm bg-warning-bg px-3 py-2 text-[13px] text-warning-fg">The platform API could not be reached: showing the versions saved in this browser only.</div>
+      )}
       {err && <div role="alert" className={cn('mb-3 whitespace-pre-line rounded-sm bg-danger-bg px-3 py-2.5 text-[13px] text-danger-fg')}>{friendlyError(err)}</div>}
       <PromptBuilder k="prompt" v={v} set={set} tenant={T} agent={K.name} tall />
     </Page>

@@ -527,7 +527,7 @@ export function connectorValues(c: KapConnector | null): FormValues {
     prefix: sel.prefix ?? '',
     include: (sel.include_globs ?? []).join(', '),
     exclude: (sel.exclude_globs ?? []).join(', '),
-    interval: c?.settings?.sync?.interval ?? 'PT3M',
+    interval: c?.settings?.sync?.interval ?? MANUAL_INTERVAL,
     use_ssl: k.use_ssl === false ? 'No' : 'Yes',
     verify_tls: k.verify_tls === false ? 'No' : 'Yes',
     addressing_style: k.addressing_style ?? 'auto',
@@ -574,7 +574,7 @@ export function toKapConnectorCreate(v: FormValues) {
     type: 's3' as const,
     settings: {
       object_selector: { prefix: String(v.prefix ?? '').trim(), include_globs: globs(v.include), exclude_globs: globs(v.exclude) },
-      sync: { interval: String(v.interval || 'PT3M') },
+      sync: { interval: String(v.interval || MANUAL_INTERVAL) },
     },
     config: {
       bucket_name: String(v.bucket_name).trim(),

@@ -177,7 +177,7 @@ describe('connector bodies', () => {
     expect(toKapConnectorCreate(v)).toEqual({
       name: 'new_bucket',
       type: 's3',
-      settings: { object_selector: { prefix: '', include_globs: ['*.pdf', '*.docx'], exclude_globs: [] }, sync: { interval: 'PT3M' } },
+      settings: { object_selector: { prefix: '', include_globs: ['*.pdf', '*.docx'], exclude_globs: [] }, sync: { interval: MANUAL_INTERVAL } }, // new data sources: manual runs only
       config: {
         bucket_name: 'my-bucket',
         endpoint_url: 'https://s3.x',
