@@ -26,6 +26,8 @@ export interface AgentsLiveCtx {
   choice: (kapId: string) => EntityIdChoice;
   a: {
     edit: (a: Agent, what: KapEdit) => void;
+    /** save the system prompt from the Instructions page ('' = saved, else the error) */
+    savePrompt: (a: Agent, v: Record<string, any>) => Promise<string> | string;
     /** change the search entity id setting */
     searchSetting: (a: Agent) => void;
     remove: (a: Agent) => void;

@@ -76,6 +76,8 @@ export interface WizardSpec {
   /** may correct values through `set` (e.g. defaults) before returning an error or '' */
   validate: (step: number, v: FormValues, set: (k: string, val: any) => void) => string;
   finish: (v: FormValues) => SaveResult;
+  /** steps that do not apply to these values: hidden from the stepper and passed over */
+  skip?: (step: number, v: FormValues) => boolean;
 }
 
 type FormState = { title: string; fields: FormField[]; saveL: string; save: (v: FormValues) => SaveResult; v: FormValues; err: string } | { wiz: WizardSpec; v: FormValues; step: number; err: string };
@@ -528,7 +530,16 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
   const title = isWiz ? state.wiz.title : state.title;
   const simple = !isWiz && fields.length <= 4 && !fields.some((f) => f.type === 'chips');
   const width = fields.some((f) => f.type === 'custom' && f.wide) ? 1080 : simple ? 520 : isWiz ? (fields.some((f) => f.type === 'dgm') ? 920 : 760) : 640;
-  const last = isWiz && state.step === state.wiz.steps.length - 1;
+  const wiz = 'wiz' in state ? state.wiz : null;
+  const skipped = (i: number) => !!wiz?.skip?.(i, state.v);
+  /** next / previous step that applies (-1 / steps.length when none) */
+  const nextStep = (from: number, dir: 1 | -1) => {
+    let i = from + dir;
+    while (wiz && i >= 0 && i < wiz.steps.length && skipped(i)) i += dir;
+    return i;
+  };
+  const shown = wiz ? wiz.steps.map((l, i) => ({ l, i })).filter((s) => !skipped(s.i)) : [];
+  const last = isWiz && !!wiz && nextStep(state.step, 1) >= wiz.steps.length;
   const saveL = isWiz ? (last ? state.wiz.finishL : 'Next') : state.saveL;
 
   const [busy, setBusy] = React.useState(false);
@@ -547,7 +558,7 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
       const vals = { ...state.v };
       const e = state.wiz.validate(state.step, vals, (k, val) => { vals[k] = val; });
       if (e) return set({ ...state, v: vals, err: e });
-      if (!last) return set({ ...state, v: vals, step: state.step + 1, err: '' });
+      if (!last) return set({ ...state, v: vals, step: nextStep(state.step, 1), err: '' });
       const r = state.wiz.finish(vals);
       return settle(r, { ...state, v: vals, err: typeof r === 'string' ? r : '' });
     }
@@ -558,7 +569,7 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
   return (
     <Shell
       title={title}
-      sub={isWiz && state.wiz.steps.length > 1 ? `Step ${state.step + 1} of ${state.wiz.steps.length} · ${state.wiz.steps[state.step]}` : undefined}
+      sub={isWiz && shown.length > 1 ? `Step ${shown.findIndex((s) => s.i === state.step) + 1} of ${shown.length} · ${state.wiz.steps[state.step]}` : undefined}
       width={width}
       onClose={close}
       onSubmit={save}
@@ -579,7 +590,7 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
               Cancel
             </Button>
             {isWiz && state.step > 0 && (
-              <Button type="button" size="sm" variant="outline" onClick={() => set({ ...state, step: state.step - 1, err: '' })}>
+              <Button type="button" size="sm" variant="outline" onClick={() => set({ ...state, step: Math.max(0, nextStep(state.step, -1)), err: '' })}>
                 Back
               </Button>
             )}
@@ -590,14 +601,14 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
         )
       }
     >
-      {isWiz && state.wiz.steps.length > 1 && (
+      {isWiz && shown.length > 1 && (
         // stepper: done steps are clickable (go back), the current one is filled, later ones are muted
         <ol className="-mt-1 flex flex-wrap items-center gap-y-2" aria-label="Steps">
-          {state.wiz.steps.map((l, i) => {
+          {shown.map(({ l, i }, n) => {
             const done = i < state.step, cur = i === state.step;
             const dot = (
               <span className={cn('grid h-6 w-6 flex-none place-items-center rounded-full text-[11.5px] font-semibold', cur ? 'bg-brand text-white' : done ? 'bg-brand-tint text-brand' : 'border border-line bg-surface text-ink-subtle')}>
-                {done ? <Check size={12} /> : i + 1}
+                {done ? <Check size={12} /> : n + 1}
               </span>
             );
             const label = <span className={cn('whitespace-nowrap text-[12.5px]', cur ? 'font-semibold text-ink-strong' : done ? 'text-ink-body' : 'text-ink-subtle')}>{l}</span>;
@@ -614,7 +625,7 @@ function FormDialog({ state, set }: { state: FormState; set: React.Dispatch<Reac
                     {label}
                   </span>
                 )}
-                {i < state.wiz.steps.length - 1 && <span aria-hidden className={cn('mx-2.5 h-px w-6', done ? 'bg-brand' : 'bg-line')} />}
+                {n < shown.length - 1 && <span aria-hidden className={cn('mx-2.5 h-px w-6', done ? 'bg-brand' : 'bg-line')} />}
               </li>
             );
           })}

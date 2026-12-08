@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { policyStore, savePolicy, setPolicyStatus, validatePolicy } from '@/v35/data/policies';
 import {
-  applyTemplate, block, blocksOf, compose, fromText, promptVersionStore, savePromptVersion, setBlocks, TEMPLATES, versionsOf, withSearch,
+  applyTemplate, block, blocksOf, compose, fromEdited, fromText, promptVersionStore, savePromptVersion, setBlocks, TEMPLATES, versionsOf, withSearch,
 } from './promptBlocks';
 import { BLOCK_START } from './searchBlock';
 
@@ -35,6 +35,28 @@ describe('prompt blocks', () => {
     expect(withSearch([], 'S1', 'You are X.').map((b) => [b.kind, b.text])).toEqual([['role', 'You are X.'], ['search', 'S1']]);
     const once = withSearch([block('text', 'Be brief.')], 'S1', 'R');
     expect(compose(withSearch(once, 'S2', 'R'))).toBe('Be brief.\n\nS2');
+  });
+});
+
+describe('editing the prompt text', () => {
+  const role = block('role', 'You are A.');
+  const pol = block('policy', 'Never invent figures.', 'no-speculation');
+  const fmt = block('format', 'Be brief.');
+
+  it('keeps untouched blocks, keeps the kind of an edited block, and adds new text as free text', () => {
+    const out = fromEdited('You are A and B.\n\nNever invent figures.\n\nBe brief.\n\nThanks.', [role, pol, fmt]);
+    expect(out.map((b) => [b.kind, b.text, b.policy])).toEqual([
+      ['role', 'You are A and B.', undefined],
+      ['policy', 'Never invent figures.', 'no-speculation'],
+      ['format', 'Be brief.', undefined],
+      ['text', 'Thanks.', undefined],
+    ]);
+    expect(out[0].id).toBe(role.id);
+  });
+
+  it('turns an edited policy into free text and drops deleted blocks', () => {
+    const out = fromEdited('You are A.\n\nNever invent any figures.', [role, pol, fmt]);
+    expect(out.map((b) => [b.kind, b.text])).toEqual([['role', 'You are A.'], ['text', 'Never invent any figures.']]);
   });
 });
 

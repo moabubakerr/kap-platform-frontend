@@ -47,8 +47,8 @@ export const DEFAULT_S3_ENDPOINT = 'http://s3:9000/';
 
 /** What a pipeline's files are, as the user sees it (KAP kinds: document, indicators). */
 export const PIPE_KIND_L: Record<string, string> = {
-  document: 'Unstructured data (PDF, Word, images): made searchable',
-  indicators: 'Structured data (CSV): loaded as indicator values',
+  document: 'Unstructured data (PDF, Word, images)',
+  indicators: 'Structured data (CSV)',
 };
 export const pipeKindShort = (kind: string) => (kind === 'indicators' ? 'Structured data' : 'Unstructured data');
 

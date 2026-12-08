@@ -25,12 +25,12 @@ import { addToolWizard, agentRecord, agentWizard } from './wizards';
 import { kap } from '@/api/kap';
 import { errorMessage, submitJob } from '@/api/platformLive';
 import { liveSave, type Live } from '@/v35/live';
-import { kapOf, mergeAgents, toAgent,toJobBody, toKapCreate, toKapPatch, type KapAgent, type LiveAgent } from './fromKap';
+import { kapOf, mergeAgents, toAgent,toJobBody, toKapCreate, toKapPatch, type KapAgent, type KapEdit, type LiveAgent } from './fromKap';
 import { agentsLiveStore, useAgentsLive } from './live';
 import type { AgentsLiveCtx } from './liveBuild';
-import { choiceOfValues, EDIT_TITLE, entityIdFields, liveAgentWizard, liveEditFields, liveTestFields, systemPromptWizard } from './liveForms';
+import { choiceOfValues, EDIT_TITLE, entityIdFields, liveAgentWizard, liveEditFields, liveTestFields } from './liveForms';
 import { loadChoice, needsSearch, saveChoice, type EntityIdChoice } from './searchBlock';
-import { blocksOf, renamePromptVersions, savePromptVersion, versionsOf } from './promptBlocks';
+import { blocksOf, renamePromptVersions, savePromptVersion } from './promptBlocks';
 
 /** View state that survives navigation between tabs (prototype afTest / afFocus / afLastCase). */
 export const agentUiStore = createStore<{ tests: Record<string, TestResult>; focus: Focus | null; lastCase: AgentsCtx['lastCase'] }>(() => ({ tests: {}, focus: null, lastCase: null }));
@@ -627,6 +627,29 @@ export function useAgents(): AgentsCtx & { tenant: AfTenantKey | null; liveState
           s.choices[kapId] = c;
         });
       };
+      /** PATCH one configuration part of a KAP agent; a saved prompt also becomes a new version */
+      const saveEdit = (ag: Agent, what: KapEdit, v: Record<string, any>) => {
+        const K = kapA(ag);
+        const r = toKapPatch(K, what, v);
+        if (!r.body) return r.err || 'No change.';
+        const body = r.body;
+        let out: KapAgent | null = null;
+        return liveSave(
+          reloader,
+          async () => {
+            out = await kap<KapAgent>(tid, 'PATCH', `agents/${K.id}`, body);
+          },
+          () => {
+            if (out) putAgent(out, K.name);
+            const nm = out?.name ?? K.name;
+            if (what === 'name' && nm !== K.name) renamePromptVersions(T, K.name, nm);
+            const ver = what === 'system_prompt' ? savePromptVersion(T, nm, blocksOf(v, 'prompt'), String(v.prompt ?? ''), actor, String(v.promptNote ?? '')) : null;
+            d.toast(EDIT_TITLE[what] + ' of ' + nm + ' saved in KAP' + (ver ? ` as version ${ver.n}.` : '.'));
+            audit('Changed agent configuration', K.name + ' · ' + Object.keys(body).join(', ') + ' · KAP');
+            if (out && out.name !== K.name) go.agent(out.name, 'config');
+          },
+        );
+      };
       live = {
         opts: lv.opts,
         tests: lv.tests,
@@ -646,32 +669,12 @@ export function useAgents(): AgentsCtx & { tenant: AfTenantKey | null; liveState
               return '';
             });
           },
+          savePrompt: (ag, v) => saveEdit(ag, 'system_prompt', v),
           edit: (ag, what) => {
+            // instructions are edited on their own page (room for the prompt builder)
+            if (what === 'system_prompt') return go.agent(ag.id, 'instructions');
             const K = kapA(ag);
-            const fields = liveEditFields(K, what, agentsLiveStore.get().opts);
-            const save = (v: Record<string, any>) => {
-              const r = toKapPatch(K, what, v);
-              if (!r.body) return r.err || 'No change.';
-              const body = r.body;
-              let out: KapAgent | null = null;
-              return liveSave(
-                reloader,
-                async () => {
-                  out = await kap<KapAgent>(tid, 'PATCH', `agents/${K.id}`, body);
-                },
-                () => {
-                  if (out) putAgent(out, K.name);
-                  const nm = out?.name ?? K.name;
-                  if (what === 'name' && nm !== K.name) renamePromptVersions(T, K.name, nm);
-                  const ver = what === 'system_prompt' ? savePromptVersion(T, nm, blocksOf(v, 'prompt'), String(v.prompt ?? ''), actor, String(v.promptNote ?? '')) : null;
-                  d.toast(EDIT_TITLE[what] + ' of ' + nm + ' saved in KAP' + (ver ? ` as version ${ver.n}.` : '.'));
-                  audit('Changed agent configuration', K.name + ' · ' + Object.keys(body).join(', ') + ' · KAP');
-                  if (out && out.name !== K.name) go.agent(out.name, 'config');
-                },
-              );
-            };
-            if (what === 'system_prompt') d.wizard(systemPromptWizard(K, agentsLiveStore.get().opts.search ?? {}, choiceOf(K.id), save, T, versionsOf(T, K.name)[0]));
-            else d.form(EDIT_TITLE[what] + ' · ' + ag.id, fields, 'Save to KAP', save);
+            d.form(EDIT_TITLE[what] + ' · ' + ag.id, liveEditFields(K, what, agentsLiveStore.get().opts), 'Save to KAP', (v) => saveEdit(ag, what, v));
           },
           remove: (ag) => {
             const K = kapA(ag);

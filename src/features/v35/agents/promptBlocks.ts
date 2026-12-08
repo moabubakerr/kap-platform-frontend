@@ -65,6 +65,43 @@ export function fromText(text: string): PromptBlock[] {
   return [...(before ? [block('text', before)] : []), block('search', lines.slice(i).join('\n').trim())];
 }
 
+/**
+ * Blocks for prompt text edited by hand: blocks whose text is still there,
+ * whole, keep their kind (and policy link); an edited block keeps its kind
+ * unless it was a policy or search block, which become free text; new text
+ * becomes free-text blocks.
+ */
+export function fromEdited(text: string, blocks: PromptBlock[]): PromptBlock[] {
+  const t = String(text ?? '').replace(/\r\n/g, '\n');
+  const out: PromptBlock[] = [];
+  let cursor = 0;
+  let pending: PromptBlock[] = [];
+  const flushGap = (gap: string) => {
+    const g = gap.trim();
+    if (g) {
+      const reuse = pending.length === 1 && pending[0].kind !== 'policy' && pending[0].kind !== 'search' ? pending[0] : null;
+      out.push(reuse ? { ...reuse, text: g } : block('text', g));
+    }
+    pending = [];
+  };
+  for (const b of blocks) {
+    const bt = b.text.replace(/\s+$/, '').trim();
+    if (!bt) continue;
+    const idx = t.indexOf(bt, cursor);
+    const end = idx + bt.length;
+    const whole = idx >= 0 && (idx === 0 || /\n\s*$/.test(t.slice(cursor, idx)) || !t.slice(cursor, idx).trim()) && (end === t.length || /^\s*\n/.test(t.slice(end)));
+    if (!whole) {
+      pending.push(b);
+      continue;
+    }
+    flushGap(t.slice(cursor, idx));
+    out.push({ ...b, text: bt });
+    cursor = end;
+  }
+  flushGap(t.slice(cursor));
+  return out;
+}
+
 /** Key of the blocks beside a prompt value `k` in the form values. */
 export const blocksKey = (k: string) => `${k}Blocks`;
 

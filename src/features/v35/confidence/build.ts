@@ -298,7 +298,7 @@ export function policiesScreen(tn: string, isDefault: boolean, policies: Policy[
       },
       {
         title: 'Platform guardrails',
-        note: 'Checks KAP runs on every agent, in addition to the policies above.',
+        note: 'Automatic checks on questions and answers, run by the platform rather than written into prompts. Sample list from the design: not read from KAP.',
         cols: ['Guardrail', 'What it does'],
         mode: 'inline',
         rows: GUARDRAILS.map(([n, d]): Row => ({ key: `gr:${n}`, cells: [cell(n, { m: true }), cell(d)] })),

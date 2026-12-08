@@ -9,7 +9,7 @@ import { ArrowDown, ArrowUp, BookOpen, Check, GripVertical, History, LayoutTempl
 import { cn } from '@/lib/utils';
 import { activePolicies, policyStore } from '@/v35/data/policies';
 import {
-  applyTemplate, block, blocksOf, compose, KIND_L, PALETTE, policyBlock, promptVersionStore, setBlocks, TEMPLATES, versionsOf,
+  applyTemplate, block, blocksOf, compose, fromEdited, KIND_L, PALETTE, policyBlock, promptVersionStore, setBlocks, TEMPLATES, versionsOf,
   type BlockKind, type PromptBlock,
 } from './promptBlocks';
 
@@ -21,6 +21,8 @@ export interface PromptBuilderProps {
   tenant: string;
   /** agent name, for its saved versions ('' while creating) */
   agent: string;
+  /** use the page height (Instructions page) instead of a dialog-sized editor */
+  tall?: boolean;
 }
 
 type Drag = { src: 'palette'; kind: BlockKind } | { src: 'policy'; id: string } | { src: 'canvas'; index: number };
@@ -43,7 +45,8 @@ const ago = (at: number) => {
 };
 const rowsFor = (t: string) => Math.min(10, Math.max(2, t.split('\n').length + 1));
 
-export function PromptBuilder({ k, v, set, tenant, agent }: PromptBuilderProps) {
+export function PromptBuilder({ k, v, set, tenant, agent, tall }: PromptBuilderProps) {
+  const maxH = tall ? 'max-h-[calc(100vh-330px)] min-h-[320px]' : 'max-h-[460px]';
   const pd = policyStore.use();
   const vd = promptVersionStore.use();
   const blocks = blocksOf(v, k);
@@ -181,7 +184,7 @@ export function PromptBuilder({ k, v, set, tenant, agent }: PromptBuilderProps) 
 
       <div className="grid gap-3" style={{ gridTemplateColumns: 'minmax(190px,230px) minmax(0,1fr)' }}>
         {/* palette */}
-        <aside className="flex max-h-[460px] flex-col gap-3 overflow-auto rounded-md border border-line-subtle bg-surface-sunken p-2.5" aria-label="Blocks to add">
+        <aside className={cn('flex flex-col gap-3 overflow-auto rounded-md border border-line-subtle bg-surface-sunken p-2.5', maxH)} aria-label="Blocks to add">
           <div>
             <div className="mb-1.5 px-0.5 text-[11.5px] font-semibold uppercase tracking-[.06em] text-ink-muted">Blocks</div>
             <div className="flex flex-col gap-1">
@@ -244,7 +247,7 @@ export function PromptBuilder({ k, v, set, tenant, agent }: PromptBuilderProps) 
 
         {/* canvas */}
         <div
-          className={cn('flex max-h-[460px] min-h-[220px] flex-col overflow-auto rounded-md border-2 border-dashed p-2 transition-colors', drag ? 'border-brand bg-brand-tint/30' : 'border-line-subtle')}
+          className={cn('flex min-h-[220px] flex-col overflow-auto rounded-md border-2 border-dashed p-2 transition-colors', maxH, drag ? 'border-brand bg-brand-tint/30' : 'border-line-subtle')}
           onDragOver={(e) => {
             if (!drag) return;
             e.preventDefault();
@@ -325,10 +328,47 @@ export function PromptBuilder({ k, v, set, tenant, agent }: PromptBuilderProps) 
           {blocks.length} {blocks.length === 1 ? 'block' : 'blocks'} · {chars.toLocaleString()} characters
         </span>
         <button type="button" onClick={() => setPreview((p) => !p)} className="font-medium text-brand hover:underline">
-          {preview ? 'Hide the prompt text' : 'Show the prompt text'}
+          {preview ? 'Hide the prompt text' : 'Show and edit the prompt text'}
         </button>
       </div>
-      {preview && <pre className="max-h-[260px] overflow-auto whitespace-pre-wrap rounded-md border border-line-subtle bg-surface-sunken px-3 py-2.5 font-mono text-[12px] leading-relaxed text-ink-body">{text || '(empty)'}</pre>}
+      {preview && <TextEditor text={text} apply={(t) => put(fromEdited(t, blocks))} />}
+    </div>
+  );
+}
+
+/**
+ * The composed prompt as editable text. Changes are applied to the blocks on
+ * "Apply": unchanged blocks keep their kind; edited and new text become blocks.
+ */
+function TextEditor({ text, apply }: { text: string; apply: (t: string) => void }) {
+  const [draft, setDraft] = React.useState(text);
+  const [base, setBase] = React.useState(text);
+  // follow block edits while the text is not being edited
+  if (text !== base && draft === base) {
+    setBase(text);
+    setDraft(text);
+  }
+  const dirty = draft !== base;
+  return (
+    <div className="flex flex-col gap-2">
+      <textarea
+        aria-label="Prompt text"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        rows={Math.min(18, Math.max(6, draft.split('\n').length + 1))}
+        className="w-full resize-y rounded-md border border-line bg-surface px-3 py-2.5 font-mono text-[12.5px] leading-relaxed text-ink-strong outline-none focus:border-brand focus:shadow-focus"
+      />
+      {dirty && (
+        <div className="flex items-center gap-2">
+          <span className="text-[12px] text-ink-muted">Edited text: apply it to update the blocks.</span>
+          <button type="button" onClick={() => { apply(draft); setBase(draft); }} className="ml-auto inline-flex h-7 items-center rounded-md bg-brand px-3 text-[12.5px] font-medium text-white hover:opacity-90">
+            Apply changes
+          </button>
+          <button type="button" onClick={() => setDraft(base)} className="inline-flex h-7 items-center rounded-md border border-line px-3 text-[12.5px] text-ink-body hover:bg-surface-hover">
+            Discard
+          </button>
+        </div>
+      )}
     </div>
   );
 }

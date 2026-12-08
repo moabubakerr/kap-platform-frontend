@@ -169,6 +169,8 @@ export function liveAgentWizard(o: LiveOpts, names: string[], finish: (v: FormVa
       eidValue: NO_SOURCE_ENTITY,
     },
     fields: (step, v, set) => (step === STEP.instructions ? instructionFields(o, v, set, tenant) : liveWizardFields(o, step, v)),
+    // input and output schemas apply only to workflow agents
+    skip: (step, v) => step === STEP.io && v.type === TYPE_L.planner_and_executor,
     validate: (step, v, set) => {
       const e = validateLiveStep({ names }, step, v);
       if (e) return e;
@@ -198,7 +200,6 @@ export function systemPromptWizard(k: KapAgent, info: Record<string, CollSearchI
     // the latest version saved from this browser, since KAP never returns the prompt
     initial: latest ? { prompt: latest.text, promptBlocks: structuredClone(latest.blocks) } : { prompt: '' },
     fields: (_s, v, set) => [
-      ...(k.system_prompt_is_set && !latest ? [{ type: 'note', tone: 'warn', text: 'A prompt is set in KAP, but KAP never returns it and this browser has no saved version. Build the full prompt: saving replaces it.' } as FormField] : []),
       promptField(tenant, k.name),
       ...(search
         ? [{ type: 'button', label: 'Insert search instructions', hint: `Replaces the search instructions block ("${BLOCK_START}"), or adds it at the end. Entity id: ${ENTITY_MODE_L[choice.mode]}${choice.mode === 'fixed' ? ' (' + (choice.value || 'empty') + ')' : ''}.`, click: () => insertSearch(v, set, k.description || '', k.collections || [], info, choice) } as FormField]
