@@ -70,7 +70,7 @@ export default function WorkflowRunPage() {
         reject: (s) => decide(s, false),
         addCase: run ? () => void addCase({ question: run.input, answer: run.answer, source: 'workflow' }) : undefined,
         cancel: () =>
-          d.confirm('Cancel run', 'Stop this run? Steps not finished are skipped; KAP jobs already running finish on their own.', [], 'Cancel run', async () => {
+          d.confirm('Cancel run', 'Stop this run? Steps not finished are skipped and their KAP jobs are cancelled.', [], 'Cancel run', async () => {
             if (!tid) return;
             try {
               await cancelWfRun(tid, runId);

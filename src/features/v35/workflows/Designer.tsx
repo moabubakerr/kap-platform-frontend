@@ -20,6 +20,14 @@ import {
 import { agentOf, agentOk, draftOf, modelL, toolName, wfUsing } from './logic';
 import { uiKey, type DsgMode, type Wd } from './state';
 import type { WfHub } from './useWorkflows';
+import { useNavigate } from 'react-router-dom';
+import { useBase } from '@/app/shell/AppShell';
+import type { WfRunStep } from '@/api/platformWf';
+import type { WfTenantKey } from './types';
+import { loadWfRun, wfLiveStore } from './wfLive';
+
+/** a step's prompt or output in the side panel; the run page shows it whole */
+const STEP_TEXT_MAX = 4000;
 
 type Fld = { label: string; val: string; on: ((v: string) => void) | null; opts?: string[]; ph?: string; area?: boolean };
 type KV = { k: string; v: string };
@@ -76,6 +84,8 @@ const Sep = () => <span aria-hidden style={{ width: 1, height: 20, background: '
 
 export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: string }) {
   const d = useDialogs();
+  const nav = useNavigate();
+  const base = useBase();
   const { D, tn } = hub;
   const key = uiKey(hub.t || '', w.id);
   const stored = hub.ui.wd[key];
@@ -182,6 +192,16 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
   const rI = rr ? Math.min(x.rp && x.rp.run === rr.id ? x.rp.i : rOrder.length, rOrder.length) : 0;
   const rpOv: RunOverlay | null = rr ? { path: rr.path, running: rI < rOrder.length, stepI: rI } : null;
   const ov: RunOverlay | null = testOv ? { path: testOv.path, running: testOv.running, stepI: testOv.stepI } : rpOv;
+  // live tenant: the shown run with its steps (prompt, output, KAP job), read like the run page does
+  const liveRuns = wfLiveStore.use();
+  const shownId = testOv ? (testOv.running ? null : testOv.id) : rr ? rr.id : null;
+  const fullRun = shownId && hub.t ? liveRuns[hub.t]?.run[shownId] : undefined;
+  const fullHasSteps = !!fullRun?.steps;
+  React.useEffect(() => {
+    if (!shownId || !hub.tid || !hub.t || fullHasSteps) return;
+    void loadWfRun(hub.tid, hub.t as WfTenantKey, shownId).catch(() => undefined); // a sample or deleted run: the path alone is shown
+  }, [shownId, hub.tid, hub.t, fullHasSteps]);
+  const stepRec = (id: string): WfRunStep | undefined => fullRun?.steps?.find((s) => s.node_id === id);
   // problems are marked on the canvas as soon as they exist, not only after "Validate"
   const showIds = new Set(mode === 'design' ? iss.map((i) => i.id) : []);
 
@@ -452,6 +472,19 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
       : kind === 'fallback' ? 'Fallback answer returned'
       : kind === 'review' ? (st0 === 'Failed' ? 'Check failed' : 'Check passed')
       : st0 === 'Failed' ? '—' : 'Result passed to ' + (outE.map((e) => nodeL(c, e[1])).join(', ') || 'the next step');
+    // the step as the platform recorded it (live runs): the same fields as the run page
+    const rec = st0 === 'Completed' || st0 === 'Failed' ? stepRec(id) : undefined;
+    if (rec) {
+      const agentLike = rec.kind === 'agent' || rec.kind === 'aggregate';
+      return [
+        { k: 'Status', v: st0 + (rec.attempts > 1 ? ` (attempt ${rec.attempts})` : '') },
+        ...(rec.note ? [{ k: 'Detail', v: rec.note }] : []),
+        ...(rec.input && rec.kind !== 'entry' ? [{ k: agentLike ? 'Prompt sent to the agent' : 'Input', v: cut(rec.input, STEP_TEXT_MAX) }] : []),
+        { k: 'Output', v: rec.output ? cut(rec.output, STEP_TEXT_MAX) : outp },
+        ...(rec.chosen?.length ? [{ k: 'Paths taken', v: rec.chosen.map((n0) => nodeL(c, n0)).join(', ') }] : []),
+        ...(rec.job_id ? [{ k: 'KAP job', v: rec.job_id }] : []),
+      ];
+    }
     return [
       { k: 'Status', v: st0 },
       { k: 'Detail', v: (s1 && s1[3]) || (st0 === 'Failed' ? 'Step failed' : st0 === 'Completed' ? 'Completed' : '—') },
@@ -525,8 +558,11 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
         ];
         piss = iss.filter((i) => i.id === id).map((i) => ({ m: i.m, fg: i.sev === 'error' ? 'var(--danger)' : 'var(--warning-fg)' }));
       }
+      const rec = ov ? stepRec(id) : undefined;
       pacts = [
         { l: '← Workflow settings', f: () => put({ ...x, sel: null, conn: null }), v: 'ghost' as const },
+        ...(rec?.job_id && pkv.some((q) => q.k === 'KAP job') ? [{ l: 'Open trace', f: () => nav(`${base}/monitoring/runs/${encodeURIComponent(rec.job_id!)}/trace`) }] : []),
+        ...(rec && shownId ? [{ l: 'Open run', f: () => hub.go.run(shownId) }] : []),
         ...(ag ? [{ l: 'Open agent', f: () => hub.go.agent(ag.id) }] : []),
         ...(editable && n[1] !== 'entry' && n[1] !== 'output'
           ? [{ l: 'Connect to…', f: () => put({ ...x, conn: id }) }, { l: 'Duplicate', f: dup }, { l: 'Remove', f: remove, v: 'ghost' as const }]
