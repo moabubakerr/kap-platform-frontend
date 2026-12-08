@@ -184,8 +184,8 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
   const testOv = mode === 'test' && T0 && T0.ver === vsel ? T0 : null;
   type RunL = { id: string; v: string; st: string; path: Record<string, 'ok' | 'bad' | 'skip'>; q: string; at: string; lbl: string; steps?: [string, string, string, string, string?][]; err?: string };
   const runsW: RunL[] = [
-    ...D.wfruns.filter((r) => r.wf === w.id).map((r): RunL => ({ id: r.id, v: r.v, st: r.st, path: r.path, q: r.q, at: r.at, err: r.reason, lbl: r.id + ' · ' + r.v + ' · ' + r.st + ' · ' + r.at })),
-    ...(T0 && !T0.running ? [{ id: T0.id, v: T0.ver, st: T0.st, path: T0.path, steps: T0.steps, q: T0.q, at: 'test', err: T0.err, lbl: T0.id + ' · test · ' + T0.st }] : []),
+    ...D.wfruns.filter((r) => r.wf === w.id).map((r): RunL => ({ id: r.id, v: r.v, st: r.st, path: r.path, q: r.q, at: r.at, err: r.reason, lbl: [r.v, r.st, r.at, r.id.slice(0, 8)].join(' · ') })),
+    ...(T0 && !T0.running ? [{ id: T0.id, v: T0.ver, st: T0.st, path: T0.path, steps: T0.steps, q: T0.q, at: 'test', err: T0.err, lbl: [T0.ver, 'test', T0.st, T0.id.slice(0, 8)].join(' · ') }] : []),
   ];
   const rr = mode === 'replay' ? runsW.find((r) => x.rp && r.id === x.rp.run) || runsW[0] || null : null;
   const rOrder = rr ? runOrder(rr.path) : [];
@@ -427,7 +427,10 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
           const on = !!rr && rr.id === r.id;
           return (
             <button key={r.id} type="button" data-replay-run="1" onClick={() => put({ ...x, rp: { run: r.id, i: 0 }, sel: null })} style={{ textAlign: 'left', border: '1px solid ' + (on ? 'var(--brand)' : 'var(--border-subtle)'), background: on ? 'var(--brand-tint)' : 'transparent', borderRadius: 8, padding: '7px 9px', font: 'inherit', fontSize: 12, color: 'var(--text-body)', cursor: 'pointer' }}>
-              {r.lbl}
+              <div title={r.q || r.id} style={{ fontWeight: 500, color: 'var(--text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>
+                {r.q || r.id.slice(0, 8)}
+              </div>
+              <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>{r.lbl}</div>
             </button>
           );
         })}
