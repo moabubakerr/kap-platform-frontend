@@ -583,7 +583,9 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
           { label: 'Triggered when', val: np.on || 'Validation fails or a step times out', on: setP('on'), opts: ['Validation fails or a step times out', 'Any step fails', 'A step times out'] },
           { label: 'What happens', val: np.action || FBA[0], on: setP('action'), opts: FBA },
           ...((np.action || FBA[0]) === FBA[0]
-            ? [{ label: 'Answer text', val: np.text || '', on: setP('text'), area: true, ph: 'Empty: "No answer could be produced for this request. Please try again later or contact the team responsible."' } as Fld]
+            ? [{ label: 'Answer text', val: np.text || '', on: setP('text'), area: true, ph: 'Empty: "No answer could be produced for this request. Please try again later or contact the team responsible."' } as Fld,
+               // the platform writes the template from the data step's facts (figures, periods, units) when there are any; the text above otherwise
+               { label: 'Written from the facts when there are any', val: /^(1|true|yes)$/i.test(np.facts || '') ? 'Yes' : 'No', on: setP('facts'), opts: ['No', 'Yes'] } as Fld]
             : []),
           { label: 'Notify', val: np.notify || 'Nobody', on: setP('notify'), opts: ['Nobody', 'Workflow owner', 'Agent reviewers'] },
         ];
