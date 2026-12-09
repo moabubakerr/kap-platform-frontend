@@ -58,6 +58,7 @@ function whyStopped(r: WfRunRec, steps: WfRunStep[], c: WfRunCtx): Section {
   };
 }
 
+const GROUNDING_LABEL = { supported: 'Supported', partly: 'Partly supported', flagged: 'Flagged', none: 'No evidence needed' };
 const ms = (a: string | null, b: string | null) => (a && b ? Math.max(0, Date.parse(b) - Date.parse(a)) : null);
 const trunc = (s: string, n = 120) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
@@ -91,6 +92,10 @@ export function wfRunScreen(c: WfRunCtx, title: string): ScreenModel {
       fr('Answer', r.answer || (active ? 'Not answered yet' : '—'), r.fallback_used ? 'Produced by the fallback' : ''),
       ...(o && r.status === 'succeeded'
         ? [fr('Answered by', o.by.join(', ') || '—', o.verified === true ? 'Every check passed' : o.verified === false ? 'A check failed' : 'No check ran on this path')]
+        : []),
+      ...(r.grounding
+        ? [fr('Grounding', GROUNDING_LABEL[r.grounding.assessment] + (r.grounding.figures ? ` · ${r.grounding.found} of ${r.grounding.figures} figures in the source data` : '') + (r.grounding.indicators ? ` · ${r.grounding.sourced} of ${r.grounding.indicators} indicators with a source` : ''),
+            r.grounding.problems.join('; ') || 'Measured in code when the run ended, without a model call')]
         : []),
       fr('Version', r.version, r.trigger === 'test' ? 'Test run' : `Started by ${app || r.trigger}`),
       ...(app && r.meta?.session_id

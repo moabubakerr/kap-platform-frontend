@@ -231,7 +231,6 @@ export function platformStepsSec(items: PlatformTool[] | undefined, loading: boo
   return {
     title: 'Steps run by the platform',
     badge: items ? String(items.length) : undefined,
-    tip: 'Workflow steps the platform runs itself: deterministic code, or one model call for the question rewrite. No KAP job, so they never appear in Monitoring; their input, output and note are on each run.',
     empty: loading ? 'Loading the platform steps…' : 'The platform API did not list its steps.',
     loading,
     cardMin: 420,

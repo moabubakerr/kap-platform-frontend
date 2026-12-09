@@ -5,8 +5,9 @@
  * block (`more()` · fbRows / fbSum / fbFilt) and the empty Policy Library.
  * Pure: data, filters, permissions and callbacks in; model out.
  */
-import type { WfFeedbackRec } from '@/api/platformWf';
+import type { WfFeedbackRec, WfGrounding, WfRunRec } from '@/api/platformWf';
 import { relTime } from '@/api/platformLive';
+import { callerOf } from '@/features/v35/workflows/wfLive';
 import { act, cell, kv } from '@/engine/build';
 import type { DsStatus, Row, ScreenModel } from '@/engine/types';
 import type { AfTenant, AfTenantKey } from '@/v35/data/agentFactory';
@@ -315,17 +316,8 @@ export function feedbackLiveScreen(c: Pick<ConfCtx, 'tn'>, L: FeedbackLive, F: L
     },
     sections: [
       {
-        stats: [
-          { k: 'Ratings', v: String(all.length), c: 'var(--text-strong)' },
-          { k: 'Not useful (1–2)', v: String(neg), c: neg ? 'var(--danger-fg)' : 'var(--text-strong)' },
-          { k: 'Useful (4–5)', v: String(pos), c: pos ? 'var(--success-fg)' : 'var(--text-strong)' },
-          { k: 'Average rating', v: `${avg.toFixed(1)} / 5`, c: 'var(--text-strong)' },
-          { k: 'With a comment', v: String(all.filter((f) => f.comment).length), c: 'var(--text-strong)' },
-        ],
-      },
-      {
         empty: 'No feedback matches the filters.',
-        note: 'Newest first. Click a rating for the answer it rates; Open run shows every step of the run that produced it.',
+        note: `${all.length} ratings, ${neg} not useful (1–2), ${pos} useful (4–5), average ${avg.toFixed(1)} / 5. Newest first. Click a rating for the answer it rates; Open run shows every step of the run that produced it.`,
         cols: ['Rating', 'Question', 'User comment', 'Workflow', 'Source', 'When'],
         rows: rows.map((f): Row => ({
           key: `fb:${f.id}`,
@@ -361,6 +353,191 @@ export function feedbackLiveScreen(c: Pick<ConfCtx, 'tn'>, L: FeedbackLive, F: L
 
 function trunc(s: string, n: number): string {
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
+}
+
+// ============================================================ Overview and Answer Evidence · live tenant (platform runs)
+
+/** The runs of a live tenant, read from the platform (`GET …/workflow-runs`): each finished run carries its
+ * grounding record, measured in code when it succeeded, and the latest rating its user gave. */
+export interface RunsLive {
+  runs: WfRunRec[] | undefined;
+  loading: boolean;
+  error: string | null;
+  now: number;
+  openRun: (workflowId: string, runId: string) => void;
+}
+
+export const GROUNDING_PILL: Record<WfGrounding['assessment'], [DsStatus, string]> = {
+  supported: ['approved', 'Supported'],
+  partly: ['hold', 'Partly supported'],
+  flagged: ['rejected', 'Flagged'],
+  none: ['draft', 'No evidence needed'],
+};
+export const LIVE_ASSESSMENTS = ['All assessments', 'Supported', 'Partly supported', 'Flagged', 'No evidence needed', 'Failed', 'Not measured'];
+
+/** The assessment of a finished run: its grounding record, or why there is none. */
+export function runAssessment(r: WfRunRec): [DsStatus, string] {
+  if (r.status === 'failed' || r.status === 'cancelled') return ['rejected', 'Failed'];
+  if (r.grounding) return GROUNDING_PILL[r.grounding.assessment];
+  return ['draft', 'Not measured'];
+}
+
+const pct = (x: number | null | undefined) => (x == null ? '—' : `${Math.round(x * 100)}%`);
+const finished = (r: WfRunRec) => r.status === 'succeeded' || r.status === 'failed' || r.status === 'cancelled';
+
+export const LIVE_ANSWER_COLS = ['Answer', 'Workflow', 'Figures found', 'Sources', 'Detected problems', 'Assessment', 'When'];
+
+function liveAnsRow(L: RunsLive, r: WfRunRec): Row {
+  const g = r.grounding;
+  const problems = g?.problems ?? (r.status === 'failed' ? [r.error || 'The run failed'] : []);
+  const wf = r.workflow_name || r.workflow_id;
+  return {
+    key: `lr:${r.id}`,
+    cells: [
+      cell(trunc(r.question || r.input, 90), { sub: `${callerOf(r)}${r.rating != null ? ` · rated ${r.rating} / 5` : ''}` }),
+      cell(wf, { sub: r.version }),
+      cell(g ? (g.figures ? `${g.found} of ${g.figures}` : 'No figures') : '—', { sub: g?.score != null ? pct(g.score) : undefined }),
+      cell(g ? (g.indicators ? `${g.sourced} of ${g.indicators}` : '—') : '—', { sub: g?.coverage != null ? pct(g.coverage) : undefined }),
+      cell(problems.length ? trunc(problems[0], 80) + (problems.length > 1 ? ` +${problems.length - 1}` : '') : 'None'),
+      cell('', { p: runAssessment(r) }),
+      cell(relTime(r.created_at, L.now), { tip: r.created_at }),
+    ],
+    kv: kv([
+      ['Question', r.input],
+      r.question && r.question !== r.input ? ['Rewritten question', r.question] : null,
+      ['Answer', r.answer],
+      ['Workflow', `${wf} · ${r.version}`],
+      ['Started by', callerOf(r)],
+      ['Assessment', runAssessment(r)[1]],
+      g ? ['Figures', g.figures ? `${g.found} of ${g.figures} in the question or the steps' results` : 'The answer states no figures'] : null,
+      g?.unsupported.length ? ['Figures not in the source data', g.unsupported.join(', ')] : null,
+      g ? ['Sources', g.indicators ? `${g.sourced} of ${g.indicators} indicators used carry a source` : 'The answer uses no indicator of the facts'] : null,
+      g?.unsourced.length ? ['Indicators without a source', g.unsourced.join(', ')] : null,
+      ['Detected problems', problems.join('\n') || 'None'],
+      r.rating != null ? ['User rating', `${r.rating} / 5`] : null,
+      ['Run', r.id, true],
+      ['When', r.created_at],
+    ]),
+    keepKv: true,
+    acts: [act('Open run', () => L.openRun(r.workflow_id, r.id), 'primary')],
+  };
+}
+
+/** Answer Evidence of a live tenant: every finished run with its grounding; Open run goes to the run. */
+export function evidenceLiveScreen(c: Pick<ConfCtx, 'tn'>, L: RunsLive, F: ListFilters, setF: (f: ListFilters) => void): ScreenModel {
+  const head = { title: 'Answer Evidence' };
+  if (L.error) return { head, sections: [{ callout: `Could not load the runs: ${L.error}` }] };
+  if (!L.runs) return { head, sections: [{ loading: true, cols: [], rows: [] }] };
+  const A = L.runs.filter(finished);
+  if (!A.length) return { head, sections: [{ empty: `No finished runs in ${c.tn} yet. Every answer a workflow produces is measured here: its figures against the steps' results, its indicators' sources, the checks and the fallback.`, cols: [], rows: [] }] };
+  const WF = ['Any workflow', ...new Set(A.map((r) => r.workflow_name || r.workflow_id))];
+  const pick = (k: string, opts: string[]) => (F[k] && opts.includes(F[k]) ? F[k] : opts[0]);
+  const as = pick('as', LIVE_ASSESSMENTS), wf = pick('wf', WF);
+  const vis = A.filter(
+    (r) =>
+      (!F.q || `${r.input} ${r.question ?? ''} ${r.answer ?? ''} ${r.id}`.toLowerCase().includes(F.q.toLowerCase())) &&
+      (as === LIVE_ASSESSMENTS[0] || runAssessment(r)[1] === as) &&
+      (wf === WF[0] || (r.workflow_name || r.workflow_id) === wf),
+  );
+  const chips = [
+    ...(F.q ? [{ l: `Search: ${F.q}`, x: () => setF({ ...F, q: '' }) }] : []),
+    ...(as !== LIVE_ASSESSMENTS[0] ? [{ l: `Assessment: ${as}`, x: () => setF({ ...F, as: LIVE_ASSESSMENTS[0] }) }] : []),
+    ...(wf !== WF[0] ? [{ l: `Workflow: ${wf}`, x: () => setF({ ...F, wf: WF[0] }) }] : []),
+  ];
+  return {
+    head,
+    filters: {
+      q: F.q ?? '', qLabel: 'Search', qPlaceholder: 'Question, answer or run ID', setQ: (q) => setF({ ...F, q }),
+      main: [
+        { label: 'Assessment', value: as, options: LIVE_ASSESSMENTS, onChange: (v) => setF({ ...F, as: v }) },
+        { label: 'Workflow', value: wf, options: WF, onChange: (v) => setF({ ...F, wf: v }) },
+      ],
+      chips, clear: () => setF({}), count: `${vis.length} of ${A.length} answers`,
+    },
+    sections: [{
+      empty: 'No answers match.',
+      note: 'Measured in code when each run ended, without a model call: every figure of the answer is looked for in the question and the steps’ results; every indicator the answer uses must carry a source; a failed check, the fallback or the wrong language flag the answer.',
+      cols: LIVE_ANSWER_COLS,
+      rows: vis.map((r) => liveAnsRow(L, r)),
+    }],
+  };
+}
+
+/** The Overview's figures of a live tenant: rates over the finished runs with a grounding record. */
+export function liveSummary(runs: WfRunRec[]) {
+  const A = runs.filter(finished);
+  const G = A.filter((r) => r.grounding);
+  const withFigures = G.filter((r) => r.grounding!.figures > 0);
+  const grounded = withFigures.filter((r) => r.grounding!.assessment === 'supported' || r.grounding!.assessment === 'partly').length;
+  const ind = G.reduce((s, r) => s + r.grounding!.indicators, 0);
+  const sourced = G.reduce((s, r) => s + r.grounding!.sourced, 0);
+  const flagged = A.filter((r) => runAssessment(r)[1] === 'Flagged' || runAssessment(r)[1] === 'Failed');
+  const rated = A.filter((r) => r.rating != null);
+  return {
+    answers: A.length,
+    measured: G.length,
+    grounded: withFigures.length ? grounded / withFigures.length : null,
+    coverage: ind ? sourced / ind : null,
+    flagged,
+    useful: rated.filter((r) => r.rating! >= 4).length,
+    notUseful: rated.filter((r) => r.rating! <= 2).length,
+  };
+}
+
+/** AI Confidence Hub · Overview of a live tenant. */
+export function confovLiveScreen(c: Pick<ConfCtx, 'tn' | 'go'>, L: RunsLive): ScreenModel {
+  const head = { title: 'AI Confidence Hub' };
+  if (L.error) return { head, sections: [{ callout: `Could not load the runs: ${L.error}` }] };
+  if (!L.runs) return { head, sections: [{ loading: true, cols: [], rows: [] }] };
+  const s = liveSummary(L.runs);
+  if (!s.answers) return { head, sections: [{ empty: `No finished runs in ${c.tn} yet.`, cols: [], rows: [] }] };
+  const byWf = new Map<string, WfRunRec[]>();
+  for (const r of L.runs.filter(finished)) byWf.set(r.workflow_name || r.workflow_id, [...(byWf.get(r.workflow_name || r.workflow_id) ?? []), r]);
+  const week = [...Array(7)].map((_, i) => {
+    const d = new Date(L.now - (6 - i) * 86_400_000);
+    return { key: d.toISOString().slice(0, 10), label: i === 6 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short' }) };
+  });
+  return {
+    head,
+    sections: [
+      {
+        stats: [
+          { k: 'Grounded answers', v: pct(s.grounded), c: 'var(--success)', sub: `${s.measured} of ${s.answers} answers measured` },
+          { k: 'Sources on indicators', v: pct(s.coverage), c: 'var(--teal)' },
+          { k: 'Flagged answers', v: String(s.flagged.length), c: 'var(--danger)' },
+          { k: 'Useful', v: String(s.useful), c: 'var(--success)', sub: 'rated 4–5' },
+          { k: 'Not useful', v: String(s.notUseful), c: 'var(--warning)', sub: 'rated 1–2' },
+        ],
+      },
+      {
+        title: 'Answers that need attention',
+        sacts: [act('Open Answer Evidence', c.go.evidence)],
+        empty: 'No flagged answers.',
+        cols: LIVE_ANSWER_COLS,
+        rows: s.flagged.slice(0, 5).map((r) => liveAnsRow(L, r)),
+      },
+      {
+        title: 'Evidence quality by workflow',
+        cols: ['Workflow', 'Answers', 'Grounded', 'Sources on indicators', 'Flagged'],
+        mode: 'inline',
+        rows: [...byWf.entries()].map(([name, rs]): Row => {
+          const x = liveSummary(rs);
+          return { key: `bw:${name}`, cells: [cell(name), cell(String(x.answers)), cell(pct(x.grounded)), cell(pct(x.coverage)), cell(String(x.flagged.length))] };
+        }),
+      },
+      {
+        title: 'User feedback trend · last 7 days',
+        sacts: [act('Open Feedback', c.go.feedback)],
+        cols: ['Day', 'Useful', 'Not useful', 'Negative rate'],
+        mode: 'inline',
+        rows: week.map(({ key, label }): Row => {
+          const rs = L.runs!.filter((r) => r.rating != null && r.created_at.slice(0, 10) === key);
+          const up = rs.filter((r) => r.rating! >= 4).length, down = rs.filter((r) => r.rating! <= 2).length;
+          return { key: `ft:${key}`, cells: [cell(label), cell(String(up)), cell(String(down)), cell(up + down ? `${Math.round((down / (up + down)) * 1000) / 10}%` : '—')] };
+        }),
+      },
+    ],
+  };
 }
 
 // ============================================================ Policy Library (empty in v35)

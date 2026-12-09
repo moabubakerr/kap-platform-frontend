@@ -86,6 +86,26 @@ export interface WfRunRec {
   feedback?: WfFeedback[];
   /** list: the latest rating, or null */
   rating?: number | null;
+  /** how well the answer is grounded in what the steps found, measured in code when the run succeeded (platform grounding.py); null otherwise */
+  grounding?: WfGrounding | null;
+}
+
+export interface WfGrounding {
+  /** distinct figures the answer states, and how many are in the question or the steps' results */
+  figures: number;
+  found: number;
+  unsupported: string[];
+  /** the facts' indicators the answer uses, and how many carry a source */
+  indicators: number;
+  sourced: number;
+  unsourced: string[];
+  /** found / figures; null when the answer states no figures */
+  score: number | null;
+  /** sourced / indicators; null when the answer uses no indicator */
+  coverage: number | null;
+  problems: string[];
+  /** none: a greeting or a refusal, no evidence needed */
+  assessment: 'supported' | 'partly' | 'flagged' | 'none';
 }
 
 export interface WfFeedback {

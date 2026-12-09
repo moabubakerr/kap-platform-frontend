@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { agentFactoryInit, type AfTenantKey } from '@/v35/data/agentFactory';
-import type { WfFeedbackRec } from '@/api/platformWf';
-import { answersOf, assess, citationCoverage, confovScreen, evidenceScreen, feedbackLiveScreen, feedbackScreen, policiesScreen, type ConfCtx } from './build';
+import type { WfFeedbackRec, WfGrounding, WfRunRec } from '@/api/platformWf';
+import {
+  answersOf, assess, citationCoverage, confovLiveScreen, confovScreen, evidenceLiveScreen, evidenceScreen, feedbackLiveScreen, feedbackScreen, liveSummary, policiesScreen, runAssessment,
+  type ConfCtx, type RunsLive,
+} from './build';
 
 const noop = () => {};
 function ctx(t: AfTenantKey = 'sceai', can: ConfCtx['can'] = () => true, actor = 'sceai_admin'): ConfCtx {
@@ -55,6 +58,66 @@ describe('AI Confidence Hub overview', () => {
   });
 });
 
+describe('live tenant: runs measured by the platform', () => {
+  const now = Date.parse('2026-12-09T12:00:00Z');
+  const g = (over: Partial<WfGrounding> = {}): WfGrounding => ({ figures: 2, found: 2, unsupported: [], indicators: 1, sourced: 1, unsourced: [], score: 1, coverage: 1, problems: [], assessment: 'supported', ...over });
+  const run = (id: string, over: Partial<WfRunRec> = {}): WfRunRec => ({
+    id, workflow_id: 'askai_workflow', workflow_name: 'ASK AI Orchestration Agent', version: 'v21', trigger: 'app', input: 'What is GDP?', status: 'succeeded', answer: 'GDP was 736.6 Bn QAR in 2025.',
+    error: null, fallback_used: false, agent_jobs: 1, created_by: null, created_at: '2026-12-09T11:30:00Z', started_at: null, finished_at: null, meta: { source: 'askai' }, grounding: g(), ...over,
+  });
+  const runs = [
+    run('a'),
+    run('b', { grounding: g({ assessment: 'flagged', found: 1, score: 0.5, unsupported: ['25.3'], problems: ['Figures not in the source data: 25.3'] }), rating: 2 }),
+    run('c', { grounding: g({ assessment: 'none', figures: 0, found: 0, indicators: 0, sourced: 0, score: null, coverage: null }), input: 'hi', rating: 5, created_at: '2026-12-08T09:00:00Z' }),
+    run('d', { status: 'failed', error: 'a: boom', grounding: null, workflow_id: 'askai_combined', workflow_name: 'ASK AI Orchestration Agent · combined' }),
+    run('e', { status: 'running', grounding: null }),
+    run('f', { grounding: null }),
+  ];
+  const L = (over: Partial<RunsLive> = {}): RunsLive => ({ runs, loading: false, error: null, now, openRun: vi.fn(), ...over });
+
+  it('assesses a run from its grounding record', () => {
+    expect([runAssessment(runs[0]), runAssessment(runs[1]), runAssessment(runs[2]), runAssessment(runs[3]), runAssessment(runs[5])]).toEqual([
+      ['approved', 'Supported'], ['rejected', 'Flagged'], ['draft', 'No evidence needed'], ['rejected', 'Failed'], ['draft', 'Not measured'],
+    ]);
+    const s = liveSummary(runs);
+    expect([s.answers, s.measured, s.grounded, s.coverage, s.flagged.map((r) => r.id), s.useful, s.notUseful]).toEqual([5, 3, 0.5, 1, ['b', 'd'], 1, 1]);
+  });
+
+  it('lists the finished runs as answer evidence', () => {
+    const l = L();
+    const m = evidenceLiveScreen(ctx(), l, {}, noop);
+    expect(m.sections[0].cols).toEqual(['Answer', 'Workflow', 'Figures found', 'Sources', 'Detected problems', 'Assessment', 'When']);
+    expect(m.sections[0].rows!.map((r) => r.key)).toEqual(['lr:a', 'lr:b', 'lr:c', 'lr:d', 'lr:f']);
+    const b = m.sections[0].rows![1];
+    expect(b.cells[0]).toMatchObject({ v: 'What is GDP?', sub: 'Ask AI · rated 2 / 5' });
+    expect([b.cells[2].v, b.cells[2].sub, b.cells[3].v, b.cells[4].v, b.cells[5].p, b.cells[6].v]).toEqual(['1 of 2', '50%', '1 of 1', 'Figures not in the source data: 25.3', ['rejected', 'Flagged'], '30 min ago']);
+    expect(b.kv!.find((x) => x.k === 'Figures not in the source data')!.v).toBe('25.3');
+    b.acts![0].f();
+    expect(l.openRun).toHaveBeenCalledWith('askai_workflow', 'b');
+    expect(m.filters!.count).toBe('5 of 5 answers');
+    expect(evidenceLiveScreen(ctx(), l, { as: 'Flagged' }, noop).sections[0].rows!.map((r) => r.key)).toEqual(['lr:b']);
+    expect(evidenceLiveScreen(ctx(), l, { wf: 'ASK AI Orchestration Agent · combined' }, noop).sections[0].rows!.map((r) => r.key)).toEqual(['lr:d']);
+    expect(evidenceLiveScreen(ctx(), l, { q: 'hi' }, noop).sections[0].rows!.map((r) => r.key)).toEqual(['lr:c']);
+    expect(evidenceLiveScreen(ctx(), L({ runs: [] }), {}, noop).sections[0].empty).toMatch(/^No finished runs in SCEAI yet/);
+    expect(evidenceLiveScreen(ctx(), L({ runs: undefined, error: 'HTTP 503' }), {}, noop).sections[0].callout).toBe('Could not load the runs: HTTP 503');
+  });
+
+  it('builds the overview from the runs', () => {
+    const c = ctx();
+    const m = confovLiveScreen(c, L());
+    expect(m.sections[0].stats!.map((s) => [s.k, s.v])).toEqual([['Grounded answers', '50%'], ['Sources on indicators', '100%'], ['Flagged answers', '2'], ['Useful', '1'], ['Not useful', '1']]);
+    expect(m.sections[1].rows!.map((r) => r.key)).toEqual(['lr:b', 'lr:d']);
+    m.sections[1].sacts![0].f();
+    expect(c.go.evidence).toHaveBeenCalled();
+    expect(m.sections[2].rows!.map((r) => r.cells.map((x) => x.v))).toEqual([['ASK AI Orchestration Agent', '4', '50%', '100%', '1'], ['ASK AI Orchestration Agent · combined', '1', '—', '—', '1']]);
+    const trend = m.sections[3].rows!;
+    expect(trend).toHaveLength(7);
+    expect(trend[6].cells.map((x) => x.v)).toEqual(['Today', '0', '1', '100%']);
+    expect(trend[5].cells.map((x) => x.v).slice(1)).toEqual(['1', '0', '0%']);
+    expect(confovLiveScreen(c, L({ runs: undefined, loading: true })).sections[0].loading).toBe(true);
+  });
+});
+
 describe('Answer Evidence', () => {
   it('filters answers and links sessions and traces', () => {
     const c = ctx();
@@ -100,10 +163,11 @@ describe('Feedback', () => {
     const L = { items: [fb('a', 2, { comment: 'Wrong period', question: 'What is GDP in 2025?' }), fb('b', 5, { workflow_id: 'askai_combined', workflow_name: 'ASK AI Orchestration Agent · combined' }), fb('c', 3)], loading: false, error: null, now, openRun };
     const c = ctx();
     const m = feedbackLiveScreen(c, L, {}, noop);
-    expect(m.sections[0].stats!.map((s) => [s.k, s.v])).toEqual([['Ratings', '3'], ['Not useful (1–2)', '1'], ['Useful (4–5)', '1'], ['Average rating', '3.3 / 5'], ['With a comment', '1']]);
-    expect(m.sections[1].cols).toEqual(['Rating', 'Question', 'User comment', 'Workflow', 'Source', 'When']);
+    expect(m.sections).toHaveLength(1);
+    expect(m.sections[0].note).toMatch(/^3 ratings, 1 not useful \(1–2\), 1 useful \(4–5\), average 3\.3 \/ 5\./);
+    expect(m.sections[0].cols).toEqual(['Rating', 'Question', 'User comment', 'Workflow', 'Source', 'When']);
     expect(m.filters!.count).toBe('3 of 3 ratings');
-    const r = m.sections[1].rows![0];
+    const r = m.sections[0].rows![0];
     expect(r.cells[0].p).toEqual(['rejected', '2 / 5 · Not useful']);
     expect(r.cells[1].sub).toBe('Rewritten: What is GDP in 2025?');
     expect(r.cells[2].v).toBe('Wrong period');
@@ -112,9 +176,9 @@ describe('Feedback', () => {
     expect(r.kv!.map((x) => x.k)).toContain('Answer');
     r.acts![0].f();
     expect(openRun).toHaveBeenCalledWith('askai_workflow', 'run-a');
-    expect(feedbackLiveScreen(c, L, { rt: 'Useful (4–5)' }, noop).sections[1].rows!.map((x) => x.key)).toEqual(['fb:b']);
-    expect(feedbackLiveScreen(c, L, { wf: 'ASK AI Orchestration Agent · combined' }, noop).sections[1].rows!.map((x) => x.key)).toEqual(['fb:b']);
-    expect(feedbackLiveScreen(c, L, { q: 'wrong' }, noop).sections[1].rows!.map((x) => x.key)).toEqual(['fb:a']);
+    expect(feedbackLiveScreen(c, L, { rt: 'Useful (4–5)' }, noop).sections[0].rows!.map((x) => x.key)).toEqual(['fb:b']);
+    expect(feedbackLiveScreen(c, L, { wf: 'ASK AI Orchestration Agent · combined' }, noop).sections[0].rows!.map((x) => x.key)).toEqual(['fb:b']);
+    expect(feedbackLiveScreen(c, L, { q: 'wrong' }, noop).sections[0].rows!.map((x) => x.key)).toEqual(['fb:a']);
     expect(feedbackLiveScreen(c, { ...L, items: [] }, {}, noop).sections[0].empty).toMatch(/^No feedback in SCEAI yet/);
     expect(feedbackLiveScreen(c, { ...L, items: undefined, loading: true }, {}, noop).sections[0].loading).toBe(true);
     expect(feedbackLiveScreen(c, { ...L, items: undefined, error: 'HTTP 503' }, {}, noop).sections[0].callout).toBe('Could not load the feedback: HTTP 503');

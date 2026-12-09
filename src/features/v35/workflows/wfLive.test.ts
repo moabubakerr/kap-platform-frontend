@@ -102,6 +102,15 @@ describe('run page', () => {
     expect(m.sections.find((s) => s.title === 'Not run')!.rows!.map((x) => x.key)).toEqual(['st:doc']);
   });
 
+  it('shows the grounding measured when the run ended', () => {
+    const grounding = { figures: 4, found: 3, unsupported: ['25.3'], indicators: 1, sourced: 1, unsourced: [], score: 0.75, coverage: 1, problems: ['Figures not in the source data: 25.3'], assessment: 'flagged' as const };
+    const rows = wfRunScreen(ctx(run({ steps: [], grounding })), 'x').sections.find((s) => s.title === 'Run')!.rows!;
+    const g = rows.find((x) => x.cells[0].v === 'Grounding')!;
+    expect(g.cells[1].v).toBe('Flagged · 3 of 4 figures in the source data · 1 of 1 indicators with a source');
+    expect(g.cells[1].sub).toBe('Figures not in the source data: 25.3');
+    expect(wfRunScreen(ctx(run({ steps: [] })), 'x').sections.find((s) => s.title === 'Run')!.rows!.some((x) => x.cells[0].v === 'Grounding')).toBe(false);
+  });
+
   it('says why a run failed, and handles missing data', () => {
     const m = wfRunScreen(ctx(run({ status: 'failed', error: 'a: boom', steps: [] })), 'WF · run');
     expect(m.sections[0].title).toBe('Why the run failed');
