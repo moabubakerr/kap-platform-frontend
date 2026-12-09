@@ -6,7 +6,6 @@
  */
 import * as React from 'react';
 import { useCrumbs } from '@/app/shell/crumbs';
-import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/primitives';
 import { DsPill } from '@/engine/ScreenView';
 import { cn } from '@/lib/utils';
@@ -14,7 +13,6 @@ import { INSTALL, mcpRegStore, registryStore, tenantsStore, type Period } from '
 import { activity, openAlerts, platformSummary, telemetry, tenantOverview } from './build';
 import { Card, LinkBtn, thCls, theadCls } from './ui';
 import { usePlatform } from './usePlatform';
-import { useCreateTenant } from './TenantsPage';
 import { clickable } from '@/lib/a11y';
 
 const SEV: Record<string, [string, string]> = { Critical: ['var(--danger-bg)', 'var(--danger-fg)'], Warning: ['var(--warning-bg)', 'var(--warning-fg)'], Info: ['var(--info-bg)', 'var(--info)'] };
@@ -26,7 +24,6 @@ export default function PlatformHomePage() {
   const TEN = tenantsStore.use();
   const [per, setPer] = React.useState<Period>('7d');
   const [tf, setTf] = React.useState('all');
-  const createTenant = useCreateTenant();
   useCrumbs([]);
   if (!P.canRead) return <div className="px-8 pt-3"><EmptyState title="You don't have access to platform administration" body="Sign in with a platform administrator account." /></div>;
 
@@ -59,7 +56,6 @@ export default function PlatformHomePage() {
               </button>
             ))}
           </div>
-          {P.pEdit && <Button size="sm" onClick={createTenant}>Create tenant</Button>}
         </div>
       </div>
 

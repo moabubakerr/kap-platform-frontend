@@ -97,6 +97,20 @@ export interface WfFeedback {
   created_at: string;
 }
 
+/** A rating with the run it rates: the Feedback page's list (newest first). */
+export interface WfFeedbackRec extends WfFeedback {
+  run_id: string;
+  workflow_id: string;
+  workflow_name: string | null;
+  version: string;
+  input: string;
+  question: string | null;
+  answer: string | null;
+  run_status: WfRunStatus;
+  meta: Record<string, string | number | boolean | null> | null;
+}
+export const listWfFeedback = (tid: string, q: { limit?: number; offset?: number } = {}) => pgCall<PgPage<WfFeedbackRec>>(tid, 'GET', 'workflow-runs/feedback', undefined, { limit: 200, ...q });
+
 export interface WfRunStart {
   workflow_id: string;
   input: string;

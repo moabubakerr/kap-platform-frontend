@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { agentFactoryInit, type AfTenantKey } from '@/v35/data/agentFactory';
-import { answersOf, assess, citationCoverage, confovScreen, evidenceScreen, feedbackScreen, policiesScreen, type ConfCtx } from './build';
+import type { WfFeedbackRec } from '@/api/platformWf';
+import { answersOf, assess, citationCoverage, confovScreen, evidenceScreen, feedbackLiveScreen, feedbackScreen, policiesScreen, type ConfCtx } from './build';
 
 const noop = () => {};
 function ctx(t: AfTenantKey = 'sceai', can: ConfCtx['can'] = () => true, actor = 'sceai_admin'): ConfCtx {
@@ -86,6 +87,37 @@ describe('Feedback', () => {
 
   it('is empty for tenants without feedback', () => {
     expect(feedbackScreen(ctx('econ'), {}, noop).sections[0].empty).toBe('No feedback in Economic Affairs. Nothing has been added yet.');
+  });
+
+  it('lists a live tenant’s ratings with their runs', () => {
+    const now = Date.parse('2026-12-09T12:00:00Z');
+    const fb = (id: string, rating: number, extra: Partial<WfFeedbackRec> = {}): WfFeedbackRec => ({
+      id, run_id: 'run-' + id, rating, comment: null, source: 'askai', message_id: 'm-' + id, created_at: '2026-12-09T11:30:00Z',
+      workflow_id: 'askai_workflow', workflow_name: 'ASK AI Orchestration Agent', version: 'v21', input: 'What is GDP?', question: null, answer: 'GDP was…',
+      run_status: 'succeeded', meta: { source: 'askai', session_id: 's-1', message_id: 'm-' + id }, ...extra,
+    });
+    const openRun = vi.fn();
+    const L = { items: [fb('a', 2, { comment: 'Wrong period', question: 'What is GDP in 2025?' }), fb('b', 5, { workflow_id: 'askai_combined', workflow_name: 'ASK AI Orchestration Agent · combined' }), fb('c', 3)], loading: false, error: null, now, openRun };
+    const c = ctx();
+    const m = feedbackLiveScreen(c, L, {}, noop);
+    expect(m.sections[0].stats!.map((s) => [s.k, s.v])).toEqual([['Ratings', '3'], ['Not useful (1–2)', '1'], ['Useful (4–5)', '1'], ['Average rating', '3.3 / 5'], ['With a comment', '1']]);
+    expect(m.sections[1].cols).toEqual(['Rating', 'Question', 'User comment', 'Workflow', 'Source', 'When']);
+    expect(m.filters!.count).toBe('3 of 3 ratings');
+    const r = m.sections[1].rows![0];
+    expect(r.cells[0].p).toEqual(['rejected', '2 / 5 · Not useful']);
+    expect(r.cells[1].sub).toBe('Rewritten: What is GDP in 2025?');
+    expect(r.cells[2].v).toBe('Wrong period');
+    expect(r.cells[3]).toMatchObject({ v: 'ASK AI Orchestration Agent', sub: 'v21' });
+    expect(r.cells[5].v).toBe('30 min ago');
+    expect(r.kv!.map((x) => x.k)).toContain('Answer');
+    r.acts![0].f();
+    expect(openRun).toHaveBeenCalledWith('askai_workflow', 'run-a');
+    expect(feedbackLiveScreen(c, L, { rt: 'Useful (4–5)' }, noop).sections[1].rows!.map((x) => x.key)).toEqual(['fb:b']);
+    expect(feedbackLiveScreen(c, L, { wf: 'ASK AI Orchestration Agent · combined' }, noop).sections[1].rows!.map((x) => x.key)).toEqual(['fb:b']);
+    expect(feedbackLiveScreen(c, L, { q: 'wrong' }, noop).sections[1].rows!.map((x) => x.key)).toEqual(['fb:a']);
+    expect(feedbackLiveScreen(c, { ...L, items: [] }, {}, noop).sections[0].empty).toMatch(/^No feedback in SCEAI yet/);
+    expect(feedbackLiveScreen(c, { ...L, items: undefined, loading: true }, {}, noop).sections[0].loading).toBe(true);
+    expect(feedbackLiveScreen(c, { ...L, items: undefined, error: 'HTTP 503' }, {}, noop).sections[0].callout).toBe('Could not load the feedback: HTTP 503');
   });
 });
 

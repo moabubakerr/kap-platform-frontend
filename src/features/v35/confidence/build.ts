@@ -5,6 +5,8 @@
  * block (`more()` · fbRows / fbSum / fbFilt) and the empty Policy Library.
  * Pure: data, filters, permissions and callbacks in; model out.
  */
+import type { WfFeedbackRec } from '@/api/platformWf';
+import { relTime } from '@/api/platformLive';
 import { act, cell, kv } from '@/engine/build';
 import type { DsStatus, Row, ScreenModel } from '@/engine/types';
 import type { AfTenant, AfTenantKey } from '@/v35/data/agentFactory';
@@ -254,6 +256,111 @@ export function feedbackScreen(c: Pick<ConfCtx, 't' | 'tn' | 'go'>, F: ListFilte
       },
     ],
   };
+}
+
+// ============================================================ Feedback · live tenant (platform API)
+
+export const FB_RATING = ['Any rating', 'Not useful (1–2)', 'Mixed (3)', 'Useful (4–5)'];
+
+export interface FeedbackLive {
+  items: WfFeedbackRec[] | undefined;
+  loading: boolean;
+  error: string | null;
+  now: number;
+  /** the run's page in Agent Workflows */
+  openRun: (workflowId: string, runId: string) => void;
+}
+
+const ratingBand = (r: number) => (r >= 4 ? FB_RATING[3] : r === 3 ? FB_RATING[2] : FB_RATING[1]);
+
+/** Feedback of a live tenant: every rating the applications' users gave a workflow answer (Ask AI: "Was this answer useful?"),
+ * newest first, from the platform's `GET …/workflow-runs/feedback`. Open goes to the run. */
+export function feedbackLiveScreen(c: Pick<ConfCtx, 'tn'>, L: FeedbackLive, F: ListFilters, setF: (f: ListFilters) => void): ScreenModel {
+  const head = { title: 'Feedback' };
+  if (L.error) return { head, sections: [{ callout: `Could not load the feedback: ${L.error}` }] };
+  if (!L.items) return { head, sections: [{ loading: true, cols: [], rows: [] }] };
+  const all = L.items;
+  if (!all.length) return { head, sections: [{ empty: `No feedback in ${c.tn} yet. Ratings users give in Ask AI ("Was this answer useful?") appear here, with the run that produced the answer.`, cols: [], rows: [] }] };
+  const WF = ['Any workflow', ...new Set(all.map((f) => f.workflow_name || f.workflow_id))];
+  const SRC = ['Any source', ...new Set(all.map((f) => f.source || 'unknown'))];
+  const pick = (k: string, opts: string[]) => (F[k] && opts.includes(F[k]) ? F[k] : opts[0]);
+  const rt = pick('rt', FB_RATING), wf = pick('wf', WF), src = pick('src', SRC);
+  const rows = all.filter(
+    (f) =>
+      (!F.q || `${f.input} ${f.question ?? ''} ${f.comment ?? ''} ${f.meta?.message_id ?? ''}`.toLowerCase().includes(F.q.toLowerCase())) &&
+      (rt === FB_RATING[0] || ratingBand(f.rating) === rt) &&
+      (wf === WF[0] || (f.workflow_name || f.workflow_id) === wf) &&
+      (src === SRC[0] || (f.source || 'unknown') === src),
+  );
+  const neg = all.filter((f) => f.rating <= 2).length, pos = all.filter((f) => f.rating >= 4).length;
+  const avg = all.reduce((s, f) => s + f.rating, 0) / all.length;
+  const chips = [
+    ...(F.q ? [{ l: `Search: ${F.q}`, x: () => setF({ ...F, q: '' }) }] : []),
+    ...(rt !== FB_RATING[0] ? [{ l: `Rating: ${rt}`, x: () => setF({ ...F, rt: FB_RATING[0] }) }] : []),
+    ...(wf !== WF[0] ? [{ l: `Workflow: ${wf}`, x: () => setF({ ...F, wf: WF[0] }) }] : []),
+    ...(src !== SRC[0] ? [{ l: `Source: ${src}`, x: () => setF({ ...F, src: SRC[0] }) }] : []),
+  ];
+  return {
+    head,
+    filters: {
+      q: F.q ?? '', qLabel: 'Search', qPlaceholder: 'Question, comment or message ID', setQ: (q) => setF({ ...F, q }),
+      main: [
+        { label: 'Rating', value: rt, options: FB_RATING, onChange: (v) => setF({ ...F, rt: v }) },
+        { label: 'Workflow', value: wf, options: WF, onChange: (v) => setF({ ...F, wf: v }) },
+        { label: 'Source', value: src, options: SRC, onChange: (v) => setF({ ...F, src: v }) },
+      ],
+      chips,
+      clear: () => setF({}),
+      count: `${rows.length} of ${all.length} ratings`,
+    },
+    sections: [
+      {
+        stats: [
+          { k: 'Ratings', v: String(all.length), c: 'var(--text-strong)' },
+          { k: 'Not useful (1–2)', v: String(neg), c: neg ? 'var(--danger-fg)' : 'var(--text-strong)' },
+          { k: 'Useful (4–5)', v: String(pos), c: pos ? 'var(--success-fg)' : 'var(--text-strong)' },
+          { k: 'Average rating', v: `${avg.toFixed(1)} / 5`, c: 'var(--text-strong)' },
+          { k: 'With a comment', v: String(all.filter((f) => f.comment).length), c: 'var(--text-strong)' },
+        ],
+      },
+      {
+        empty: 'No feedback matches the filters.',
+        note: 'Newest first. Click a rating for the answer it rates; Open run shows every step of the run that produced it.',
+        cols: ['Rating', 'Question', 'User comment', 'Workflow', 'Source', 'When'],
+        rows: rows.map((f): Row => ({
+          key: `fb:${f.id}`,
+          cells: [
+            cell(`${f.rating} / 5`, { p: [f.rating >= 4 ? 'approved' : f.rating <= 2 ? 'rejected' : 'hold', f.rating >= 4 ? `${f.rating} / 5 · Useful` : f.rating <= 2 ? `${f.rating} / 5 · Not useful` : `${f.rating} / 5 · Mixed`] }),
+            cell(trunc(f.input, 90), { sub: f.question && f.question !== f.input ? `Rewritten: ${trunc(f.question, 80)}` : undefined }),
+            cell(f.comment ? trunc(f.comment, 90) : '—'),
+            cell(f.workflow_name || f.workflow_id, { sub: f.version }),
+            cell(f.source || 'unknown', { sub: f.meta?.message_id ? `Message ${f.meta.message_id}` : undefined }),
+            cell(relTime(f.created_at, L.now), { tip: f.created_at }),
+          ],
+          kv: kv([
+            ['Rating', `${f.rating} / 5`],
+            ['User comment', f.comment],
+            ['Question', f.input],
+            f.question && f.question !== f.input ? ['Rewritten question', f.question] : null,
+            ['Answer', f.answer],
+            ['Workflow', `${f.workflow_name || f.workflow_id} · ${f.version}`],
+            ['Run', f.run_id, true],
+            ['Run status', f.run_status],
+            ['Source', f.source || 'unknown'],
+            f.meta?.message_id ? ['Message', String(f.meta.message_id), true] : null,
+            f.meta?.session_id ? ['Conversation', String(f.meta.session_id), true] : null,
+            ['When', f.created_at],
+          ]),
+          keepKv: true,
+          acts: [act('Open run', () => L.openRun(f.workflow_id, f.run_id), 'primary')],
+        })),
+      },
+    ],
+  };
+}
+
+function trunc(s: string, n: number): string {
+  return s.length > n ? s.slice(0, n - 1) + '…' : s;
 }
 
 // ============================================================ Policy Library (empty in v35)
