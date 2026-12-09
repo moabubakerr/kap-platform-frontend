@@ -39,6 +39,8 @@ export interface CaseSeed { q: string; lang?: string; cat?: string; run?: string
 export interface WfActs {
   create: () => void;
   createDraft: (w: Workflow, note?: string, open?: boolean) => void;
+  /** delete the open draft version (after a confirmation); the published version opens instead */
+  discardDraft: (w: Workflow) => void;
   publish: (w: Workflow) => void;
   rollback: (w: Workflow, v: string) => void;
   compare: (w: Workflow, a: string, b: string) => void;
@@ -86,10 +88,22 @@ export type ListFilters = { q?: string; st?: string };
 const noTenant = (title: string): ScreenModel => ({ head: { title }, sections: [{ callout: 'Agent workflows are not available in this tenant.' }] });
 const notFound = (id: string, back: Action, tn: string): ScreenModel => ({ head: { title: id, acts: [back] }, sections: [{ callout: `This workflow is not available. It does not exist in ${tn} or you don't have access.` }] });
 
-/** Version open in the designer: the selected one, else the draft, else the published one. */
+const vNum = (v: string) => +v.slice(1) || 0;
+
+/** A draft older than the published version: something newer was published past it (e.g. by the setup
+ * script), so it no longer shows the current state and is not opened by default. */
+export const staleDraft = (w: Workflow) => {
+  const dv = draftOf(w), pv = pubOf(w);
+  return !!(dv && pv && vNum(dv.v) < vNum(pv.v));
+};
+
+/** Version open in the designer: the selected one, else the draft (unless it is older than the published
+ * version), else the published one. */
 export const versionOf = (c: WfCtx, w: Workflow) => {
   const sel = c.ui.ver[(c.t || '') + ':' + w.id];
-  return sel && w.vers.some((x) => x.v === sel && x.cfg) ? sel : (draftOf(w) || pubOf(w) || w.vers[0]).v;
+  if (sel && w.vers.some((x) => x.v === sel && x.cfg)) return sel;
+  const dv = draftOf(w), pv = pubOf(w);
+  return ((staleDraft(w) ? pv : dv) || pv || dv || w.vers[0]).v;
 };
 
 // ================================================================ WORKFLOWS LIST
@@ -363,7 +377,7 @@ export function versionsSec(c: WfCtx, w: Workflow): Section[] {
           gate: gateL(c.D, w, v.v),
           current: v.st === 'Published',
           acts: [
-            ...(v.st === 'Draft' && upd ? [{ l: 'Publish', f: () => c.a.publish(w), v: 'primary' as const }] : []),
+            ...(v.st === 'Draft' && upd ? [{ l: 'Publish', f: () => c.a.publish(w), v: 'primary' as const }, { l: 'Discard', f: () => c.a.discardDraft(w), v: 'ghost' as const }] : []),
             ...(v.st === 'Superseded' && upd && v.cfg ? [{ l: 'Roll back', f: () => c.a.rollback(w, v.v) }] : []),
             ...(pv && v.v !== pv.v && v.cfg ? [{ l: 'Compare with ' + pv.v, f: () => c.a.compare(w, pv.v, v.v), v: 'ghost' as const }] : []),
           ],

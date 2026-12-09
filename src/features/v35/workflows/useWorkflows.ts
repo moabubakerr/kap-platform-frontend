@@ -123,6 +123,19 @@ export function useWorkflows(): WfHub {
       d.toast('Draft ' + nv + ' of ' + w.n + ' created.');
       ev('Created draft version', nameV(w, nv) + (note ? ' · ' + note : ''));
     };
+    const discardDraft = (w: Workflow) => {
+      const cur = wOf(w.id) || w;
+      const dv = draftOf(cur);
+      if (!dv) return;
+      const pv = pubOf(cur);
+      d.confirm('Discard draft ' + dv.v + ' of ' + w.n + '?', 'The draft and its unsaved changes are deleted. ' + (pv ? pv.v + ' stays the published version and opens in the designer.' : 'The workflow keeps its other versions.'), [], 'Discard', () => {
+        updW(w.id, (x) => { x.vers = x.vers.filter((y) => y.v !== dv.v); });
+        putWd(w, null);
+        uiStore.update((s) => { delete s.ver[k(w.id)]; });
+        d.toast('Draft ' + dv.v + ' of ' + w.n + ' discarded.');
+        ev('Discarded draft version', nameV(w, dv.v));
+      });
+    };
     const activate = (w: Workflow, v: string, how: string, res?: string) => {
       updW(w.id, (o) => {
         o.vers.forEach((x) => { if (x.st === 'Published') x.st = 'Superseded'; });
@@ -354,6 +367,7 @@ export function useWorkflows(): WfHub {
     const a: WfCtx['a'] = {
       create,
       createDraft,
+      discardDraft,
       publish,
       rollback: (w, v) => d.confirm('Roll back ' + w.n + ' to ' + v + '?', 'Restores a previously published version immediately. ' + ((pubOf(w) && pubOf(w)!.v + ' becomes superseded and stays available.') || ''), [], 'Roll back', () => activate(w, v, 'Rolled back to version')),
       compare,

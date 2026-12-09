@@ -703,7 +703,9 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
         <TbBtn l="Settings" t="Workflow settings: max duration, steps, failure handling" f={() => put({ ...x, sel: null, conn: null, showI: true })} />
         {editable && <TbBtn l={x.dirty ? 'Save draft' : 'Saved'} t={x.dirty ? 'Save the changes to draft ' + vsel : 'No unsaved changes'} f={() => hub.saveDesign(w, vsel, c, errs.length)} off={!x.dirty} pri />}
         {!isDraft && upd && (dv ? <TbBtn l={'Open draft ' + dv.v} f={() => hub.setVer(w, dv.v)} pri /> : <TbBtn l="Create draft" f={() => hub.a.createDraft(w, '', true)} pri />)}
+        {!isDraft && upd && dv && <TbBtn l={'Discard draft ' + dv.v} t={'Delete draft ' + dv.v + ' so a new draft can be created from ' + vsel} f={() => hub.a.discardDraft(w)} />}
         {isDraft && upd && <TbBtn l="Publish…" t={x.dirty ? 'Save the draft first' : errs.length ? 'Fix the issues first' : 'Publish this draft after a passing evaluation'} f={() => hub.a.publish(w)} off={x.dirty || errs.length > 0} />}
+        {isDraft && upd && <TbBtn l="Discard draft" t={'Delete draft ' + vsel + ' and go back to the published version'} f={() => hub.a.discardDraft(w)} />}
       </div>
       {/* status: version state · limits · issues (each opens the workflow settings) */}
       <div data-dsg-status="1" style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '7px 14px', fontSize: 12.5, color: 'var(--text-muted)', borderBottom: '1px solid var(--border-subtle)', background: 'var(--surface-sunken)' }}>

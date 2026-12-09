@@ -551,7 +551,7 @@ function CardGrid({ s, filtered }: { s: Section; filtered: Filtered }) {
             )}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="ellipsis text-[15.5px] font-semibold text-ink-strong">{it.title}</span>
+                <span className="line-clamp-2 break-words text-[15.5px] font-semibold leading-snug text-ink-strong" title={it.title}>{it.title}</span>
                 {it.tag && <span className="whitespace-nowrap rounded-full border border-line-subtle px-2 py-px text-[11px] font-medium text-ink-muted">{it.tag}</span>}
               </div>
               {it.sub && <div className="mt-1 line-clamp-2 text-[13px] leading-snug text-ink-muted">{it.sub}</div>}

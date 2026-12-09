@@ -3,7 +3,7 @@ import { agentFactoryInit } from '@/v35/data/agentFactory';
 import { initialBusinessData } from '@/v35/data/businessData';
 import * as React from 'react';
 import type { AgentItem, Fact, RunRow, StepItem, VersionItem } from './WfParts';
-import { agentsMapScreen, corrSec, evalSec, versionsSec, wfTabOf, workflowScreen, workflowsScreen, type WfCtx } from './build';
+import { agentsMapScreen, corrSec, evalSec, staleDraft, versionOf, versionsSec, wfTabOf, workflowScreen, workflowsScreen, type WfCtx } from './build';
 import { cfgOf, gateL, gateOf, hashC, simAgent, simEval, wfKey } from './logic';
 import { wfCheck } from './model';
 import { wfView, type WfTenant } from './types';
@@ -14,7 +14,7 @@ const view = (t: 'sceai' | 'econ' | 'sandbox' = 'sceai') => wfView(agentFactoryI
 function ctx(D: WfTenant, o: Partial<WfCtx> = {}, ui: Partial<WfUi> = {}): WfCtx {
   const go = { list: vi.fn(), wf: vi.fn(), map: vi.fn(), pipeline: vi.fn(), agent: vi.fn(), evalset: vi.fn(), evalsets: vi.fn(), run: vi.fn(), audit: vi.fn() };
   const a = {
-    create: vi.fn(), createDraft: vi.fn(), publish: vi.fn(), rollback: vi.fn(), compare: vi.fn(), compareF: vi.fn(), runEval: vi.fn(), runEvalF: vi.fn(), thresholdsF: vi.fn(),
+    create: vi.fn(), createDraft: vi.fn(), discardDraft: vi.fn(), publish: vi.fn(), rollback: vi.fn(), compare: vi.fn(), compareF: vi.fn(), runEval: vi.fn(), runEvalF: vi.fn(), thresholdsF: vi.fn(),
     datasetsF: vi.fn(), disable: vi.fn(), reenable: vi.fn(), caseForm: vi.fn(), openSetting: vi.fn(), replay: vi.fn(), showStep: vi.fn(),
   };
   return {
@@ -96,6 +96,25 @@ describe('workflow details', () => {
     // no tab: the designer
     expect(workflowScreen(c, 'ask_ai', undefined, noop, () => 'canvas').head.tab).toBe('designer');
     expect(panels(ro).facts.some((f) => f.label === 'Operational state')).toBe(false);
+  });
+
+  it('opens the published version, not a draft older than it (left behind when the setup script published past it)', () => {
+    const D = view();
+    const w = structuredClone(D.workflows[0]);
+    const pub = w.vers.find((v) => v.st === 'Published')!;
+    const n = +pub.v.slice(1);
+    w.vers = w.vers.filter((v) => v.st !== 'Draft');
+    w.vers.unshift({ v: 'v' + (n + 1), st: 'Draft', at: 'now', by: 'me', note: '', cfg: structuredClone(pub.cfg!) });
+    expect(staleDraft(w)).toBe(false);
+    expect(versionOf(ctx(D), w)).toBe('v' + (n + 1)); // a draft newer than the published version opens, as before
+    w.vers.unshift({ v: 'v' + (n + 2), st: 'Published', at: 'now', by: 'setup', note: '', cfg: structuredClone(pub.cfg!) });
+    pub.st = 'Superseded';
+    expect(staleDraft(w)).toBe(true);
+    expect(versionOf(ctx(D), w)).toBe(w.vers[0].v);
+    expect(staleDraft(D.workflows[0])).toBe(false);
+    const s = versionsSec(ctx(D), w).find((x) => x.title === 'Versions')!;
+    const dr = (s.custom as React.ReactElement<{ items: VersionItem[] }>).props.items.find((i) => i.pill[1] === 'Draft')!;
+    expect(labels(dr.acts)).toContain('Discard');
   });
 
   it('renders the designer as a custom section', () => {
