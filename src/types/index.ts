@@ -39,6 +39,10 @@ export interface Job {
   /** live tenants: whether model calls were linked to this job (platform API) */
   traceStatus?: 'pending' | 'linked' | 'ambiguous' | 'none';
   traceCalls?: number;
+  /** live tenants: a workflow run an application started that was answered on the platform without any
+   * KAP job (a greeting, a template answer): listed with the jobs so every question is in Monitoring */
+  runId?: string;
+  workflowId?: string;
 }
 
 export interface ConsoleUser {

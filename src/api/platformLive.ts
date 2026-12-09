@@ -8,6 +8,7 @@
  */
 import type { Job, JobStatus } from '@/types';
 import { axisFor, fmtJobDur, type Trace, type TraceLog, type TraceSpan, type LocalRef, type SpanSource } from '@/mocks/traces';
+import type { WfRunRec } from './platformWf';
 
 // ------------------------------------------------------------------ wire types
 export interface PlatformJob {
@@ -214,6 +215,41 @@ export function toJob(j: PlatformJob, now = Date.now()): Job {
     modelRequests: j.trace_calls,
     traceStatus: j.trace_status,
     traceCalls: j.trace_calls,
+  };
+}
+
+const RUN_STATUS: Record<string, Job['status']> = { queued: 'queued', running: 'running', waiting: 'running', succeeded: 'succeeded', failed: 'failed', cancelled: 'cancelled' };
+
+/**
+ * A workflow run an application started that no KAP job answered (a greeting by the about agent on the
+ * platform, a template answer), as a row of the Monitoring feed: a question is a question whether or not
+ * KAP ran for it (9 Dec 2026: greetings asked in Ask AI never appeared in Monitoring).
+ */
+export function runToJob(r: WfRunRec, now = Date.now()): Job {
+  const start = r.started_at ?? r.created_at;
+  const end = r.finished_at ? Date.parse(r.finished_at) : now;
+  const secs = Math.max(0, (end - Date.parse(start)) / 1000);
+  const source = typeof r.meta?.source === 'string' ? r.meta.source : null;
+  return {
+    id: r.id,
+    uuid: r.id,
+    status: RUN_STATUS[r.status] ?? 'running',
+    agent: `${r.workflow_id} · platform`,
+    user: r.created_by ?? source ?? 'application',
+    question: r.question ?? r.input,
+    reason: r.error ?? undefined,
+    duration: fmtJobDur(secs),
+    durationS: secs,
+    retries: 0,
+    rel: relTime(r.created_at, now),
+    abs: fmtAbs(r.created_at),
+    createdAt: r.created_at,
+    toolCalls: 0,
+    modelRequests: 0,
+    traceStatus: 'none',
+    traceCalls: 0,
+    runId: r.id,
+    workflowId: r.workflow_id,
   };
 }
 

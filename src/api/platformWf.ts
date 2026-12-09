@@ -60,6 +60,8 @@ export interface WfRunRec {
   /** app: started by an application for one of its users (e.g. Ask AI) */
   trigger: 'test' | 'api' | 'eval' | 'schedule' | 'app';
   input: string;
+  /** the question as rewritten for a follow-up (the Question rewrite step), else null */
+  question?: string | null;
   /** the caller's references, e.g. {source: 'askai', session_id, message_id} */
   meta?: Record<string, string | number | boolean | null>;
   /** single run: the conversation so far the caller sent with the request */
@@ -109,7 +111,7 @@ export const listWorkflows = (tid: string) => pgCall<PgPage<WfDocRecord>>(tid, '
 export const putWorkflow = (tid: string, id: string, doc: unknown) => pgCall<WfDocRecord>(tid, 'PUT', `workflows/${encodeURIComponent(id)}`, { doc });
 export const deleteWorkflow = (tid: string, id: string) => pgCall<void>(tid, 'DELETE', `workflows/${encodeURIComponent(id)}`);
 /** job_id: the run one of whose steps is that KAP job */
-export const listWfRuns = (tid: string, q: { workflow_id?: string; job_id?: string; limit?: number; offset?: number } = {}) => pgCall<PgPage<WfRunRec>>(tid, 'GET', 'workflow-runs', undefined, { limit: 200, ...q });
+export const listWfRuns = (tid: string, q: { workflow_id?: string; job_id?: string; trigger?: string; limit?: number; offset?: number } = {}) => pgCall<PgPage<WfRunRec>>(tid, 'GET', 'workflow-runs', undefined, { limit: 200, ...q });
 export const getWfRun = (tid: string, id: string) => pgCall<WfRunRec>(tid, 'GET', `workflow-runs/${id}`);
 /** 422 `workflow_invalid` (data.problems) when the graph cannot run; 409 when the workflow is disabled. */
 export const startWfRun = (tid: string, body: WfRunStart) => pgCall<WfRunRec>(tid, 'POST', 'workflow-runs', body);

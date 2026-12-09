@@ -36,7 +36,12 @@ export default function MonitoringPage() {
   const ctx = {
     head,
     live,
-    openRun: (id: string, t?: string) => nav(`${base}/monitoring/runs/${id}${t ? `/${t}` : ''}`),
+    openRun: (id: string, t?: string) => {
+      const j = jobs?.find((x) => x.id === id);
+      // a question answered on the platform without a KAP job: its page is the workflow run
+      if (j?.runId && j.workflowId) nav(`${base}/workflows/${j.workflowId}/runs/${j.runId}`);
+      else nav(`${base}/monitoring/runs/${id}${t ? `/${t}` : ''}`);
+    },
     openAgent: (a: string) => nav(`${base}/agents/${a}`),
   };
 

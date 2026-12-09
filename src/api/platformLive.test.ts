@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { grounding, isEmptyOutput, summarize, toJob, toTrace, type PlatformTrace } from './platformLive';
+import { grounding, isEmptyOutput, runToJob, summarize, toJob, toTrace, type PlatformTrace } from './platformLive';
+import type { WfRunRec } from './platformWf';
 
 // Shape and numbers of the real trace returned by the platform API on the test
 // stand (job 290e360f…, 24 Nov 2026), with tool outputs as KAP returned them.
@@ -62,6 +63,34 @@ describe('toJob', () => {
     const j = toJob({ ...sample.job, created_by_name: null, status: 'waiting', finished_at: null }, NOW);
     expect(j.user).toBe('user 9a1b2c3d');
     expect(j.status).toBe('queued');
+  });
+});
+
+describe('runToJob', () => {
+  // 9 Dec 2026: "hi" asked in Ask AI is answered by the about agent on the platform, no KAP job, and was
+  // missing from Monitoring; it is listed as a row that opens the workflow run
+  const run: WfRunRec = {
+    id: '2c04c423-0d75-4364-805d-9a6e6219ce13', workflow_id: 'askai_workflow', workflow_name: 'Ask AI', version: 'v18', trigger: 'app',
+    input: 'hi', question: null, meta: { source: 'askai', session_id: 's1', message_id: 'm1' }, status: 'succeeded', answer: 'Hello! I am ASK AI…',
+    error: null, fallback_used: false, agent_jobs: 0, created_by: null, created_at: T0, started_at: at(100), finished_at: at(2100),
+  };
+  it('lists a platform-answered run as a question', () => {
+    const j = runToJob(run, NOW);
+    expect(j.id).toBe(run.id);
+    expect(j.runId).toBe(run.id);
+    expect(j.workflowId).toBe('askai_workflow');
+    expect(j.question).toBe('hi');
+    expect(j.agent).toBe('askai_workflow · platform');
+    expect(j.user).toBe('askai');
+    expect(j.status).toBe('succeeded');
+    expect(j.duration).toBe('2.0 s');
+    expect(j.traceStatus).toBe('none');
+  });
+  it('prefers the rewritten question and maps waiting to running', () => {
+    const j = runToJob({ ...run, question: 'What is the latest inflation rate?', status: 'waiting', finished_at: null, created_by: 'u1' }, NOW);
+    expect(j.question).toBe('What is the latest inflation rate?');
+    expect(j.status).toBe('running');
+    expect(j.user).toBe('u1');
   });
 });
 
