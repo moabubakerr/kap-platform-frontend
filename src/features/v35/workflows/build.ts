@@ -145,6 +145,7 @@ export function workflowsScreen(c: WfCtx, F: ListFilters, setF: (f: ListFilters)
     filters,
     sections: [{
       empty: 'No workflows yet. A workflow combines agents: route a question, check the answer, fall back when needed.',
+      cardMin: 420, // two per row: the names are long ("ASK AI Orchestration Agent · combined")
       cards: vis.map((w): CardItem => {
         const pv = pubOf(w) || w.vers[0];
         const cfg = cfgOf(w);

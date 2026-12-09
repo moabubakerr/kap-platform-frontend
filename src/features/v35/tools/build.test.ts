@@ -80,7 +80,8 @@ describe('tool inventory', () => {
     expect(open).toHaveBeenCalledWith('askai_workflow');
     card.onClick!();
     expect(details).toHaveBeenCalledWith(series);
-    expect(platformStepDetails(series).map((r) => r.a)).toEqual(['Reads', 'Produces', 'Setting · Collection', 'Used by', 'Used by', 'Code']);
+    expect(platformStepDetails(series).map((r) => r.a)).toEqual(['Reads', 'Produces', 'Setting · Collection', 'Used by', 'Used by']);
+    expect(s.cardMin).toBe(420);
     expect(platformStepsSec(undefined, true, details, open).loading).toBe(true);
   });
 

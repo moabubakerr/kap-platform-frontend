@@ -144,6 +144,8 @@ export interface Section {
   custom?: React.ReactNode;
   /** a grid of cards instead of a table */
   cards?: CardItem[];
+  /** the least width of a card in px (default 320); larger means fewer cards per row, e.g. 420 for two */
+  cardMin?: number;
   // ---- table / form
   cols?: string[];
   rows?: Row[];

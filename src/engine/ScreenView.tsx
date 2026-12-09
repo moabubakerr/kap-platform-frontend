@@ -527,7 +527,7 @@ function CardGrid({ s, filtered }: { s: Section; filtered: Filtered }) {
     );
   }
   return (
-    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,320px),1fr))' }}>
+    <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fill,minmax(min(100%,${s.cardMin ?? 320}px),1fr))` }}>
       {items.map((it) => {
         const accent = it.accent ?? 'var(--brand)';
         return (
@@ -550,8 +550,8 @@ function CardGrid({ s, filtered }: { s: Section; filtered: Filtered }) {
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="line-clamp-2 break-words text-[15.5px] font-semibold leading-snug text-ink-strong" title={it.title}>{it.title}</span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="min-w-0 break-words text-[15.5px] font-semibold leading-snug text-ink-strong">{it.title}</span>
                 {it.tag && <span className="whitespace-nowrap rounded-full border border-line-subtle px-2 py-px text-[11px] font-medium text-ink-muted">{it.tag}</span>}
               </div>
               {it.sub && <div className="mt-1 line-clamp-2 text-[13px] leading-snug text-ink-muted">{it.sub}</div>}

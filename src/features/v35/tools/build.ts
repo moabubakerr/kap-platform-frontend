@@ -234,6 +234,7 @@ export function platformStepsSec(items: PlatformTool[] | undefined, loading: boo
     tip: 'Workflow steps the platform runs itself: deterministic code, or one model call for the question rewrite. No KAP job, so they never appear in Monitoring; their input, output and note are on each run.',
     empty: loading ? 'Loading the platform steps…' : 'The platform API did not list its steps.',
     loading,
+    cardMin: 420,
     cards: (items ?? []).map((t): CardItem => ({
       key: 'ps:' + t.id,
       title: t.label,
@@ -259,7 +260,6 @@ export function platformStepDetails(t: PlatformTool): { a: string; b: string; c:
     ...t.produces.map((p) => ({ a: 'Produces', b: p, c: '' })),
     ...t.settings.map((s) => ({ a: 'Setting · ' + s.label, b: s.default, c: s.hint })),
     ...t.used_by.map((u) => ({ a: 'Used by', b: `${u.name} ${u.version}`, c: 'step "' + u.label + '"' })),
-    { a: 'Code', b: t.module, c: '' },
   ];
 }
 
