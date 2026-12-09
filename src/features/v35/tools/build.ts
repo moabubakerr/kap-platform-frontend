@@ -6,9 +6,10 @@
  * `tlt.assign`) and `reports()` (~135–179). Pure: data, filters, permissions
  * and callbacks in; model out.
  */
-import { AlertTriangle, Bot, CheckCircle2, Globe, Plug, Server, Wrench } from 'lucide-react';
+import { AlertTriangle, Bot, CheckCircle2, Cog, Globe, Plug, Server, Sparkles, Wrench } from 'lucide-react';
 import { act, cell, kv } from '@/engine/build';
-import type { Action, DsStatus, Filters, PageHead, Row, ScreenModel, Section } from '@/engine/types';
+import type { Action, CardItem, DsStatus, Filters, PageHead, Row, ScreenModel, Section } from '@/engine/types';
+import type { PlatformTool } from '@/api/platformWf';
 import type { FormField, FormValues } from '@/engine/dialogs';
 import type { ResType } from '@/v35/iam';
 import {
@@ -221,6 +222,45 @@ export interface ToolsNav {
 export interface ToolsCtx extends AfBase {
   go: ToolsNav;
   a: ToolsActs;
+}
+
+/** The steps the platform runs itself (Conversation Memory, Data Retrieval and Calculation, …), as cards under
+ * the tool inventory: what each does, its settings, and the workflows that use it. `details` opens the long
+ * description; `openWorkflow` the designer. */
+export function platformStepsSec(items: PlatformTool[] | undefined, loading: boolean, details: (t: PlatformTool) => void, openWorkflow: (id: string) => void): Section {
+  return {
+    title: 'Steps run by the platform',
+    badge: items ? String(items.length) : undefined,
+    tip: 'Workflow steps the platform runs itself: deterministic code, or one model call for the question rewrite. No KAP job, so they never appear in Monitoring; their input, output and note are on each run.',
+    empty: loading ? 'Loading the platform steps…' : 'The platform API did not list its steps.',
+    loading,
+    cards: (items ?? []).map((t): CardItem => ({
+      key: 'ps:' + t.id,
+      title: t.label,
+      sub: t.what,
+      tag: t.kind === 'AI' ? 'AI · one model call' : 'Rule · code',
+      icon: t.kind === 'AI' ? Sparkles : Cog,
+      accent: t.kind === 'AI' ? 'var(--brand)' : 'var(--info)',
+      chips: t.used_by.map((u) => u.label).filter((l, i, a) => a.indexOf(l) === i),
+      facts: [
+        { k: 'Settings', v: t.settings.length ? t.settings.map((s) => s.label).join(', ') : 'None' },
+        { k: 'Used by', v: t.used_by.length ? t.used_by.map((u) => `${u.name} ${u.version}`).filter((l, i, a) => a.indexOf(l) === i).join(', ') : 'No workflow' },
+      ],
+      acts: [act('What it does', () => details(t)), ...t.used_by.map((u) => u.workflow).filter((w, i, a) => a.indexOf(w) === i).map((w) => act('Open ' + (t.used_by.find((u) => u.workflow === w)?.name ?? w), () => openWorkflow(w), 'ghost'))],
+      onClick: () => details(t),
+    })),
+  };
+}
+
+/** The rows of the "What it does" dialog of a platform step. */
+export function platformStepDetails(t: PlatformTool): { a: string; b: string; c: string }[] {
+  return [
+    ...t.reads.map((r) => ({ a: 'Reads', b: r, c: '' })),
+    ...t.produces.map((p) => ({ a: 'Produces', b: p, c: '' })),
+    ...t.settings.map((s) => ({ a: 'Setting · ' + s.label, b: s.default, c: s.hint })),
+    ...t.used_by.map((u) => ({ a: 'Used by', b: `${u.name} ${u.version}`, c: 'step "' + u.label + '"' })),
+    { a: 'Code', b: t.module, c: '' },
+  ];
 }
 
 export const canUpd = (c: AfBase, a: string) => c.can('agent:update', 'agent', a);

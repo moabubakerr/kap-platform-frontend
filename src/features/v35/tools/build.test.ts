@@ -3,7 +3,7 @@ import { agentFactoryInit, draftOf, type AfTenantKey } from '@/v35/data/agentFac
 import { reportsInit } from '@/v35/data/toolsConfidence';
 import {
   assignInDraft, discover, eventsOf, grantAvail, grantCandidates, mcpRows, mcpScreen, nextOf, noModel, pubTools, reportsScreen, schedFields, schedRecord, schedulesScreen, schedValues,
-  simCheck, toolImpact, toolInv, toolsScreen, trigOf, validateReport, validateSched, validateServer,
+  platformStepDetails, platformStepsSec, simCheck, toolImpact, toolInv, toolsScreen, trigOf, validateReport, validateSched, validateServer,
   type AfBase, type McpCtx, type SchedCtx, type ToolsCtx,
 } from './build';
 
@@ -59,6 +59,29 @@ describe('tool inventory', () => {
     const f = toolsScreen(c, { src: 'Tenant MCP', av: 'Not assigned' }, noop);
     expect(f.sections[0].rows!.map((r) => r.key)).toEqual(expect.arrayContaining(['tl:oxford_economics:CountryRisk', 'tl:sceai_dwh_mcp:describe_table']));
     expect(f.filters!.chips).toHaveLength(2);
+  });
+
+  it('lists the steps the platform runs itself, with what they do and where they are used', () => {
+    const series = {
+      id: 'indicator_series', label: 'Indicator series', kind: 'rule' as const, module: 'workflows/series.py',
+      what: 'Reads every value of an indicator over the asked range.', how: 'One call to KAP.', reads: ['The facts'], produces: ['The facts with the values'],
+      settings: [{ k: 'collection', label: 'Collection', hint: 'The KAP collection', default: 'askai_indicators' }],
+      used_by: [{ workflow: 'askai_workflow', name: 'ASK AI Orchestration Agent', version: 'v21', step: 's1', label: 'Data Retrieval and Calculation' },
+                { workflow: 'askai_combined', name: 'ASK AI Orchestration Agent · combined', version: 'v23', step: 's1', label: 'Data Retrieval and Calculation' }],
+    };
+    const details = vi.fn(), open = vi.fn();
+    const s = platformStepsSec([series], false, details, open);
+    expect(s.title).toBe('Steps run by the platform');
+    const card = s.cards![0];
+    expect([card.title, card.tag, card.chips]).toEqual(['Indicator series', 'Rule · code', ['Data Retrieval and Calculation']]);
+    expect(card.facts).toEqual([{ k: 'Settings', v: 'Collection' }, { k: 'Used by', v: 'ASK AI Orchestration Agent v21, ASK AI Orchestration Agent · combined v23' }]);
+    expect(labels(card.acts)).toEqual(['What it does', 'Open ASK AI Orchestration Agent', 'Open ASK AI Orchestration Agent · combined']);
+    card.acts![1].f();
+    expect(open).toHaveBeenCalledWith('askai_workflow');
+    card.onClick!();
+    expect(details).toHaveBeenCalledWith(series);
+    expect(platformStepDetails(series).map((r) => r.a)).toEqual(['Reads', 'Produces', 'Setting · Collection', 'Used by', 'Used by', 'Code']);
+    expect(platformStepsSec(undefined, true, details, open).loading).toBe(true);
   });
 
   it('shows emergency disablement and lists its impact', () => {

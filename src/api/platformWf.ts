@@ -108,6 +108,22 @@ export interface WfRunStart {
 }
 
 export const listWorkflows = (tid: string) => pgCall<PgPage<WfDocRecord>>(tid, 'GET', 'workflows');
+
+/** A step the platform runs itself (a designer tool step): what it does, its settings, where it is used. */
+export interface PlatformTool {
+  id: string;
+  label: string;
+  /** 'rule': deterministic code; 'AI': one model call */
+  kind: 'rule' | 'AI';
+  module: string;
+  what: string;
+  how: string;
+  reads: string[];
+  produces: string[];
+  settings: { k: string; label: string; hint: string; default: string }[];
+  used_by: { workflow: string; name: string; version: string; step: string; label: string }[];
+}
+export const listPlatformTools = (tid: string) => pgCall<PgPage<PlatformTool>>(tid, 'GET', 'platform-tools');
 export const putWorkflow = (tid: string, id: string, doc: unknown) => pgCall<WfDocRecord>(tid, 'PUT', `workflows/${encodeURIComponent(id)}`, { doc });
 export const deleteWorkflow = (tid: string, id: string) => pgCall<void>(tid, 'DELETE', `workflows/${encodeURIComponent(id)}`);
 /** job_id: the run one of whose steps is that KAP job */
