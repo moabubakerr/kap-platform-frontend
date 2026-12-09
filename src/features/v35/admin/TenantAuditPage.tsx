@@ -15,7 +15,7 @@ export default function TenantAuditPage() {
   const { live, K } = useKapAudit(c.T, F);
   return (
     <>
-      <LiveStrip live={live} what="audit events" note="Events marked KAP are read from KAP's audit log; events marked Console session were recorded by this browser session (e.g. session-only settings) and are not in KAP." />
+      <LiveStrip live={live} what="audit events" />
       <ScreenView model={auditScreen(c, true, F, setF, K)} />
     </>
   );

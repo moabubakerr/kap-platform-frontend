@@ -922,8 +922,6 @@ export interface KapConfigView {
   rollback: (v: KapConfigVersion) => void;
 }
 
-export const SESSION_ONLY_NOTE = 'Session only for this live tenant: KAP has no API for these settings. Changes here are kept in this browser session and are not written to KAP. Configuration History shows the real KAP configuration versions.';
-
 /** Configuration History of the live tenant: KAP configuration versions with preview and roll back. */
 function kapHistory(canT: boolean, K: KapConfigView): Section[] {
   const byId = new Map(K.versions.map((v) => [v.id, v]));

@@ -495,7 +495,7 @@ export function liveRolesScreen(c: LiveCtx, tab0?: string): ScreenModel {
     badge: 'Session only',
     rows: sessionRows,
     empty: 'None.',
-    callout: 'Session only: these roles exist in this console’s access simulation and are not created in KAP (KAP has no API to create roles), so they cannot be assigned in KAP.',
+    callout: undefined,
   };
   return { head: { ...base.head, add: base.head.add && { ...base.head.add, l: 'Create session role' } }, sections: [kapRoles, custom] };
 }

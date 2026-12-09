@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { ScreenView } from '@/engine/ScreenView';
-import { SESSION_ONLY_NOTE, tenantConfigScreen } from './build';
+import { tenantConfigScreen } from './build';
 import { useAdmin } from './useAdmin';
 import { LiveStrip, useKapConfig } from './useKapAdmin';
 
@@ -17,7 +17,7 @@ export default function TenantConfigPage() {
   const hist = tab === 'history';
   return (
     <>
-      {hist ? <LiveStrip live={live} what="configuration versions" /> : <LiveStrip live={live} note={SESSION_ONLY_NOTE} />}
+      {hist ? <LiveStrip live={live} what="configuration versions" /> : <LiveStrip live={live} />}
       <ScreenView model={tenantConfigScreen(c, tab, (t) => nav(`${c.base}/configuration${t === 'general' ? '' : `/${t}`}`), K)} />
     </>
   );
