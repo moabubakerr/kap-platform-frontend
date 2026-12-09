@@ -14,6 +14,6 @@ export function useTrace(jobId?: string) {
       return t ? toTrace(t) : null;
     },
     // a running job's trace grows; refresh until it is final
-    live ? { staleTime: 0, refetchInterval: (q) => (q.state.data && ['running', 'queued'].includes(q.state.data.status) ? 3000 : false) } : undefined,
+    live ? { staleTime: 0, refetchOnWindowFocus: true, refetchInterval: (q) => (q.state.data && ['running', 'queued'].includes(q.state.data.status) ? 3000 : false) } : undefined,
   );
 }
