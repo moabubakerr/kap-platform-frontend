@@ -127,10 +127,12 @@ export function AgentOverview(p: OverviewProps) {
                     <span className="text-[12px] text-ink-muted">extracted from {p.entities.types.flatMap((e) => e.collections).filter((c, i, a) => a.indexOf(c) === i).join(', ')}</span>
                   </div>
                 )}
-                <div className="text-[12px] text-ink-muted">
-                  {p.entities.tools.length ? `Entity tools: ${p.entities.tools.join(', ')}` : p.entities.types.length ? 'No entity tools: the agent sees entities through search only. Add entity_get or related_entities under Tools to look them up.' : ''}
-                  {p.entities.tools.length > 0 && !p.entities.types.length && ' · none of its collections extracts entities'}
-                </div>
+                {p.entities.tools.length > 0 && (
+                  <div className="text-[12px] text-ink-muted">
+                    Entity tools: {p.entities.tools.join(', ')}
+                    {!p.entities.types.length && ' · none of its collections extracts entities'}
+                  </div>
+                )}
               </div>
             ) : (
               <span className="text-ink-muted">None · no collection of this agent extracts entities</span>

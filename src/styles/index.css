@@ -37,6 +37,26 @@
     margin: 0;
     color: var(--text-strong);
   }
+  /* Scrollbars: thin and quiet, no arrow buttons (the page's own scrollbar showed as a
+     chunky bar with arrows beside the page header on Windows, 10 Dec 2026). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-default) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--border-default);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-button {
+    display: none;
+  }
 }
 
 @layer components {
