@@ -74,10 +74,10 @@ describe('tool inventory', () => {
     const m = toolsScreen(toolsCtx(base()), {}, noop, undefined, ps);
     expect(m.sections).toHaveLength(1);
     expect(m.filters!.count).toBe('29 of 29 tools');
-    expect(m.filters!.main[0].options).toContain('Platform');
+    expect(m.filters!.main[0].options).toEqual(['All sources', 'Native', 'Shared MCP', 'Tenant MCP']);
     const row = m.sections[0].rows!.find((r) => r.key === 'tl:platform:indicator_series')!;
-    expect(row.cells.map((x) => x.v)).toEqual(['Indicator series', 'Platform', 'Platform step', 'Read-only', '', '2 workflows']);
-    expect(row.cells[1].sub).toBe('Rule · code');
+    expect(row.cells.map((x) => x.v)).toEqual(['Indicator series', 'Native', 'Platform step', 'Read-only', '', '2 workflows']);
+    expect(row.kv!.map((x) => x.k)).not.toContain('Code');
     expect(row.kv!.find((x) => x.k === 'Settings')!.v).toBe('Collection (default askai_indicators)');
     expect(row.lists![0].items.map((x) => x.a)).toEqual(['ASK AI Orchestration Agent', 'ASK AI Orchestration Agent · combined']);
     row.lists![0].items[0].x!();
@@ -86,8 +86,9 @@ describe('tool inventory', () => {
     row.acts![0].f();
     expect(details).toHaveBeenCalledWith(series);
     expect(platformStepDetails(series).map((r) => r.a)).toEqual(['Reads', 'Produces', 'Setting · Collection', 'Used by', 'Used by']);
-    // the source filter keeps only the platform steps; an agent assignment filter never matches them
-    expect(toolsScreen(toolsCtx(base()), { src: 'Platform' }, noop, undefined, ps).sections[0].rows!.map((r) => r.key)).toEqual(['tl:platform:indicator_series']);
+    // native: the built-in tools and the platform's steps; an agent assignment filter never matches the steps
+    expect(toolsScreen(toolsCtx(base()), { src: 'Native' }, noop, undefined, ps).sections[0].rows!.map((r) => r.key)).toContain('tl:platform:indicator_series');
+    expect(toolsScreen(toolsCtx(base()), { src: 'Tenant MCP' }, noop, undefined, ps).sections[0].rows!.map((r) => r.key)).not.toContain('tl:platform:indicator_series');
     expect(toolsScreen(toolsCtx(base()), { av: 'Assigned to agents' }, noop, undefined, ps).sections[0].rows!.some((r) => r.key.startsWith('tl:platform:'))).toBe(false);
     expect(toolsScreen(toolsCtx(base()), {}, noop, undefined, { ...ps, items: undefined, loading: true }).sections[0].note).toMatch(/^Loading/);
   });

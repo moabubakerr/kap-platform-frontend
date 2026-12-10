@@ -23,7 +23,7 @@ export default function ToolsPage() {
     const head = modHead('AI Agent Tools', TOOLS_TABS, 'tools', (v) => c.nav(v === 'mcpconn' ? `${c.base}/tools/mcp` : `${c.base}/tools`));
     return <ScreenView model={emptyTenant(head, 'tools', c.tn, c.key === 'default')} />;
   }
-  const details = (t: PlatformTool) => d.info(t.label + ' · ' + (t.kind === 'AI' ? 'one model call' : 'deterministic code'), t.what + '\n\n' + t.how, platformStepDetails(t));
+  const details = (t: PlatformTool) => d.info(t.label, t.what + '\n\n' + t.how, platformStepDetails(t));
   const ps = tid ? { items: steps.data?.items, loading: steps.isLoading, details, openWorkflow: (id: string) => c.go.workflow(id) } : undefined;
   const model = toolsScreen(c, f, setF, sp.get('open') ?? undefined, ps);
   return (

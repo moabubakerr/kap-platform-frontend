@@ -233,9 +233,9 @@ export interface PlatformSteps {
   openWorkflow: (id: string) => void;
 }
 
-export const PLATFORM_SRC = 'Platform';
+/** the platform's own steps are listed as native tools (user decision, 10 Dec 2026: no "Platform" source, no code module) */
+export const PLATFORM_SRC = 'Native';
 export const PLATFORM_CAP = 'Platform step';
-export const platformKind = (t: PlatformTool) => (t.kind === 'AI' ? 'AI · one model call' : 'Rule · code');
 
 /** One tool-table row per platform step: the same columns as the tools, the step's documentation when opened. */
 export function platformToolRow(t: PlatformTool, ps: PlatformSteps): Row {
@@ -245,17 +245,17 @@ export function platformToolRow(t: PlatformTool, ps: PlatformSteps): Row {
     keepKv: true,
     cells: [
       cell(t.label, { m: true, sub: t.what }),
-      cell(PLATFORM_SRC, { sub: platformKind(t) }),
+      cell(PLATFORM_SRC),
       cell(PLATFORM_CAP),
       cell('Read-only'),
       cell('', { p: ['approved', 'Available'] }),
       cell(wfs.length ? plural(wfs.length, 'workflow') : 'Not used', { sub: 'Added as a step in the workflow designer' }),
     ],
     kv: kv([
-      ['Purpose', t.what], ['How it works', t.how], ['Source', `${PLATFORM_SRC} · ${platformKind(t)}`], ['Managed by', 'Platform-managed'],
+      ['Purpose', t.what], ['How it works', t.how], ['Source', PLATFORM_SRC], ['Managed by', 'Platform-managed'],
       ['Reads', t.reads.join(' · ')], ['Produces', t.produces.join(' · ')],
       ['Settings', t.settings.length ? t.settings.map((s) => `${s.label} (default ${s.default})`).join(' · ') : 'None'],
-      ['Permitted operations', 'Read only · no changes in any system'], ['Code', t.module, true],
+      ['Permitted operations', 'Read only · no changes in any system'],
     ]),
     lists: [
       {
@@ -285,7 +285,7 @@ export const canOps = (c: AfBase, a: string) => c.can('agent:oversee', 'agent', 
 export function toolsScreen(c: ToolsCtx, F: ListFilters, setF: (f: ListFilters) => void, openKey?: string, ps?: PlatformSteps): ScreenModel {
   const L = toolInv(c);
   const P = ps?.items ?? [];
-  const SRC = ['All sources', 'Native', 'Shared MCP', 'Tenant MCP', ...(ps ? [PLATFORM_SRC] : [])];
+  const SRC = ['All sources', 'Native', 'Shared MCP', 'Tenant MCP'];
   const ST = ['Any status', ...uniq(L.map((t) => t.stF).concat(P.length ? ['Available'] : []))];
   const CAP = ['Any capability', ...uniq(L.map((t) => t.cap).concat(P.length ? [PLATFORM_CAP] : []))];
   const AV = ['Any assignment', 'Assigned to agents', 'Not assigned', 'Ready to assign'];
@@ -310,7 +310,7 @@ export function toolsScreen(c: ToolsCtx, F: ListFilters, setF: (f: ListFilters) 
     head: {
       ...modHead('AI Agent Tools', TOOLS_TABS, 'tools', c.go.tab, Plug),
       stats: [
-        { k: 'Tools', v: String(L.length + P.length), c: 'var(--brand)', icon: Wrench, sub: `${L.filter((t) => t.src === 'Native').length} built in · ${L.filter((t) => t.src !== 'Native').length} from MCP${ps ? ` · ${P.length} platform steps` : ''}` },
+        { k: 'Tools', v: String(L.length + P.length), c: 'var(--brand)', icon: Wrench, sub: `${L.filter((t) => t.src === 'Native').length + P.length} built in · ${L.filter((t) => t.src !== 'Native').length} from MCP` },
         { k: 'Available', v: String(L.filter((t) => t.stF === 'Available').length + P.length), c: 'var(--success)', icon: CheckCircle2 },
         { k: 'Assigned to agents', v: String(L.filter((t) => t.pub.length + t.dIn.length > 0).length), c: 'var(--info)', icon: Bot },
         { k: 'Need attention', v: String(L.filter((t) => t.stF !== 'Available' && t.stF !== 'Not enabled').length), c: 'var(--warning)', icon: AlertTriangle },
