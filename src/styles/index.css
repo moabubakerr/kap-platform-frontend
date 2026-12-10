@@ -57,6 +57,13 @@
   *::-webkit-scrollbar-button {
     display: none;
   }
+  /* The page itself scrolls without a visible bar (user request, 10 Dec 2026). */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer components {

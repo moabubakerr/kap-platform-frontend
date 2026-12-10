@@ -26,7 +26,6 @@ export interface WfNav {
   list: () => void;
   wf: (id: string, tab?: string) => void;
   map: () => void;
-  pipeline: () => void;
   agent: (id: string) => void;
   evalset: (id: string) => void;
   evalsets: () => void;
@@ -545,7 +544,7 @@ export function agentsMapScreen(c: WfCtx, sel: string | null, setSel: (s: string
   return {
     head: {
       title: 'Tenant Agents Map',
-      acts: [act('Agent workflows', c.go.list), ...(c.t === 'sceai' ? [act('Ask AI pipeline map', c.go.pipeline)] : [])],
+      acts: [act('Agent workflows', c.go.list)],
     },
     sections: [{
       sacts: sa ? [act('Open ' + sa.id, () => c.go.agent(sa.id))] : sw ? [act('Open ' + sw.n, () => c.go.wf(sw.id, 'designer'))] : [],

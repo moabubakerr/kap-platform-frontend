@@ -98,7 +98,7 @@ function Shell({ scope }: { scope: Scope }) {
             <TopBar scope={scope.kind} project={project} collapsed={collapsed} onToggleSidebar={toggle} onOpenPalette={() => setPalette(true)} />
             <div className="flex min-h-0 flex-1">
               <Sidebar groups={groups} base={base} identity={identity} collapsed={collapsed} />
-              <main ref={mainRef} className="min-w-0 flex-1 overflow-auto">
+              <main ref={mainRef} className="no-scrollbar min-w-0 flex-1 overflow-auto">
                 <Breadcrumbs scope={scope} base={base} />
                 <Guard scope={scope} base={base}>
                   <Outlet />

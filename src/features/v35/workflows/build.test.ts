@@ -12,7 +12,7 @@ import type { WfUi } from './state';
 const noop = () => {};
 const view = (t: 'sceai' | 'econ' | 'sandbox' = 'sceai') => wfView(agentFactoryInit(), initialBusinessData().agColl, t);
 function ctx(D: WfTenant, o: Partial<WfCtx> = {}, ui: Partial<WfUi> = {}): WfCtx {
-  const go = { list: vi.fn(), wf: vi.fn(), map: vi.fn(), pipeline: vi.fn(), agent: vi.fn(), evalset: vi.fn(), evalsets: vi.fn(), run: vi.fn(), audit: vi.fn() };
+  const go = { list: vi.fn(), wf: vi.fn(), map: vi.fn(), agent: vi.fn(), evalset: vi.fn(), evalsets: vi.fn(), run: vi.fn(), audit: vi.fn() };
   const a = {
     create: vi.fn(), createDraft: vi.fn(), discardDraft: vi.fn(), publish: vi.fn(), rollback: vi.fn(), compare: vi.fn(), compareF: vi.fn(), runEval: vi.fn(), runEvalF: vi.fn(), thresholdsF: vi.fn(),
     datasetsF: vi.fn(), disable: vi.fn(), reenable: vi.fn(), caseForm: vi.fn(), openSetting: vi.fn(), replay: vi.fn(), showStep: vi.fn(),
@@ -200,11 +200,11 @@ describe('agent simulation', () => {
 });
 
 describe('tenant agents map', () => {
-  it('connects agents to workflows and tools, and links the Ask AI pipeline map', () => {
+  it('connects agents to workflows and tools (the Ask AI pipeline map link was removed on 10 Dec 2026)', () => {
     const c = ctx(view());
     const m = agentsMapScreen(c, 'a:Composer Agent', noop);
     expect(m.head.title).toBe('Tenant Agents Map');
-    expect(labels(m.head.acts)).toEqual(['Agent workflows', 'Ask AI pipeline map']);
+    expect(labels(m.head.acts)).toEqual(['Agent workflows']);
     const g = m.sections[0].dgm!;
     expect(g.nodes.filter((n) => n.id.startsWith('w:')).map((n) => n.l1)).toEqual(['Ask AI', 'Weekly briefing']);
     expect(g.edges.filter((e) => e.a === 'a:Composer Agent' && e.b.startsWith('w:')).every((e) => e.tone === 'brand')).toBe(true);

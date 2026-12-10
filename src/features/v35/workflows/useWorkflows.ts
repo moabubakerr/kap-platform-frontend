@@ -89,7 +89,6 @@ export function useWorkflows(): WfHub {
       list: () => nav(`${base}/workflows`),
       wf: (id, tab) => nav(`${base}/workflows/${encodeURIComponent(id)}${tab && tab !== 'designer' ? `/${tab}` : ''}`),
       map: () => nav(`${base}/workflows/map`),
-      pipeline: () => nav(`${base}/workflows/ask-ai-pipeline`),
       agent: (id) => nav(`${base}/agents/${encodeURIComponent(id)}`),
       evalset: (id) => nav(`${base}/agents/evaluation/${encodeURIComponent(id)}`),
       evalsets: () => nav(`${base}/agents/evaluation`),
