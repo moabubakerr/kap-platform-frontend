@@ -14,7 +14,7 @@ import type { AgentsCtx, ListFilters } from './build';
 import { fmtSecs, JOB_ST, KAP_LIMITS, kapOf, relTime, TYPE_L, TYPE_SHORT, type KapEdit, type KapJob, type LiveOpts, type LiveTest } from './fromKap';
 import { stP } from './logic';
 import { friendlyError } from '@/lib/friendlyError';
-import { searchWarnings, type EntityIdChoice } from './searchBlock';
+import { searchWarnings, type CollSearchInfo, type EntityIdChoice } from './searchBlock';
 
 export interface AgentsLiveCtx {
   opts: LiveOpts;
@@ -120,6 +120,22 @@ export function liveAgentsScreen(c: AgentsCtx, F: ListFilters, setF: (f: ListFil
   };
 }
 
+/** KAP tools that look up business entities. */
+export const ENTITY_TOOLS = ['entity_get', 'related_entities'];
+
+/** The business entities a live agent works with: entity types its collections extract (with the collections), and its entity tools. */
+export function agentEntities(colls: string[], tools: string[], info: Record<string, CollSearchInfo>): { types: { type: string; collections: string[] }[]; tools: string[] } {
+  const types: { type: string; collections: string[] }[] = [];
+  for (const c of colls) {
+    const t = info[c]?.entity;
+    if (!t) continue;
+    const e = types.find((x) => x.type === t);
+    if (e) e.collections.push(c);
+    else types.push({ type: t, collections: [c] });
+  }
+  return { types, tools: ENTITY_TOOLS.filter((t) => tools.includes(t)) };
+}
+
 // ================================================================ agent tabs
 /** Sections of a live agent's tab, or null to use the session builders (evaluation, versions). */
 export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (v: string) => void): Section[] | null {
@@ -147,6 +163,7 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
           model: K.model_ref,
           collections: K.collections,
           tools: K.allowed_tools,
+          entities: agentEntities(K.collections || [], K.allowed_tools || [], info),
           workflows: ws.map((w) => ({ n: w.n, open: () => c.go.workflow(w.id, 'designer') })),
           changed: relTime(K.updated_at, L.now),
           openCollection: (n: string) => c.go.collection(n),

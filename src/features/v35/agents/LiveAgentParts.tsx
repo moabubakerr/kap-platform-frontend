@@ -5,7 +5,7 @@
  */
 import * as React from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Bot, CheckCircle2, CircleDashed, Cpu, Database, FileText, Gauge, MessageSquare, Pencil, Search, Workflow as WorkflowIcon, Wrench, XCircle, Zap } from 'lucide-react';
+import { Bot, CheckCircle2, CircleDashed, Cpu, Database, FileText, Gauge, MessageSquare, Pencil, Search, Shapes, Workflow as WorkflowIcon, Wrench, XCircle, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +42,8 @@ export interface OverviewProps {
   model: string;
   collections: string[];
   tools: string[];
+  /** business entities the agent works with: entity types extracted by its collections, and its entity tools */
+  entities: { types: { type: string; collections: string[] }[]; tools: string[] };
   workflows: { n: string; open: () => void }[];
   changed: string;
   openCollection: (n: string) => void;
@@ -110,6 +112,28 @@ export function AgentOverview(p: OverviewProps) {
               </div>
             ) : (
               <span className="text-ink-muted">None</span>
+            )}
+          </SetupRow>
+          <SetupRow icon={Shapes} tone="var(--warning)" label="Business entities">
+            {p.entities.types.length || p.entities.tools.length ? (
+              <div className="flex flex-col gap-1.5">
+                {p.entities.types.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {p.entities.types.map((e) => (
+                      <Chip key={e.type} onClick={() => p.openCollection(e.collections[0])}>
+                        {e.type}
+                      </Chip>
+                    ))}
+                    <span className="text-[12px] text-ink-muted">extracted from {p.entities.types.flatMap((e) => e.collections).filter((c, i, a) => a.indexOf(c) === i).join(', ')}</span>
+                  </div>
+                )}
+                <div className="text-[12px] text-ink-muted">
+                  {p.entities.tools.length ? `Entity tools: ${p.entities.tools.join(', ')}` : p.entities.types.length ? 'No entity tools: the agent sees entities through search only. Add entity_get or related_entities under Tools to look them up.' : ''}
+                  {p.entities.tools.length > 0 && !p.entities.types.length && ' · none of its collections extracts entities'}
+                </div>
+              </div>
+            ) : (
+              <span className="text-ink-muted">None · no collection of this agent extracts entities</span>
             )}
           </SetupRow>
           {p.workflows.length > 0 && (

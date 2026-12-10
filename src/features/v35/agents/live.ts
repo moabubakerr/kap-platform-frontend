@@ -17,14 +17,14 @@ import type { CollSearchInfo, EntityIdChoice } from './searchBlock';
 
 export const agentsLiveStore = createStore<{ opts: LiveOpts; tests: Record<string, LiveTest>; choices: Record<string, EntityIdChoice> }>(() => ({ opts: { collections: [], models: [], schemas: [], tools: [], search: {} }, tests: {}, choices: {} }));
 
-/** Search info per collection name (kind, searchable status, derived group ids), from KAP collections, pipelines and file paths. */
+/** Search info per collection name (kind, searchable status, derived group ids, entity type extracted), from KAP collections, pipelines and file paths. */
 export function searchInfo(colls: KapDataCollection[], pipes: KapDataPipeline[] | null, paths: Record<string, { paths: string[]; total: number }>): Record<string, CollSearchInfo> {
   const cache = { ...emptyCache(), loaded: true, collections: colls, pipelines: pipes, groupPaths: paths };
   return Object.fromEntries(
     colls.map((c) => {
       const kind = kindOf(c, pipes);
       const { status, groups } = collectionSearch(cache, c);
-      return [c.name, { id: c.id, kind, ok: status.ok, missing: status.missing, groups: groups.ids }];
+      return [c.name, { id: c.id, kind, ok: status.ok, missing: status.missing, groups: groups.ids, entity: (c.entity?.enabled && c.entity.entity_type_ref) || null }];
     }),
   );
 }

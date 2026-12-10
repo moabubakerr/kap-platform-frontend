@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { kColl, kPipe } from '../data/fromKap.fixtures';
 import { GROUP_TEMPLATE, PREFERRED_TYPE, SUMMARY_PROMPT, withSummarizeStage } from '../data/search';
 import { searchInfo } from './live';
+import { agentEntities } from './liveBuild';
 import { promptWithSearch, systemPromptWizard } from './liveForms';
 import {
   DEFAULT_CHOICE, entityIdFor, loadChoice, needsSearch, saveChoice, searchBlock, searchTargets, searchWarnings, withSearchBlock,
@@ -104,8 +105,20 @@ describe('search info and the system prompt editor', () => {
     const entity = { enabled: true, entity_type_ref: PREFERRED_TYPE, summary: { model_ref: 'chat_default' }, boundary: { strategy: 'folder', collection_root: '/', folder_depth: 1, recursive: false }, identity: { entity_id_template: GROUP_TEMPLATE } };
     const stages = withSummarizeStage([{ name: 'parse', type: 'parser' }, { name: 'embed', type: 'embedding' }], 'chat_default', SUMMARY_PROMPT).stages;
     const r = searchInfo([kColl('docs', 'doc_pipe', { id: 'c9', entity }), kColl('ind', 'indicator_pipeline')], [kPipe('doc_pipe', 'document', { stages }), kPipe('indicator_pipeline', 'indicators')], { c9: { paths: ['samples/qa_sample_doc.pdf'], total: 1 } });
-    expect(r.docs).toEqual({ id: 'c9', kind: 'document', ok: true, missing: [], groups: ['c9:samples'] });
+    expect(r.docs).toEqual({ id: 'c9', kind: 'document', ok: true, missing: [], groups: ['c9:samples'], entity: PREFERRED_TYPE });
     expect(r.ind.kind).toBe('indicators');
+    expect(r.ind.entity).toBeNull();
+  });
+
+  it('lists the business entities an agent works with (the overview row, 10 Dec 2026)', () => {
+    const i: Record<string, CollSearchInfo> = {
+      docs: { ...info.sandbox_documents, entity: 'Document' },
+      more: { ...info.sandbox_documents, entity: 'Document' },
+      cust: { ...info.sandbox_documents, entity: 'Customer' },
+      ind: { ...info.sandbox_indicators, entity: null },
+    };
+    expect(agentEntities(['docs', 'more', 'cust', 'ind'], ['hybrid_search', 'entity_get'], i)).toEqual({ types: [{ type: 'Document', collections: ['docs', 'more'] }, { type: 'Customer', collections: ['cust'] }], tools: ['entity_get'] });
+    expect(agentEntities(['ind'], ['hybrid_search'], i)).toEqual({ types: [], tools: [] });
   });
 
   it('inserts the block into the typed prompt', () => {

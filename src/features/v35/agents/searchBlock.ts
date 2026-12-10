@@ -30,6 +30,8 @@ export interface CollSearchInfo {
   missing: string[];
   /** derived document group ids */
   groups: string[];
+  /** entity type the collection extracts (entity extraction on), else null */
+  entity?: string | null;
 }
 
 export type EntityIdMode = 'group' | 'fixed';

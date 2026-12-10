@@ -85,30 +85,18 @@ export async function liveSave(live: Pick<Live, 'reload'>, write: () => Promise<
   return '';
 }
 
-/** Strip above a live hub: where the data comes from, loading and errors. */
 /**
- * Strip above a live hub. Only problems get a full-width banner; while all is
- * well it is a small "Live · Refresh" line, so it does not push the page down.
+ * Strip above a live hub: only problems get a banner. While all is well nothing
+ * is shown (the "Live data · Refresh" line was removed on 10 Dec 2026; the pages
+ * reload on their own and the error banner keeps "Try again").
  */
 export function LiveBanner({ live, what }: { live: Live; what: string }) {
-  if (!live.on) return null;
-  if (live.error)
-    return (
-      <div role="alert" className="mb-3 flex items-center gap-3 whitespace-pre-line rounded-sm bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">
-        <span className="flex-1">{`Could not load ${what}. ${friendlyError(live.error)}`}</span>
-        <button type="button" className="font-medium underline" onClick={() => void live.reload()}>
-          Try again
-        </button>
-      </div>
-    );
+  if (!live.on || !live.error) return null;
   return (
-    <div className="-mb-1 flex items-center justify-end gap-2 text-[12px] text-ink-muted">
-      <span className="inline-flex items-center gap-1.5">
-        <span className={`h-1.5 w-1.5 rounded-full ${live.loading ? 'bg-warning' : 'bg-success'}`} />
-        {live.loading ? `Loading ${what}…` : 'Live data'}
-      </span>
-      <button type="button" className="rounded px-1 font-medium text-brand hover:bg-brand-tint" onClick={() => void live.reload()}>
-        Refresh
+    <div role="alert" className="mb-3 flex items-center gap-3 whitespace-pre-line rounded-sm bg-danger-bg px-3 py-2 text-[13px] text-danger-fg">
+      <span className="flex-1">{`Could not load ${what}. ${friendlyError(live.error)}`}</span>
+      <button type="button" className="font-medium underline" onClick={() => void live.reload()}>
+        Try again
       </button>
     </div>
   );
