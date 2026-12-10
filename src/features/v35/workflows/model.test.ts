@@ -180,6 +180,12 @@ describe('designer operations', () => {
     expect(last(c.nodes)![1]).toBe('output');
     expect(c.pos.a1).toEqual([snap(300 - 80), snap(200 - 27)]);
     expect(addNode(c, 'comp:human')).toBe('h1');
+    // a platform step: the sub field names the step the platform runs, the label is what the palette showed
+    const t = addNode(c, 'tool:indicator_series:Indicator series');
+    expect(c.nodes.find((n) => n[0] === t)).toEqual([t, 'tool', 'Indicator series', 'indicator_series']);
+    const t2 = addNode(c, 'tool:rewrite_question');
+    expect(c.nodes.find((n) => n[0] === t2)!.slice(1)).toEqual(['tool', 'rewrite_question', 'rewrite_question']);
+    expect(last(c.nodes)![1]).toBe('output');
     expect(c.np.h1).toEqual({ rt: 'human', who: 'Agent reviewers' });
   });
 

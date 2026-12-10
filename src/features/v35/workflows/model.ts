@@ -53,7 +53,7 @@ export interface WfCfg {
 export interface Issue { id: string; sev: 'error' | 'warn'; m: string }
 
 // ---------------------------------------------------------------- vocabulary
-export const KL: Record<string, string> = { entry: 'Entry point', agent: 'Agent', router: 'Router', aggregate: 'Aggregation', review: 'Validation or review', fallback: 'Fallback', output: 'Output', tool: 'Tool' };
+export const KL: Record<string, string> = { entry: 'Entry point', agent: 'Agent', router: 'Router', aggregate: 'Aggregation', review: 'Validation or review', fallback: 'Fallback', output: 'Output', tool: 'Platform step' };
 export const EL: Record<EdgeKind, string> = { seq: 'Sequential', cond: 'Conditional route', par: 'Parallel', delegate: 'Delegation', fallback: 'Fallback path' };
 export const KTONE = { entry: 'brand', agent: 'base', router: 'run', aggregate: 'out', review: 'warn', fallback: 'off', output: 'out', tool: 'ref' } as const;
 export const PATS: [string, string][] = [
@@ -454,7 +454,8 @@ export const newId = (cfg: Pick<WfCfg, 'nodes'>, p: string) => {
 };
 export const snap = (v: number) => Math.max(8, Math.round(v / 8) * 8);
 
-/** Add an agent ('agent:<name>') or component ('comp:router|aggregate|validate|human|fallback'); returns the new id. */
+/** Add an agent ('agent:<name>'), a platform step ('tool:<id>:<label>', the step the platform runs itself) or a
+ * component ('comp:router|aggregate|validate|human|fallback'); returns the new id. */
 export function addNode(c: WfCfg, key: string, at?: [number, number]): string {
   const i0 = key.indexOf(':');
   const t = key.slice(0, i0), ref = key.slice(i0 + 1);
@@ -465,6 +466,7 @@ export function addNode(c: WfCfg, key: string, at?: [number, number]): string {
   const p: [number, number] = at ? [snap(at[0] - NW / 2), snap(at[1] - NH / 2)] : free();
   let id: string;
   if (t === 'agent') { id = newId(c, 'a'); c.nodes.push([id, 'agent', ref, '']); }
+  else if (t === 'tool') { const i1 = ref.indexOf(':'); const sub = i1 < 0 ? ref : ref.slice(0, i1); id = newId(c, 't'); c.nodes.push([id, 'tool', (i1 < 0 ? '' : ref.slice(i1 + 1)) || sub, sub]); }
   else if (ref === 'router') { id = newId(c, 'r'); c.nodes.push([id, 'router', 'Router', 'Conditional']); }
   else if (ref === 'aggregate') { id = newId(c, 'g'); c.nodes.push([id, 'aggregate', '', 'Combine results']); }
   else if (ref === 'validate') { id = newId(c, 'v'); c.nodes.push([id, 'review', CHKL[CHECKS[0]], 'Validation']); c.np[id] = { rt: 'validate', check: CHECKS[0], onFail: 'Use the fallback' }; }

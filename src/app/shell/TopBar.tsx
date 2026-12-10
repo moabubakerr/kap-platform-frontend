@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import {
-  Bell, Bot, Building2, Cable, CalendarClock, Check, ChevronDown, CircleHelp, CircleX, Database, FolderOpen, Key, Layers,
-  PanelLeft, PanelLeftClose, Plus, Search, TriangleAlert, User, Workflow, type LucideIcon,
+  Bot, Building2, Cable, CalendarClock, Check, ChevronDown, CircleHelp, Database, FolderOpen, Key, Layers,
+  PanelLeft, PanelLeftClose, Plus, Search, User, Workflow, type LucideIcon,
 } from 'lucide-react';
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@/components/ui/menu';
 import { PROJECTS, type Project } from '@/mocks/projects';
@@ -45,13 +45,6 @@ export function TopBar({ scope, project, collapsed, onToggleSidebar, onOpenPalet
           return project && allowedTenant(uid, project.key, s) ? ([n, s.path ? `${base}/${s.path}` : base, Icon, ''] as const) : null;
         }).filter(Boolean as unknown as <T>(x: T | null) => x is T);
 
-  const bell: [boolean, string, string, string][] = [
-    [true, 'Job 5d2e0a71 exceeded the 180 s timeout', 'sceai_indicators_oxford · 2 h ago', '/p/sceai/monitoring'],
-    [false, 'Oxford MCP degraded', '2 errors (502) in the last 24 h · 18 min ago', '/p/sceai/tools'],
-    [true, 'Job b1c94f08 reached the tool-call limit', 'sceai_indicators_agent · 5 h ago', '/p/sceai/monitoring'],
-    [false, 'docs_docx_ingest skipped 1 file', 'run 87 · 1 d ago', '/p/sceai/runs'],
-  ];
-
   const tenantRows = PROJECTS.filter((p) => isPlatAdmin || (p.key !== 'default' && myTenants.includes(p.key)));
   const roleLine = scope === 'platform' ? (pa ? pa.role : 'No platform access') : project ? (isPlatAdmin && !myTenants.includes(project.key) ? 'Platform administrator' : access.rolesIn(project.key)) : '';
 
@@ -61,7 +54,6 @@ export function TopBar({ scope, project, collapsed, onToggleSidebar, onOpenPalet
         {collapsed ? <PanelLeft size={18} strokeWidth={1.75} /> : <PanelLeftClose size={18} strokeWidth={1.75} />}
       </button>
       <div className="flex flex-none items-center gap-2.5">
-        <span className="grid h-8 w-8 place-items-center rounded-sm border border-dashed border-white/50 bg-white/[.04] text-[8px] tracking-[.06em] text-white/75">LOGO</span>
         <span className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.005em]">KAP Console</span>
       </div>
       {divider}
@@ -138,32 +130,6 @@ export function TopBar({ scope, project, collapsed, onToggleSidebar, onOpenPalet
         </Menu>
       )}
       {divider}
-
-      {/* Notifications */}
-      <Menu>
-        <MenuTrigger asChild>
-          <button className={cn(iconBtn, 'relative')} title="Notifications" aria-label="Notifications">
-            <Bell size={18} strokeWidth={1.75} />
-            <span className="absolute right-[3px] top-1 grid h-4 min-w-4 place-items-center rounded-lg bg-sand px-1 text-[10px] font-bold text-[#3A2A12] shadow-[0_0_0_2px_var(--brand-strong)]">4</span>
-          </button>
-        </MenuTrigger>
-        <MenuContent align="end" className="w-[380px] p-0">
-          <div className="flex justify-between border-b border-line-subtle px-3.5 py-3 font-semibold text-ink-strong">
-            Notifications<span className="text-[12.5px] font-normal text-brand">Mark all read</span>
-          </div>
-          {bell.map(([bad, t, m, to]) => (
-            <MenuItem key={t} onSelect={() => nav(to)} className="grid grid-cols-[18px_1fr] items-start gap-2.5 rounded-none border-t border-line-subtle px-3.5 py-2.5 first:border-t-0">
-              <span className="pt-0.5" style={{ color: bad ? 'var(--danger)' : 'var(--warning)' }}>
-                {bad ? <CircleX size={16} /> : <TriangleAlert size={16} />}
-              </span>
-              <div>
-                <div className="text-[13px] font-medium text-ink-strong">{t}</div>
-                <div className="text-xs text-ink-muted">{m}</div>
-              </div>
-            </MenuItem>
-          ))}
-        </MenuContent>
-      </Menu>
       <button className={iconBtn} title="Help" aria-label="Help">
         <CircleHelp size={18} strokeWidth={1.75} />
       </button>

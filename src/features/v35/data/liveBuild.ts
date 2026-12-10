@@ -56,7 +56,6 @@ export function collectionStatus(lv: LiveHub, k: KapCollection): [DsStatus, stri
 
 
 // ================================================================== collection create / edit
-export const AUTO_TYPE = 'Automatic (generic document grouping)';
 export const YES_NO = ['Yes', 'No'];
 
 /** The Search section of the collection form (document collections). */
@@ -67,7 +66,7 @@ export function searchFields(C: KapCache, k: KapCollection | null): FormField[] 
   const noSummary = (C.pipelines ?? []).filter((p) => p.kind === 'document' && !hasSummaryTask(p.stages)).map((p) => p.name);
   return [
     { k: 'search', label: 'Make this collection searchable by agents', type: 'select', opts: YES_NO, val: s.on ? 'Yes' : 'No', hint: 'No: KAP does not group or summarize the files, and hybrid_search fails on this collection.' },
-    { k: 'entityType', label: 'Entity type of the document groups', type: 'select', opts: [AUTO_TYPE, ...new Set([...(s.typeRef ? [s.typeRef] : []), ...types])], val: s.typeRef || AUTO_TYPE, hint: `Automatic: ${PREFERRED_TYPE} when it exists, else another generic type, else KAP gets a new type ${FALLBACK_TYPE.name}.` },
+    { k: 'entityType', label: 'Entity type', type: 'chips', opts: [...new Set([...(s.typeRef ? [s.typeRef] : []), ...types])], val: s.typeRef ? [s.typeRef] : [], hint: `None chosen: automatic (${PREFERRED_TYPE} when it exists, else another generic type, else KAP gets a new type ${FALLBACK_TYPE.name}). KAP groups a collection under one type: with several chosen, the first is written to KAP.` },
     { k: 'depth', label: 'Group by folder · depth', type: 'num', val: String(s.depth), hint: `${DEPTH_MIN}–${DEPTH_MAX}. Depth 1: one group per top folder (samples/report.pdf → group "samples"). Per-file grouping needs a KAP template variable that is not documented yet, so it is not offered.` },
     { k: 'root', label: 'Collection root', type: 'text', val: s.root, hint: 'Folders are counted from here, relative to the data source prefix. "/" = the whole collection.' },
     models.length
@@ -82,7 +81,8 @@ export function searchFields(C: KapCache, k: KapCollection | null): FormField[] 
 export function searchOfValues(v: FormValues): SearchSettings {
   return {
     on: v.search !== 'No',
-    typeRef: !v.entityType || v.entityType === AUTO_TYPE ? '' : String(v.entityType),
+    // KAP keeps one entity_type_ref per collection: the first chosen type; none chosen = automatic
+    typeRef: Array.isArray(v.entityType) ? String(v.entityType[0] ?? '') : String(v.entityType ?? ''),
     root: String(v.root ?? '/').trim() || '/',
     depth: Number(String(v.depth ?? '1').trim() || '1'),
     model: String(v.model ?? '').trim(),

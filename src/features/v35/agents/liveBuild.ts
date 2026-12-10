@@ -14,7 +14,7 @@ import type { AgentsCtx, ListFilters } from './build';
 import { fmtSecs, JOB_ST, KAP_LIMITS, kapOf, relTime, TYPE_L, TYPE_SHORT, type KapEdit, type KapJob, type LiveOpts, type LiveTest } from './fromKap';
 import { stP } from './logic';
 import { friendlyError } from '@/lib/friendlyError';
-import { ENTITY_MODE_L, needsSearch, searchWarnings, type EntityIdChoice } from './searchBlock';
+import { searchWarnings, type EntityIdChoice } from './searchBlock';
 
 export interface AgentsLiveCtx {
   opts: LiveOpts;
@@ -161,7 +161,6 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
 
   if (tab === 'config') {
     const cfg = K.config || {};
-    const search = needsSearch(K.allowed_tools || [], K.collections || [], info);
     const btn = (what: KapEdit, l: string): Btn | undefined => (upd ? { l, f: () => L.a.edit(a, what) } : undefined);
     return [
       ...warn,
@@ -191,12 +190,6 @@ export function liveAgentSections(c: AgentsCtx, a: Agent, tab: string, setTab: (
               chips: K.collections.map((n) => ({ n, open: () => c.go.collection(n), ok: info[n]?.kind === 'document' ? info[n].ok : null })),
               act: btn('collections', 'Edit'),
             },
-            ...(search
-              ? [
-                  { icon: 'search' as const, label: 'How it searches documents', value: 'Set in the instructions', hint: 'For ' + K.collections.filter((n) => info[n]?.kind !== 'indicators').join(', '), act: btn('system_prompt', 'Rewrite') },
-                  { icon: 'search' as const, label: 'Search filter (advanced)', value: choice.mode === 'fixed' ? choice.value || '(empty)' : ENTITY_MODE_L.group, act: upd ? { l: 'Change', f: () => L.a.searchSetting(a) } : undefined },
-                ]
-              : []),
           ],
         }),
       },

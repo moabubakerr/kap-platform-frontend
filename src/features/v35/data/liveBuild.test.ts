@@ -12,7 +12,6 @@ import { agentCollections, obsKey, pageKey, toIngestRef, toTenantData, type KapC
 import { fixtureCache } from './fromKap.fixtures';
 import { liveCollectionScreen, liveCollectionsScreen, liveDatasetScreen, liveDatasetsScreen, liveDocumentScreen, liveDocumentsScreen, liveEntitiesScreen } from './liveBuild';
 import { UD_DEFAULT } from './session';
-import { AUTO_TYPE } from './liveBuild';
 import { SUMMARY_PROMPT } from './search';
 
 type Calls = { forms: { title: string; fields: FormField[]; save: (v: FormValues) => SaveResult }[]; confirms: { title: string; fn: () => unknown }[]; go: string[]; writes: [string, ...unknown[]][] };
@@ -86,7 +85,7 @@ describe('live Business Data Hub screens', () => {
     expect(f.fields.map((x) => ('k' in x ? x.k : x.type))).toEqual(['name', 'connectors', 'pipeline', 'sync', 'search', 'entityType', 'depth', 'root', 'model', 'prompt', 'note']);
     // search is on by default, with the shared summary prompt; the fixture pipeline has no summary step (warned)
     const val = (k: string) => (f.fields.find((x) => 'k' in x && x.k === k) as { val?: string }).val;
-    expect([val('search'), val('entityType'), val('depth'), val('root'), val('model'), val('prompt')]).toEqual(['Yes', AUTO_TYPE, '1', '/', 'chat_default', SUMMARY_PROMPT]);
+    expect([val('search'), val('entityType'), val('depth'), val('root'), val('model'), val('prompt')]).toEqual(['Yes', [], '1', '/', 'chat_default', SUMMARY_PROMPT]);
     expect(f.fields.some((x) => x.type === 'note' && /docs_pipeline/.test(x.text))).toBe(true);
     const v0 = Object.fromEntries(f.fields.filter((x): x is FormField & { k: string } => 'k' in x).map((x) => [x.k, (x as { val?: unknown }).val]));
     expect(await f.save({ ...v0, name: 'ab', pipeline: 'docs_pipeline', connectors: ['sbx_bucket'] })).toMatch(/4–32/);

@@ -3,7 +3,7 @@ import { agentFactoryInit, draftOf, type AfTenantKey } from '@/v35/data/agentFac
 import { reportsInit } from '@/v35/data/toolsConfidence';
 import {
   assignInDraft, discover, eventsOf, grantAvail, grantCandidates, mcpRows, mcpScreen, nextOf, noModel, pubTools, reportsScreen, schedFields, schedRecord, schedulesScreen, schedValues,
-  platformStepDetails, platformStepsSec, simCheck, toolImpact, toolInv, toolsScreen, trigOf, validateReport, validateSched, validateServer,
+  platformStepDetails, simCheck, toolImpact, toolInv, toolsScreen, trigOf, validateReport, validateSched, validateServer,
   type AfBase, type McpCtx, type SchedCtx, type ToolsCtx,
 } from './build';
 
@@ -61,7 +61,7 @@ describe('tool inventory', () => {
     expect(f.filters!.chips).toHaveLength(2);
   });
 
-  it('lists the steps the platform runs itself, with what they do and where they are used', () => {
+  it('lists the steps the platform runs itself in the tool table, with what they do and where they are used', () => {
     const series = {
       id: 'indicator_series', label: 'Indicator series', kind: 'rule' as const, module: 'workflows/series.py',
       what: 'Reads every value of an indicator over the asked range.', how: 'One call to KAP.', reads: ['The facts'], produces: ['The facts with the values'],
@@ -70,19 +70,26 @@ describe('tool inventory', () => {
                 { workflow: 'askai_combined', name: 'ASK AI Orchestration Agent · combined', version: 'v23', step: 's1', label: 'Data Retrieval and Calculation' }],
     };
     const details = vi.fn(), open = vi.fn();
-    const s = platformStepsSec([series], false, details, open);
-    expect(s.title).toBe('Steps run by the platform');
-    const card = s.cards![0];
-    expect([card.title, card.tag, card.chips]).toEqual(['Indicator series', 'Rule · code', ['Data Retrieval and Calculation']]);
-    expect(card.facts).toEqual([{ k: 'Settings', v: 'Collection' }, { k: 'Used by', v: 'ASK AI Orchestration Agent v21, ASK AI Orchestration Agent · combined v23' }]);
-    expect(labels(card.acts)).toEqual(['What it does', 'Open ASK AI Orchestration Agent', 'Open ASK AI Orchestration Agent · combined']);
-    card.acts![1].f();
+    const ps = { items: [series], loading: false, details, openWorkflow: open };
+    const m = toolsScreen(toolsCtx(base()), {}, noop, undefined, ps);
+    expect(m.sections).toHaveLength(1);
+    expect(m.filters!.count).toBe('29 of 29 tools');
+    expect(m.filters!.main[0].options).toContain('Platform');
+    const row = m.sections[0].rows!.find((r) => r.key === 'tl:platform:indicator_series')!;
+    expect(row.cells.map((x) => x.v)).toEqual(['Indicator series', 'Platform', 'Platform step', 'Read-only', '', '2 workflows']);
+    expect(row.cells[1].sub).toBe('Rule · code');
+    expect(row.kv!.find((x) => x.k === 'Settings')!.v).toBe('Collection (default askai_indicators)');
+    expect(row.lists![0].items.map((x) => x.a)).toEqual(['ASK AI Orchestration Agent', 'ASK AI Orchestration Agent · combined']);
+    row.lists![0].items[0].x!();
     expect(open).toHaveBeenCalledWith('askai_workflow');
-    card.onClick!();
+    expect(labels(row.acts)).toEqual(['What it does']);
+    row.acts![0].f();
     expect(details).toHaveBeenCalledWith(series);
     expect(platformStepDetails(series).map((r) => r.a)).toEqual(['Reads', 'Produces', 'Setting · Collection', 'Used by', 'Used by']);
-    expect(s.cardMin).toBe(420);
-    expect(platformStepsSec(undefined, true, details, open).loading).toBe(true);
+    // the source filter keeps only the platform steps; an agent assignment filter never matches them
+    expect(toolsScreen(toolsCtx(base()), { src: 'Platform' }, noop, undefined, ps).sections[0].rows!.map((r) => r.key)).toEqual(['tl:platform:indicator_series']);
+    expect(toolsScreen(toolsCtx(base()), { av: 'Assigned to agents' }, noop, undefined, ps).sections[0].rows!.some((r) => r.key.startsWith('tl:platform:'))).toBe(false);
+    expect(toolsScreen(toolsCtx(base()), {}, noop, undefined, { ...ps, items: undefined, loading: true }).sections[0].note).toMatch(/^Loading/);
   });
 
   it('shows emergency disablement and lists its impact', () => {

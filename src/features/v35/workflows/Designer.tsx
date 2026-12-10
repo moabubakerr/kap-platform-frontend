@@ -22,7 +22,8 @@ import { uiKey, type DsgMode, type Wd } from './state';
 import type { WfHub } from './useWorkflows';
 import { useNavigate } from 'react-router-dom';
 import { useBase } from '@/app/shell/AppShell';
-import type { WfRunStep } from '@/api/platformWf';
+import { useQuery } from '@tanstack/react-query';
+import { listPlatformTools, type PlatformTool, type WfRunStep } from '@/api/platformWf';
 import type { WfTenantKey } from './types';
 import { loadWfRun, toWfRun, wfLiveStore } from './wfLive';
 
@@ -103,6 +104,9 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
   const iss = wfCheck(c, okA);
   const errs = iss.filter((i) => i.sev === 'error'), warns = iss.filter((i) => i.sev === 'warn');
   const AGL = D.agents.filter((a) => a.st !== 'Archived').map((a) => a.id);
+  // live tenant: the steps the platform runs itself (the Tools page lists the same), offered in the palette
+  const ptq = useQuery({ queryKey: ['platform-tools', hub.tid], queryFn: () => listPlatformTools(hub.tid!), enabled: !!hub.tid, staleTime: 60_000 });
+  const PT: PlatformTool[] = ptq.data?.items ?? [];
 
   // ---------------------------------------------------------------- working-copy helpers
   const xRef = React.useRef(x);
@@ -370,11 +374,12 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
     const ok = (s0: string) => !q || s0.toLowerCase().includes(q);
     const groups = [
       { g: 'Agents', items: D.agents.filter((a) => a.st !== 'Archived' && ok(a.id + ' ' + a.purpose)).map((a) => ({ k: 'agent:' + a.id, l: a.id, s: a.dis ? 'Disabled' : a.st === 'Published' ? 'Published ' + a.v : 'Draft only' })) },
+      ...(hub.tid ? [{ g: 'Platform steps', items: PT.filter((t) => ok(t.label + ' ' + t.what)).map((t) => ({ k: 'tool:' + t.id + ':' + t.label, l: t.label, s: t.kind === 'AI' ? 'AI · one model call' : 'Rule · code' })) }] : []),
       { g: 'Orchestration', items: COMP.filter((cp) => ok(cp[1] + ' ' + cp[2])).map(([k, l, s0]) => ({ k: 'comp:' + k, l, s: s0 })) },
     ];
     left = (
       <>
-        <input type="search" aria-label="Search agents and components" placeholder="Search agents and components" value={x.palQ || ''} onChange={(e) => put({ ...x, palQ: e.target.value })} style={{ ...inp, fontSize: 13 }} />
+        <input type="search" aria-label="Search agents, steps and components" placeholder="Search agents, steps and components" value={x.palQ || ''} onChange={(e) => put({ ...x, palQ: e.target.value })} style={{ ...inp, fontSize: 13 }} />
         {groups.map((g) => (
           <div key={g.g} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>{g.g}</div>
@@ -589,6 +594,18 @@ export function Designer({ hub, w, vsel }: { hub: WfHub; w: Workflow; vsel: stri
             : []),
           { label: 'Notify', val: np.notify || 'Nobody', on: setP('notify'), opts: ['Nobody', 'Workflow owner', 'Agent reviewers'] },
         ];
+        if (n[1] === 'tool') {
+          // a step the platform runs itself: its settings come from the platform's documentation of the step
+          const doc = PT.find((t) => t.id === n[3]);
+          pf = [
+            { label: 'Name', val: n[2], on: setLbl },
+            { label: 'Platform step', val: doc ? doc.label + ' · ' + (doc.kind === 'AI' ? 'one model call' : 'deterministic code') : n[3] || '—', on: null },
+            ...(doc ? doc.settings.map((s): Fld => ({ label: s.label, val: np[s.k] || '', on: setP(s.k), ph: 'Default: ' + s.default })) : []),
+          ];
+          pkv = doc
+            ? [{ k: 'What it does', v: doc.what }, { k: 'Reads', v: doc.reads.join(' · ') }, { k: 'Produces', v: doc.produces.join(' · ') }, ...doc.settings.filter((s) => s.hint).map((s) => ({ k: s.label, v: s.hint }))]
+            : [{ k: 'Platform step', v: hub.tid ? 'The platform API does not list this step.' : 'Runs on the platform (live tenants).' }];
+        }
         if (n[1] === 'entry') pf = [{ label: 'Entry point', val: w.entry, on: null }, { label: 'Input', val: n[3] || 'Request text and caller identity', on: null }];
         if (n[1] === 'output') pf = [{ label: 'Name', val: n[2], on: setLbl }, { label: 'Format', val: np.fmt || 'Answer with citations', on: setP('fmt'), opts: ['Answer with citations', 'Structured result (JSON)', 'Report delivery'] }];
         if (ag) pkv = [
